@@ -377,6 +377,7 @@ const CONFIG = {
   SWIM_FLOAT_Z: -0.65,       // 헤엄칠 때(점프를 누르고 있을 때) 떠 있는 높이 (머리만 물 밖)
   SWIM_UP: 2.5,              // 위로 헤엄치는 속도 (칸/초)
   SINK_SPEED: 0.8,           // 점프를 안 누르면 가라앉는 속도 (칸/초)
+  LAVA_Y: -0.15,             // 용암 면 높이 (용암 바닥은 -1단)
   WATER_STEP: 0.7,           // 물속에서는 이만큼 높은 곳까지 헤엄쳐 올라갈 수 있어요
   HEAD_HEIGHT: 0.95,         // 발에서 머리까지 높이 (머리가 물에 잠기면 숨을 못 쉬어요)
   AIR_MAX: 15,               // 숨을 참을 수 있는 시간 (초, 공기 방울 10개)
@@ -393,6 +394,13 @@ const CONFIG = {
   FREEZE_INTERVAL: 2,        // 얼어 있으면 이 간격마다 체력 1 감소 (초)
   FIRE_AFTER: 4,             // 불에서 나온 뒤에도 이만큼 더 타요 (초, 물에 들어가면 꺼져요)
   FIRE_INTERVAL: 1,          // 타는 동안 이 간격마다 체력 1 감소 (초)
+  LAVA_DAMAGE: 3,            // 용암 속에서 간격마다 받는 피해
+  LAVA_INTERVAL: 0.5,        // 용암 피해 간격 (초). 나와도 불이 붙어 있어요
+  LAVA_SPEED_MULT: 0.5,      // 용암 속에서는 이만큼 느려져요
+  LAVA_LIGHT: 3,             // 용암이 내는 불빛 세기
+  SUFFOCATE_DAMAGE: 1,       // 자갈에 파묻혀 있으면 간격마다 받는 피해
+  SUFFOCATE_INTERVAL: 1,     // 질식 피해 간격 (초)
+  VOID_FALL: 1,              // 바닥 없는 구덩이에서 이만큼(칸) 떨어지면 끝이에요
 
   // 체력과 허기 (마인크래프트처럼 20점 = 하트 10개, 고기 10개)
   MAX_HP: 20,                // 최대 체력 (하트 10개)
@@ -506,6 +514,40 @@ const CONFIG = {
   MINE: {
     R: { name: '바위',      tier: 0, hits: 3, gives: 'stone', n: 2, xp: 0 },
     C: { name: '석탄 바위', tier: 0, hits: 4, gives: 'coal',  n: 1, xp: 1 },
+    M: { name: '바위벽',    tier: 0, hits: 3, gives: 'stone', n: 1, xp: 0 },   // 동굴 벽 (캐면 길이 나요)
+    // 동굴 벽에 박힌 광맥 (tier: 0 나무, 1 돌, 2 구리, 3 철 곡괭이부터)
+    K: { name: '석탄 광맥',       tier: 0, hits: 4, gives: 'coal',      n: 1, xp: 1 },
+    U: { name: '구리 광맥',       tier: 1, hits: 5, gives: 'copperOre', n: 1, xp: 1 },
+    I: { name: '철 광맥',         tier: 2, hits: 6, gives: 'ironOre',   n: 1, xp: 2 },
+    J: { name: '다이아몬드 광맥', tier: 3, hits: 8, gives: 'diamond',   n: 1, xp: 4 },
+    G: { name: '자갈',            tier: 0, hits: 2, gives: null,        n: 0, xp: 0, hand: true },   // 맨손으로도 파내요
+  },
+
+  // 동굴 (지하 1층~3층). 땅 위와 같은 좌표를 써서, 내려간 자리 바로 아래로 가요
+  CAVE: {
+    // 땅 위 동굴 입구를 놓을 곳 (가까운 평평한 땅을 찾아서 놓아요)
+    entrances: [[104, 77], [128, 36], [58, 138], [50, 30], [140, 100], [28, 118]],
+    // 층마다 아래층으로 내려가는 굴 자리 (지하 3층이 가장 깊어요)
+    down: { 1: [[92, 112], [120, 58], [44, 62], [70, 30]], 2: [[82, 44], [112, 120], [36, 100]] },
+    wallLevel: 2,            // 바위벽 높이 (단). 점프로도 못 올라가요
+    // 층마다 광맥: [칸 글자, 바위벽 중 광맥이 될 확률]. 광맥은 무리 지어 나요
+    ores: { 1: [['K', 0.045], ['U', 0.028]], 2: [['I', 0.03]], 3: [['J', 0.012]] },
+    gravel: 0.72,            // 바위벽 중 이 값보다 무작위 값이 높은 무리는 자갈이에요 (작을수록 많아요)
+    gravelFall: 0.3,         // 자갈을 파내면 위에서 자갈이 무너져 내릴 확률
+    lava: { 2: 0.12, 3: 0.17 },   // 층마다 용암 웅덩이 양 (클수록 많아요)
+    pit: { 3: 0.86 },        // 바닥 없는 구덩이 (무작위 값이 이보다 높은 곳, 작을수록 많아요)
+    safeRadius: 5,           // 사다리·굴 둘레 이만큼(칸)에는 용암과 구덩이가 없어요
+    tunnel: 0.045,           // 굴 너비 (클수록 넓은 굴이 많아요)
+    cavern: 0.66,            // 이 값보다 높은 곳은 넓은 동굴 방이에요 (작을수록 방이 많아요)
+    clearRadius: 2.6,        // 사다리·굴 둘레는 이만큼(칸) 늘 비어 있어요
+    // 층마다 밝기: 깊을수록 어두워요 (sky = 은은한 빛, glow = 플레이어 둘레 희미한 빛, fog = 이 거리부터 캄캄)
+    light: {
+      1: { sky: 0.22, glow: 2.6, fog: [5, 17] },
+      2: { sky: 0.17, glow: 2.3, fog: [4, 14] },
+      3: { sky: 0.12, glow: 2.0, fog: [3, 12] },
+    },
+    glowDist: 5,             // 플레이어 둘레 희미한 빛이 닿는 거리 (칸)
+    ladderLight: 3.5,        // 지하 1층 사다리 위로 들어오는 햇빛 세기 (밤에는 약해져요)
   },
 
   // 가방
@@ -557,6 +599,8 @@ const CONFIG = {
 //  (큰 맵에만 있는 칸: W 깊은 물, c 선인장, n 가루눈, C 석탄 바위)
 //  k 나뭇가지   o 돌   B 열매 덤불   F 모닥불
 //  (게임 중에 생기는 칸: s 그루터기, b 열매 없는 덤불, X 나무 상자, i 횃불, Z 침대, H 작업대, O 화로)
+//  (동굴: D 아래로 내려가는 굴(땅 위에서는 동굴 입구), A 위로 올라가는 사다리, M 바위벽,
+//         광맥 K 석탄, U 구리, I 철, J 다이아몬드, G 자갈, L 용암, v 바닥 없는 구덩이)
 //  P 플레이어 시작 위치   r 토끼   d 사슴
 // =====================================================================
 const MAP = [
@@ -629,7 +673,7 @@ const ITEMS = {
   bed:        { name: '침대',     icon: 'bed', place: 'Z' },
 };
 const QUICK_ORDER = ['cookedMeat', 'berry', 'torch', 'rawMeat', 'campfire', 'box', 'bed', 'workbench', 'furnace']; // 빠른 슬롯에 먼저 보이는 순서
-const BLOCKING = new Set(['T', 'R', 'C', 'B', 'b', 'X', 'c', 'Z', 'H', 'O']);              // 지나갈 수 없는 칸 (물, 가루눈, 모닥불은 들어갈 수 있어요)
+const BLOCKING = new Set(['T', 'R', 'C', 'B', 'b', 'X', 'c', 'Z', 'H', 'O', 'D', 'A', 'M', 'K', 'U', 'I', 'J', 'G']);              // 지나갈 수 없는 칸 (물, 가루눈, 모닥불은 들어갈 수 있어요)
 const SAVE_KEY = 'forest-campfire-save-v1';
 const MAP_W = CONFIG.WORLD_SIZE, MAP_H = CONFIG.WORLD_SIZE;           // 큰 맵 크기
 const START_W = MAP[0].length, START_H = MAP.length;                  // 시작 숲 크기
@@ -1570,6 +1614,7 @@ function newPlayer() {
     regenT: 0, starveT: 0, fireHealT: 0, hurtT: 0, sprint: false,
     air: C.AIR_MAX, drownT: 0, inWater: false,                             // 숨(물속), 익사 시계
     invulT: 0, freeze: 0, freezeT: 0, fireT: 0, burnT: 0,                  // 다친 뒤 무적, 얼기, 불타기
+    lavaT: 0, buryT: 0,                                                    // 용암 피해 시계, 파묻힘 시계
   };
 }
 function newGameData(diff) {
@@ -1581,6 +1626,8 @@ function newGameData(diff) {
   };
   g.player.x = g.spawn.x; g.player.y = g.spawn.y;
   g.animals = WORLD.animals.map(a => makeAnimal(a.type, a.x, a.y));
+  g.floor = 0;              // 지금 있는 층 (0 = 땅 위, 1~3 = 지하)
+  g.layers = { 0: g.tiles }; // 층마다 맵 칸. G.tiles는 지금 층의 칸이에요 (지하는 처음 내려갈 때 만들어요)
   return g;
 }
 
@@ -1589,20 +1636,21 @@ function saveGame() {
   if (!G || (mode !== 'play' && mode !== 'bag' && mode !== 'chest')) return;
   const p = G.player;
   const data = {
-    v: 5, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
-    tiles: G.tiles.map(r => r.join('')),
+    v: 6, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
+    tiles: G.layers[0].map(r => r.join('')), floor: G.floor, caves: {},
     player: { x: p.x, y: p.y, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life },
     animals: G.animals.map(a => ({ type: a.type, x: a.x, y: a.y, hp: a.hp })),
     difficulty: G.difficulty, drops: G.drops, spawn: G.spawn, lastDeath: G.lastDeath,
     cam: { yaw: cam.yaw, pitch: cam.pitch },
     dayTime: G.dayTime, day: G.day, weather: G.weather,
   };
+  for (const f in G.layers) if (+f > 0) data.caves[f] = G.layers[f].map(r => r.join(''));
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {}
 }
 function loadSave() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!data || ![1, 2, 3, 4, 5].includes(data.v)) return null;
+    if (!data || ![1, 2, 3, 4, 5, 6].includes(data.v)) return null;
     if (data.side) return convertSideSave(data);
     if (data.tiles[0].length !== MAP_W) return convertSmallMapSave(data);
     const g = newGameData(data.difficulty);
@@ -1626,13 +1674,31 @@ function loadSave() {
     if (data.dayTime !== undefined) { g.dayTime = data.dayTime; g.day = data.day || 1; }   // 예전 저장은 1일째 아침부터
     if (data.weather) g.weather = data.weather;
     if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; }   // 예전 저장에는 없어서 기본 방향 그대로
-    g.player.z = topY(Math.floor(g.player.x), Math.floor(g.player.y));
+    g.layers = { 0: g.tiles };
+    for (const f in data.caves || {}) g.layers[f] = data.caves[f].map(r => r.split(''));
+    g.floor = data.floor || 0;
+    if (!g.layers[g.floor]) g.layers[g.floor] = caveLayer(g.floor).tiles.map(r => r.split(''));
+    g.tiles = g.layers[g.floor];
+    // 발밑 높이 (levelAt은 지금 게임 G를 보니까 여기서는 직접 계산해요. 자갈에 파묻혀 있으면 바닥 높이)
+    const px = Math.floor(g.player.x), py = Math.floor(g.player.y);
+    g.player.z = (g.floor ? Math.min(0, caveLevelOf(g.tiles[py][px])) : WORLD.level[py * MAP_W + px]) * C.LEVEL_H;
     if (data.v >= 4) g.bag = data.bag.slice(0, C.BAG_SLOTS).concat(emptyBag()).slice(0, C.BAG_SLOTS);
     else upgradeToSlots(g, Object.assign(emptyInventory(), data.inv));   // 예전 저장: 칸 가방으로 바꿔요
     fillDurability(g);
     if (data.v < 5) addCoalRocks(g);
+    if (data.v < 6) addCaveEntrances(g);
     return g;
   } catch (e) { return null; }
+}
+// 동굴이 생기기 전(v6 전) 저장: 땅 위 동굴 입구를 놓아요 (놓아 둔 물건이 있는 자리는 그대로 둬요)
+function addCaveEntrances(g) {
+  const natural = new Set(['.', 'T', 's', 'k', 'o', 'R', 'C', 'B', 'b', 'n']);
+  for (const [x, y] of WORLD.entrances) {
+    if (!natural.has(g.tiles[y][x])) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if (natural.has(g.tiles[y + dy][x + dx])) { g.tiles[y + dy][x + dx] = '.'; delete g.regrow[(x + dx) + ',' + (y + dy)]; }
+    g.tiles[y][x] = 'D';
+  }
 }
 // 내구도가 없던 때(v4 전) 저장의 도구는 새것으로 쳐요 (가방, 상자 속, 꾸러미 모두)
 function fillDurability(g) {
@@ -1724,6 +1790,7 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 //  3) 물: 호수 지역과 숲·초원의 작은 연못. 물가에서 먼 곳은 깊은 물(W)이에요.
 //  4) 물건과 동물: 지역마다 정해진 확률로 나무, 덤불, 돌, 선인장, 가루눈, 토끼, 사슴을 놓아요.
 //  5) 가운데에 손으로 그린 시작 숲(MAP)을 붙여요.
+//  6) 동굴 입구(D)를 놓아요. 지하 층(CAVES)은 처음 내려갈 때 만들어요 (caveLayer).
 
 // ---------- 정해진 무작위 수 (같은 칸, 같은 번호면 늘 같은 값) ----------
 function hash(x, y, n) {
@@ -1745,7 +1812,7 @@ function fbm(x, y, scale, n) {
 
 const BIOME_LIST = Object.keys(CONFIG.BIOMES);   // 지역 번호 → 이름
 // 땅 종류 (땅 그림 색과 절벽 색이 달라요)
-const GROUND = { grass: 0, plains: 1, sand: 2, snow: 3, stone: 4, swamp: 5, bed: 6 };
+const GROUND = { grass: 0, plains: 1, sand: 2, snow: 3, stone: 4, swamp: 5, bed: 6, caveFloor: 7, caveWall: 8, gravel: 9, lava: 10, pit: 11 };
 
 function generateWorld() {
   const Wd = MAP_W, Hd = MAP_H, N = Wd * Hd, idx = (x, y) => y * Wd + x;
@@ -1860,14 +1927,94 @@ function generateWorld() {
     ground[i] = GROUND.bed;
   }
 
-  return { biome, level, ground, tiles: tiles.map(r => r.join('')), animals, spawn, clearings };
+  // 8) 동굴 입구: 정해 둔 자리 가까이에서 둘레 3×3칸이 평평한 땅인 곳을 찾아요
+  const entrances = [];
+  const flatLand = (x, y) => {
+    if (x < 2 || y < 2 || x >= Wd - 2 || y >= Hd - 2 || inStart(x, y)) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const i = idx(x + dx, y + dy);
+      if (water[i] || level[i] !== level[idx(x, y)]) return false;
+    }
+    return true;
+  };
+  for (const [ex, ey] of C.CAVE.entrances) {
+    let found = null;
+    for (let r = 0; r <= 12 && !found; r++) for (let dy = -r; dy <= r && !found; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;   // 가까운 둘레부터
+      if (flatLand(ex + dx, ey + dy)) { found = [ex + dx, ey + dy]; break; }
+    }
+    if (!found) continue;
+    const [x, y] = found;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles[y + dy][x + dx] = '.';
+    tiles[y][x] = 'D';
+    entrances.push(found);
+  }
+
+  return { biome, level, ground, tiles: tiles.map(r => r.join('')), animals, spawn, clearings, entrances };
 }
 const WORLD = generateWorld();
 
+// =====================================================================
+//  동굴 층 만들기 (지하 1~3층). 땅 위와 같은 160×160칸이고, 대부분 바위벽(M)이에요.
+//   - 구불구불한 굴: 무작위 값이 0.5 근처인 가는 띠
+//   - 넓은 방: 다른 무작위 값이 높은 곳
+//   - 위층에서 내려오는 사다리(A)와 아래층으로 가는 굴(D) 둘레는 늘 비워 둬요
+// =====================================================================
+const CAVES = [];
+function upLadders(f) { return f === 1 ? WORLD.entrances : C.CAVE.down[f - 1] || []; }   // 위층의 굴 = 이 층의 사다리
+function generateCave(f) {
+  const Wd = MAP_W, Hd = MAP_H, CV = C.CAVE, seed = 200 + f * 10;
+  const tiles = [...Array(Hd)].map(() => Array(Wd).fill('M'));
+  for (let y = 1; y < Hd - 1; y++) for (let x = 1; x < Wd - 1; x++) {
+    const tunnel = Math.abs(fbm(x, y, 14, seed) - 0.5) < CV.tunnel;
+    const cavern = fbm(x, y, 20, seed + 1) > CV.cavern;
+    if (tunnel || cavern) tiles[y][x] = '.';
+  }
+  // 광맥: 바위벽 중 무리 지은 곳에 (층마다 나는 광물이 달라요)
+  for (let y = 1; y < Hd - 1; y++) for (let x = 1; x < Wd - 1; x++) {
+    if (tiles[y][x] !== 'M') continue;
+    const r = hash(x, y, seed + 5), cl = smoothNoise(x, y, 5, seed + 6);
+    let acc = 0;
+    for (const [ch, p] of CV.ores[f] || []) {
+      const chance = cl > 0.45 ? p * 2.2 : p * 0.3;   // 무리 진 곳에 더 많이
+      if (r >= acc && r < acc + chance) { tiles[y][x] = ch; break; }
+      acc += chance;
+    }
+  }
+  // 자갈: 바위벽 중 무리 진 곳 (광맥은 그대로)
+  for (let y = 1; y < Hd - 1; y++) for (let x = 1; x < Wd - 1; x++)
+    if (tiles[y][x] === 'M' && smoothNoise(x, y, 7, seed + 7) > CV.gravel) tiles[y][x] = 'G';
+  // 용암 웅덩이와 바닥 없는 구덩이: 길 위에, 사다리·굴에서 먼 곳만
+  const ups0 = upLadders(f), downs0 = CV.down[f] || [];
+  const nearStairs = (x, y) => ups0.concat(downs0).some(([sx, sy]) => Math.hypot(x - sx, y - sy) < CV.safeRadius);
+  for (let y = 1; y < Hd - 1; y++) for (let x = 1; x < Wd - 1; x++) {
+    if (tiles[y][x] !== '.' || nearStairs(x, y)) continue;
+    if (CV.pit[f] && smoothNoise(x, y, 6, seed + 9) > CV.pit[f]) tiles[y][x] = 'v';
+    else if (CV.lava[f] && smoothNoise(x, y, 9, seed + 8) < CV.lava[f]) tiles[y][x] = 'L';
+  }
+  const clear = (cx, cy) => {
+    const R = CV.clearRadius, r = Math.ceil(R);
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++)
+      if (x > 0 && y > 0 && x < Wd - 1 && y < Hd - 1 && Math.hypot(x - cx, y - cy) <= R) tiles[y][x] = '.';
+  };
+  const ups = upLadders(f), downs = CV.down[f] || [];
+  for (const [x, y] of ups.concat(downs)) clear(x, y);
+  for (const [x, y] of ups) tiles[y][x] = 'A';
+  for (const [x, y] of downs) tiles[y][x] = 'D';
+  return { tiles: tiles.map(r => r.join('')), clearings: [] };
+}
+function caveLayer(f) { return CAVES[f] || (CAVES[f] = generateCave(f)); }
+// 지금 서 있는 층의 맵 (땅 위면 WORLD, 지하면 CAVES[층])
+function currentLayer() { return G && G.floor ? caveLayer(G.floor) : WORLD; }
+const CAVE_WALLS = new Set(['M', 'K', 'U', 'I', 'J', 'G']);   // 동굴에서 벽처럼 높게 솟은 칸 (바위벽, 광맥, 자갈)
+// 동굴 칸의 높이(단): 벽은 높게, 용암은 한 단 아래, 바닥 없는 구덩이는 아주 깊게
+function caveLevelOf(ch) { return CAVE_WALLS.has(ch) ? C.CAVE.wallLevel : ch === 'L' ? -1 : ch === 'v' ? -5 : 0; }
+
 // ---------- 다른 파일에서 쓰는 도우미 ----------
-function biomeAt(tx, ty) { return BIOME_LIST[WORLD.biome[ty * MAP_W + tx]]; }
+function biomeAt(tx, ty) { return G && G.floor ? 'cave' : BIOME_LIST[WORLD.biome[ty * MAP_W + tx]]; }
 function levelAt(tx, ty) {
   if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return 99;
+  if (G && G.floor) return caveLevelOf(G.tiles[ty][tx]);
   return WORLD.level[ty * MAP_W + tx];
 }
 // 그 칸 땅 윗면의 3D 높이
@@ -1875,7 +2022,32 @@ function topY(tx, ty) { return levelAt(tx, ty) * C.LEVEL_H; }
 
 </script>
 <script>/* js/world.js */
-// js/world.js: 맵 충돌, 자원 재생, 동물 움직임
+// js/world.js: 맵 충돌, 층 오르내리기, 자원 재생, 동물 움직임
+
+// =====================================================================
+//  층 바꾸기: 땅 위(0) ↔ 지하 1층 ↔ 2층 ↔ 3층
+//   G.layers[층]에 층마다 맵 칸이 있고, G.tiles는 지금 층의 칸이에요
+// =====================================================================
+function setFloor(f) {
+  if (!G.layers[f]) G.layers[f] = caveLayer(f).tiles.map(r => r.split(''));
+  G.floor = f;
+  G.tiles = G.layers[f];
+  G.treeHits = {}; G.shakes = {}; G.target = null;   // 캐던 중인 횟수는 층을 옮기면 처음부터
+}
+// 굴(D)로 내려가거나 사다리(A)로 올라가요. 도착하면 같은 자리의 사다리·굴 바로 옆에 서요
+function travel(f, tx, ty) {
+  setFloor(f);
+  const p = G.player, here = levelAt(tx, ty);
+  const around = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  const free = ([dx, dy]) => !isBlocking(tx + dx, ty + dy) && !waterAt(tx + dx, ty + dy);
+  const spot = around.find(d => free(d) && levelAt(tx + d[0], ty + d[1]) === here) || around.find(free) || [0, 1];
+  p.x = tx + spot[0] + 0.5; p.y = ty + spot[1] + 0.5;
+  p.z = topY(tx + spot[0], ty + spot[1]); p.vz = 0; p.peakZ = null;
+  const len = Math.hypot(spot[0], spot[1]); p.fx = spot[0] / len; p.fy = spot[1] / len;   // 사다리 반대쪽을 봐요
+  toast(f ? `지하 ${f}층이에요${f === 1 ? ' (어두우니 횃불을 놓아 보세요)' : ''}` : '땅 위로 올라왔어요');
+  saveGame();
+}
+function waterAt(tx, ty) { const t = tileAt(tx, ty); return t === 'W' || t === '~'; }
 
 // =====================================================================
 //  맵과 충돌
@@ -1906,7 +2078,7 @@ function moveEntity(e, dx, dy, r, blocked) {
 }
 // 플레이어: 발보다 높은 칸은 벽이에요 (점프해서 발이 올라가면 지나갈 수 있어요)
 function playerBlocked(tx, ty) {
-  const step = G.player.inWater ? C.WATER_STEP : 0.02;   // 물속에서는 헤엄쳐서 물가로 올라갈 수 있어요
+  const step = G.player.inWater || standingOn(G.player) === 'L' ? C.WATER_STEP : 0.02;   // 물·용암 속에서는 물가로 올라갈 수 있어요
   return isBlocking(tx, ty) || topY(tx, ty) > G.player.z + step;
 }
 // 발밑이 물인지: 'deep'(깊은 물), 'shallow'(얕은 물), null
@@ -1919,8 +2091,12 @@ function animalBlocker(a) {
   const here = levelAt(Math.floor(a.x), Math.floor(a.y));
   return (tx, ty) => { const t = tileAt(tx, ty); return isBlocking(tx, ty) || t === 'n' || t === '~' || t === 'W' || t === 'F' || Math.abs(levelAt(tx, ty) - here) > 1; };
 }
-// 플레이어 발밑 땅 높이
-function groundUnder(e) { return topY(Math.floor(e.x), Math.floor(e.y)); }
+// 발밑 땅 높이 (자갈에 파묻혀 있으면 벽 꼭대기가 아니라 바닥이에요)
+function groundUnder(e) {
+  const tx = Math.floor(e.x), ty = Math.floor(e.y);
+  if (G.floor && CAVE_WALLS.has(tileAt(tx, ty))) return 0;
+  return topY(tx, ty);
+}
 
 // =====================================================================
 //  플레이어 높이: 점프, 중력, 떨어짐 피해
@@ -2004,22 +2180,24 @@ function updateAnimal(r, dt) {
 // =====================================================================
 //  자원 재생: 그루터기는 나무로, 빈 덤불은 열매 덤불로
 // =====================================================================
+// 나무와 덤불은 땅 위에만 있어요: 지하에 있는 동안에도 땅 위(G.layers[0])에서 자라요
 function updateRegrow(dt) {
+  const tiles = G.layers[0];
   for (const key in G.regrow) {
     G.regrow[key] -= dt;
     if (G.regrow[key] > 0) continue;
     const [tx, ty] = key.split(',').map(Number);
-    const ch = G.tiles[ty][tx];
+    const ch = tiles[ty][tx];
     if (ch === 's') {
       // 누가 그 자리에 있으면 비켜날 때까지 기다려요
       const p = G.player;
       const occupied =
-        circleHitsRect(p.x, p.y, C.PLAYER_RADIUS, tx, ty, 1, 1) ||
+        (G.floor === 0 && circleHitsRect(p.x, p.y, C.PLAYER_RADIUS, tx, ty, 1, 1)) ||
         G.animals.some(a => circleHitsRect(a.x, a.y, C.ANIMALS[a.type].radius, tx, ty, 1, 1));
       if (occupied) { G.regrow[key] = 0; continue; }
-      G.tiles[ty][tx] = 'T';
+      tiles[ty][tx] = 'T';
     } else if (ch === 'b') {
-      G.tiles[ty][tx] = 'B';
+      tiles[ty][tx] = 'B';
     }
     delete G.regrow[key];
   }
@@ -2124,6 +2302,20 @@ function updateHazards(dt) {
     if (p.fireT <= 0) { toast('앗 뜨거워! 불이 붙었어요'); p.burnT = C.FIRE_INTERVAL; }
     p.fireT = C.FIRE_AFTER;
   }
+  // 용암: 훨씬 아프고 불이 붙어요 (나와도 잠시 타요)
+  if (under === 'L' && p.z <= groundUnder(p) + 0.3) {
+    if (p.fireT <= 0) toast('용암이에요! 빨리 나오세요');
+    p.fireT = C.FIRE_AFTER;
+    p.lavaT += dt;
+    if (p.lavaT >= C.LAVA_INTERVAL) { p.lavaT = 0; hurt(C.LAVA_DAMAGE, 'lava', { raw: true }); }
+  } else p.lavaT = C.LAVA_INTERVAL;   // 들어가자마자 한 번 아파요
+  // 자갈에 파묻히면 숨을 못 쉬어요 (파내서 나올 때까지)
+  if (under === 'G') {
+    p.buryT += dt;
+    if (p.buryT >= C.SUFFOCATE_INTERVAL) { p.buryT = 0; hurt(C.SUFFOCATE_DAMAGE, 'suffocate', { raw: true }); }
+  } else p.buryT = 0;
+  // 바닥 없는 구덩이: 떨어지면 끝이에요 (가진 물건도 같이 사라져요)
+  if (under === 'v' && p.z < -C.VOID_FALL && p.hp > 0) { p.hp = 0; die('void'); return; }
   if (p.inWater && p.fireT > 0) { p.fireT = 0; toast('불이 꺼졌어요'); }
   if (p.fireT > 0) {
     p.fireT -= dt; p.burnT += dt;
@@ -2193,12 +2385,13 @@ function addXP(n) {
 // =====================================================================
 function die(cause) {
   const p = G.player;
-  // 가진 물건을 모두 그 자리에 꾸러미로 떨어뜨려요
-  dropBundle(G.bag.filter(s => s));
+  // 가진 물건을 모두 그 자리에 꾸러미로 떨어뜨려요 (용암 속이면 타 버리고, 구덩이에 떨어지면 같이 사라져요)
+  const lost = cause === 'void' || standingOn(p) === 'L';
+  if (!lost) dropBundle(G.bag.filter(s => s));
   G.bag = emptyBag();
   const lostXP = Math.floor(p.xp * (1 - C.DEATH_XP_KEEP));
   p.xp -= lostXP;
-  G.lastDeath = { cause, life: p.life, lostXP, x: Math.floor(p.x), y: Math.floor(p.y) };
+  G.lastDeath = { cause, life: p.life, lostXP, x: Math.floor(p.x), y: Math.floor(p.y), lost };
   refreshQuick();
   saveGame(true);
   gameOver();
@@ -2206,10 +2399,11 @@ function die(cause) {
 function respawn() {
   const p = G.player, sp = spawnPoint();   // 침대가 있으면 침대 옆에서
   G.sleepT = 0;
+  setFloor(sp.floor || 0);                  // 침대가 있는 층으로 (없으면 땅 위)
   Object.assign(p, {
     x: sp.x, y: sp.y, z: topY(Math.floor(sp.x), Math.floor(sp.y)), vz: 0, peakZ: null, hp: C.MAX_HP, food: C.MAX_FOOD, sat: C.START_SATURATION, exh: 0,
     regenT: 0, starveT: 0, fireHealT: 0, hurtT: 0, life: 0, sprint: false, air: C.AIR_MAX, drownT: 0, inWater: false,
-    invulT: 0, freeze: 0, freezeT: 0, fireT: 0, burnT: 0,
+    invulT: 0, freeze: 0, freezeT: 0, fireT: 0, burnT: 0, lavaT: 0, buryT: 0,
   });
   beginPlay();
   saveGame();
@@ -2218,7 +2412,7 @@ function respawn() {
 
 // 떨어뜨린 꾸러미: 시간이 지나면 사라져요
 function updateDrops(dt) {
-  for (const d of G.drops) d.t -= dt;
+  for (const d of G.drops) if (onThisFloor(d)) d.t -= dt;   // 그 층에 있는 동안만 시간이 흘러요
   G.drops = G.drops.filter(d => d.t > 0);
 }
 
@@ -2254,7 +2448,7 @@ const randRange = ([a, b]) => a + Math.random() * (b - a);
 // 지금 플레이어가 있는 곳의 날씨: 설원(과 높은 산)은 눈, 사막은 맑음
 function localWeather() {
   const w = G.weather.type;
-  if (w === 'clear') return 'clear';
+  if (w === 'clear' || G.floor) return 'clear';   // 동굴 속에는 비가 안 와요
   const p = G.player, tx = Math.floor(p.x), ty = Math.floor(p.y), b = biomeAt(tx, ty);
   if (b === 'desert') return 'clear';
   if (b === 'snow' || (b === 'mountain' && levelAt(tx, ty) >= 9)) return 'snow';
@@ -2310,7 +2504,7 @@ function updateTime(dt) {
 // =====================================================================
 function useBed(tx, ty) {
   const p = G.player;
-  G.spawn = { x: p.x, y: p.y, bed: tx + ',' + ty };
+  G.spawn = { x: p.x, y: p.y, bed: tx + ',' + ty, floor: G.floor };
   if (!isNight() && G.weather.type !== 'thunder') { toast('다시 일어날 자리로 정했어요. 잠은 밤에만 잘 수 있어요'); return; }
   G.sleepT = C.SLEEP_FADE;
   toast('잘 자요…');
@@ -2327,7 +2521,8 @@ function spawnPoint() {
   const s = G.spawn;
   if (s.bed) {
     const [bx, by] = s.bed.split(',').map(Number);
-    if (tileAt(bx, by) !== 'Z') { G.spawn = { x: WORLD.spawn.x, y: WORLD.spawn.y }; toast('침대가 없어서 처음 자리에서 일어났어요'); }
+    const tiles = G.layers[s.floor || 0];
+    if (!tiles || tiles[by][bx] !== 'Z') { G.spawn = { x: WORLD.spawn.x, y: WORLD.spawn.y }; toast('침대가 없어서 처음 자리에서 일어났어요'); }
   }
   return G.spawn;
 }
@@ -2461,7 +2656,7 @@ function newMotif(P) {
 function playBar(t) {
   const M = C.MUSIC;
   if (music.bar % 8 === 0) {   // 8마디마다 낮·밤을 확인하고 새 멜로디를 정해요
-    music.mood = (G && isNight()) ? 'night' : 'day';
+    music.mood = (G && (isNight() || G.floor)) ? 'night' : 'day';   // 동굴 속에서도 조용한 음악
     music.motif = newMotif(M[music.mood]);
     music.resting = music.bar > 0 && Math.random() < M.rest;
   }
@@ -2579,7 +2774,8 @@ function removeItem(id, n) {
 // 플레이어 발밑에 꾸러미를 떨어뜨려요 (쓰러질 때, 가방이 가득 찼을 때, 버릴 때). 5분 뒤에 사라져요
 function dropBundle(items) {
   const p = G.player;
-  if (items.length) G.drops.push({ x: p.x, y: p.y, z: groundUnder(p), items, t: C.DROP_DESPAWN });
+  if (items.length && standingOn(p) === 'L') { toast('용암에 떨어진 물건이 타 버렸어요'); return; }   // 용암에 빠진 물건은 사라져요
+  if (items.length) G.drops.push({ x: p.x, y: p.y, z: groundUnder(p), f: G.floor, items, t: C.DROP_DESPAWN });
 }
 // 가방의 한 칸을 통째로 버려요
 function throwSlot(i) {
@@ -2625,6 +2821,21 @@ function facingTile() {
   return { tx: Math.floor(p.x) + dx, ty: Math.floor(p.y) + dy };
 }
 
+// 자갈이 무너져요: 파낸 칸과 그 앞뒤좌우 빈칸이 다시 자갈로 차요. 거기 서 있으면 파묻혀요
+function gravelFall(tx, ty) {
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = tx + dx, y = ty + dy;
+    if (tileAt(x, y) !== '.') continue;
+    G.tiles[y][x] = 'G';
+    tileChanged(x, y);
+  }
+  const p = G.player;
+  toast(standingOn(p) === 'G' ? '자갈에 파묻혔어요! 행동 버튼으로 파내세요' : '자갈이 무너져 내렸어요!');
+}
+// 상자 자리 이름: 땅 위는 "x,y", 지하는 "층:x,y" (예전 저장의 상자도 그대로 열려요)
+function boxKey(tx, ty) { return (G.floor ? G.floor + ':' : '') + tx + ',' + ty; }
+// 지금 층에 있는 꾸러미인지 (예전 저장의 꾸러미는 층이 없어서 땅 위예요)
+function onThisFloor(d) { return (d.f || 0) === G.floor; }
 function placeItem(id) {
   const { tx, ty } = facingTile();
   const p = G.player;
@@ -2634,7 +2845,7 @@ function placeItem(id) {
     G.animals.some(a => circleHitsRect(a.x, a.y, C.ANIMALS[a.type].radius, tx, ty, 1, 1));
   if (blockedByBody) { toast('조금 떨어져서 놓아 주세요'); return; }
   G.tiles[ty][tx] = ITEMS[id].place;
-  if (id === 'box') G.boxes[tx + ',' + ty] = [];
+  if (id === 'box') G.boxes[boxKey(tx, ty)] = [];
   removeItem(id, 1);
   toast(`${ITEMS[id].name}을(를) 놓았어요`);
 }
@@ -2692,18 +2903,21 @@ function findTarget() {
       else if (t === 'T') cands.push({ kind: 'chop', tx, ty, d, ok: true, label: '베기' });   // 도끼가 없으면 맨손으로 (더 여러 번)
       else if (C.MINE[t]) {
         const m = C.MINE[t];
-        cands.push({ kind: 'mine', tx, ty, d, ok: bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier].name} 곡괭이 이상이 필요해요` });
+        cands.push({ kind: 'mine', tx, ty, d, ok: m.hand || bestTool('pick', m.tier) >= 0, label: m.hand ? '파내기' : '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier].name} 곡괭이 이상이 필요해요` });
       }
       else if (t === 'X') cands.push({ kind: 'open', tx, ty, d, ok: true, label: '열기' });
+      else if (t === 'D') cands.push({ kind: 'down', tx, ty, d, ok: true, label: '내려가기' });
+      else if (t === 'A') cands.push({ kind: 'up', tx, ty, d, ok: true, label: '올라가기' });
       else if (t === 'Z') cands.push({ kind: 'sleep', tx, ty, d, ok: true, label: '자기' });
       else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: count('rawMeat') > 0, label: '굽기', msg: '구울 날고기가 없어요' });
     }
   }
   for (const dr of G.drops) {
+    if (!onThisFloor(dr)) continue;
     const d = Math.hypot(dr.x - p.x, dr.y - p.y);
     if (d <= R && reach(dr.z ?? topY(Math.floor(dr.x), Math.floor(dr.y)))) cands.push({ kind: 'drop', drop: dr, d: d - 0.5, ok: true, label: '줍기' });
   }
-  for (const a of G.animals) {
+  for (const a of G.floor ? [] : G.animals) {   // 동물은 땅 위에만 있어요
     const d = Math.hypot(a.x - p.x, a.y - p.y) - C.ANIMALS[a.type].radius + 0.28; // 큰 동물은 조금 멀리서도 닿아요
     if (d <= R && reach(a.z ?? 0)) cands.push({ kind: 'hunt', animal: a, d, ok: bestTool('spear') >= 0, label: '사냥', msg: '사냥하려면 창이 필요해요' });
   }
@@ -2759,9 +2973,14 @@ function doAction() {
     if (hits >= m.hits) {
       delete G.treeHits[key];
       G.tiles[t.ty][t.tx] = '.';
-      addItem(m.gives, m.n);
+      if (G.floor) tileChanged(t.tx, t.ty);   // 바위벽이 없어졌으니 땅 모양을 다시 그려요
+      if (m.gives) addItem(m.gives, m.n);
       if (m.xp) addXP(m.xp);
-      toast(`다 캤어요! ${ITEMS[m.gives].name} +${m.n}` + broke);
+      const self = t.tx === Math.floor(G.player.x) && t.ty === Math.floor(G.player.y);
+      if (!m.gives) toast((self ? '자갈을 파내고 빠져나왔어요' : '자갈을 파냈어요') + broke);
+      else toast(`다 캤어요! ${ITEMS[m.gives].name} +${m.n}` + broke);
+      // 자갈: 파낸 자리 위의 자갈이 무너져 내릴 수 있어요 (파묻힌 나를 파낼 때는 안 무너져요)
+      if (!m.gives && !self && Math.random() < C.CAVE.gravelFall) gravelFall(t.tx, t.ty);
     } else {
       G.treeHits[key] = hits;
       toast(`${m.name} 캐는 중 ${hits}/${m.hits}` + broke);
@@ -2783,8 +3002,10 @@ function doAction() {
     }
   } else if (t.kind === 'sleep') {
     useBed(t.tx, t.ty);
+  } else if (t.kind === 'down' || t.kind === 'up') {
+    travel(G.floor + (t.kind === 'down' ? 1 : -1), t.tx, t.ty);
   } else if (t.kind === 'open') {
-    openChest(t.tx + ',' + t.ty);
+    openChest(boxKey(t.tx, t.ty));
   } else if (t.kind === 'cook') {
     removeItem('rawMeat', 1);
     addItem('cookedMeat', 1);
@@ -2934,6 +3155,11 @@ const GROUND_PAL = [                                   // 땅 종류별 색 (어
   ['#66666f', '#787882', '#8a8a94', '#a0a0aa'],         // stone 돌
   ['#38562a', '#42622e', '#4e6e34', '#5c7c3c'],         // swamp 늪 풀
   ['#6e6648', '#7e7652', '#8e865c', '#a09868'],         // bed 물 밑 바닥
+  ['#3a3434', '#443d3c', '#4e4644', '#5c5350'],         // caveFloor 동굴 바닥
+  ['#55555e', '#61616a', '#6d6d76', '#7c7c86'],         // caveWall 바위벽 윗면
+  ['#6e665a', '#7e7466', '#8e8472', '#a09682'],         // gravel 자갈
+  ['#3a1a10', '#4a2214', '#5a2a18', '#6a321c'],         // lava 용암 밑바닥 (용암 면이 덮어요)
+  ['#000000', '#020202', '#040404', '#060606'],         // pit 바닥 없는 구덩이 (캄캄)
 ].map(p => p.map(hexRGB));
 const OLIVE = ['#6a6526', '#7e782c', '#958b35', '#aea040'].map(hexRGB);
 const GRAVEL = hexRGB('#a89a80');
@@ -2941,23 +3167,33 @@ const DIRT = ['#5a3e26', '#6c4c2e', '#7e5c38', '#946e44'].map(hexRGB);   // 맨�
 const SIDE_COL = [                                     // 절벽 색 [가장자리, 흙]
   ['#4c7a2e', '#7a5030'], ['#68a63e', '#7a5030'], ['#d8c078', '#c4a464'], ['#eef2f8', '#7a6a60'],
   ['#808089', '#6a6a74'], ['#42622e', '#5e4a30'], ['#7e7652', '#665e40'],
+  ['#4e4644', '#3a3434'], ['#6d6d76', '#55555e'], ['#8e8472', '#6e665a'], ['#5a2a18', '#3a1a10'], ['#2a2626', '#0a0909'],
 ];
+// 광맥 색 [진한 색, 밝은 색]: 바위벽 윗면 알갱이와 옆면에 박힌 덩어리
+const ORE_COL = { K: ['#18181c', '#2e2e34'], U: ['#c0642a', '#e88a4a'], I: ['#c8a888', '#ead2b8'], J: ['#3ad0d0', '#8af4ee'] };
+// 땅 종류와 처음 칸: 땅 위는 만들어 둔 큰 맵, 지하는 지금 칸을 보고 정해요 (바위벽을 캐면 바뀌어요)
+function groundOf(tx, ty) {
+  if (!G.floor) return WORLD.ground[ty * MAP_W + tx];
+  const ch = G.tiles[ty][tx];
+  return ch === 'G' ? GROUND.gravel : ch === 'L' ? GROUND.lava : ch === 'v' ? GROUND.pit : CAVE_WALLS.has(ch) ? GROUND.caveWall : GROUND.caveFloor;
+}
+function baseTile(tx, ty) { return G.floor ? G.tiles[ty][tx] : WORLD.tiles[ty][tx]; }
 const LIP = 0.1;   // 절벽 위쪽 가장자리 띠 높이
 
 function paintChunkTexture(cx, cy) {
   // 캔버스를 거치지 않고 점 색 배열을 바로 그림판(DataTexture)으로 보내요 (휴대폰에서 덜 끊겨요)
   const S = TEXEL, size = CHUNK * S, px = new Uint8Array(size * size * 4);
   const x0 = cx * CHUNK, y0 = cy * CHUNK;
-  const clearings = WORLD.clearings.filter(([x, y]) => x > x0 - 4 && x < x0 + CHUNK + 4 && y > y0 - 4 && y < y0 + CHUNK + 4);
+  const clearings = currentLayer().clearings.filter(([x, y]) => x > x0 - 4 && x < x0 + CHUNK + 4 && y > y0 - 4 && y < y0 + CHUNK + 4);
   const set = (X, Y, c) => { if (X < 0 || Y < 0 || X >= size || Y >= size) return; const i = (Y * size + X) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255; };
   // 부드럽게 변하는 것(풀색 종류, 흙 경계, 큰 얼룩)은 2×2점마다 한 번만 계산해요 (땅 그림이 고와져도 빨리 그려요)
   for (let BY = 0; BY < size; BY += 2) for (let BX = 0; BX < size; BX += 2) {
     const tx = x0 + Math.floor(BX / S), ty = y0 + Math.floor(BY / S);
     if (tx >= MAP_W || ty >= MAP_H) continue;
-    const wx = x0 + (BX + 1) / S, wy = y0 + (BY + 1) / S, gr = WORLD.ground[ty * MAP_W + tx];
+    const wx = x0 + (BX + 1) / S, wy = y0 + (BY + 1) / S, gr = groundOf(tx, ty);
     let pal = GROUND_PAL[gr], dirt = false;
     if (gr === GROUND.grass && smoothNoise(wx, wy, 3.5, 1) + (hash(BX + x0 * S, BY + y0 * S, 2) - 0.5) * 0.1 > 0.6) pal = OLIVE;
-    if (WORLD.tiles[ty][tx] === 'n') pal = GROUND_PAL[GROUND.snow];
+    if (baseTile(tx, ty) === 'n') pal = GROUND_PAL[GROUND.snow];
     if (clearings.length) {
       const edge = smoothNoise(wx, wy, 1, 3) * 0.9;
       for (const [qx, qy] of clearings) if (Math.hypot(wx - qx, wy - qy) - edge < 1.4) { pal = DIRT; dirt = true; }
@@ -2976,11 +3212,11 @@ function paintChunkTexture(cx, cy) {
   }
   // 떨어진 잎, 꽃, 반짝이는 눈, 작은 자갈 (풀 포기는 3D로 따로 심어요)
   const flowerY = hexRGB('#ffe07a'), flowerW = hexRGB('#f4f1ea'),
-    flowerR = hexRGB('#e86a6a'), leafO = hexRGB('#b86a2a'), leafY = hexRGB('#c89a34'), leafR = hexRGB('#9a3e26'), sparkle = hexRGB('#ffffff'), pebble = hexRGB('#a08850'), crack = hexRGB('#55555e');
+    flowerR = hexRGB('#e86a6a'), leafO = hexRGB('#b86a2a'), leafY = hexRGB('#c89a34'), leafR = hexRGB('#9a3e26'), sparkle = hexRGB('#ffffff'), pebble = hexRGB('#a08850'), crack = hexRGB('#55555e'), caveBit = hexRGB('#6a605a'), pebbleG = hexRGB('#b4aa94');
   for (let ly = 0; ly < CHUNK; ly++) for (let lx = 0; lx < CHUNK; lx++) {
     const tx = x0 + lx, ty = y0 + ly;
     if (tx >= MAP_W || ty >= MAP_H) continue;
-    const gr = WORLD.ground[ty * MAP_W + tx], P = (i, j) => [Math.floor((lx + 0.15 + hash(tx, ty, i) * 0.7) * TEXEL), Math.floor((ly + 0.2 + hash(tx, ty, j) * 0.7) * TEXEL)];
+    const gr = groundOf(tx, ty), P = (i, j) => [Math.floor((lx + 0.15 + hash(tx, ty, i) * 0.7) * TEXEL), Math.floor((ly + 0.2 + hash(tx, ty, j) * 0.7) * TEXEL)];
     if (gr === GROUND.grass || gr === GROUND.plains || gr === GROUND.swamp) {
       // 가을 숲 바닥에는 떨어진 잎 (주황·노랑·빨강, 점 두 개짜리)
       const leaves = gr === GROUND.grass ? 5 : 0;
@@ -2998,6 +3234,17 @@ function paintChunkTexture(cx, cy) {
       for (let i = 0; i < 2; i++) { const [X, Y] = P(70 + i, 80 + i); set(X, Y, pebble); }
     } else if (gr === GROUND.stone) {
       const [X, Y] = P(90, 91); set(X, Y, crack); set(X + 1, Y, crack); set(X + 1, Y + 1, crack);
+    } else if (gr === GROUND.gravel) {
+      // 자갈: 크고 작은 돌멩이가 오돌토돌
+      for (let i = 0; i < 6; i++) { const [X, Y] = P(220 + i, 230 + i), c = hash(tx, ty, 240 + i) < 0.5 ? crack : pebbleG; set(X, Y, c); set(X + 1, Y, c); }
+    } else if (gr === GROUND.caveFloor) {
+      // 동굴 바닥: 작은 돌 부스러기
+      for (let i = 0; i < 3; i++) { const [X, Y] = P(150 + i, 160 + i); set(X, Y, caveBit); if (i === 0) set(X + 1, Y, caveBit); }
+    } else if (gr === GROUND.caveWall) {
+      // 바위벽 윗면: 갈라진 금, 광맥이면 광물 알갱이 (2×2점)
+      for (let i = 0; i < 2; i++) { const [X, Y] = P(170 + i, 180 + i); for (let k = 0; k < 3; k++) set(X + k, Y + (k === 2 ? 1 : 0), crack); }
+      const ore = ORE_COL[G.tiles[ty][tx]];
+      if (ore) for (let i = 0; i < 6; i++) { const [X, Y] = P(190 + i, 200 + i); const c = hexRGB(ore[i % 2]); set(X, Y, c); set(X + 1, Y, c); set(X, Y + 1, c); set(X + 1, Y + 1, c); }
     }
   }
   const tex = new THREE.DataTexture(px, size, size);   // 배열의 첫 줄이 그림의 아래쪽(v=0)이에요
@@ -3008,17 +3255,18 @@ function paintChunkTexture(cx, cy) {
 
 function buildChunk(cx, cy) {
   const x0 = cx * CHUNK, y0 = cy * CHUNK, LH = C.LEVEL_H;
-  const top = [], topUV = [], side = [], sideN = [], sideC = [], water = [], waterShore = [];
+  const top = [], topUV = [], side = [], sideN = [], sideC = [], water = [], waterShore = [], lava = [];
   const quad = (arr, a, b, c, d) => arr.push(...a, ...b, ...c, ...a, ...c, ...d);
   for (let ly = 0; ly < CHUNK; ly++) for (let lx = 0; lx < CHUNK; lx++) {
     const tx = x0 + lx, ty = y0 + ly;
     if (tx >= MAP_W || ty >= MAP_H) continue;
-    const lv = levelAt(tx, ty), y = lv * LH, gr = WORLD.ground[ty * MAP_W + tx];
+    const lv = levelAt(tx, ty), y = lv * LH, gr = groundOf(tx, ty);
     // 윗면
     quad(top, [tx, y, ty], [tx, y, ty + 1], [tx + 1, y, ty + 1], [tx + 1, y, ty]);
     const u0 = lx / CHUNK, u1 = (lx + 1) / CHUNK, v0 = ly / CHUNK, v1 = (ly + 1) / CHUNK;
     topUV.push(u0, v0, u0, v1, u1, v1, u0, v0, u1, v1, u1, v0);
-    const ch = WORLD.tiles[ty][tx];
+    const ch = baseTile(tx, ty);
+    if (ch === 'L') quad(lava, [tx, C.LAVA_Y, ty], [tx, C.LAVA_Y, ty + 1], [tx + 1, C.LAVA_Y, ty + 1], [tx + 1, C.LAVA_Y, ty]);
     if (ch === '~' || ch === 'W') {
       quad(water, [tx, C.WATER_Y, ty], [tx, C.WATER_Y, ty + 1], [tx + 1, C.WATER_Y, ty + 1], [tx + 1, C.WATER_Y, ty]);
       // 물가(땅과 닿은 모서리)는 얕은 물처럼 밝게: 모서리를 함께 쓰는 네 칸 중 땅이 있으면 밝아요
@@ -3072,6 +3320,7 @@ function buildChunk(cx, cy) {
     const wn = []; for (let i = 0; i < water.length / 3; i++) wn.push(0, 1, 0);
     const w = mk(water, { normal: [wn, 3], shore: [waterShore, 1] }, R3.waterMat, false); w.renderOrder = 2;
   }
+  if (lava.length) mk(lava, {}, R3.lavaMat, false);
   group.userData.tex = tex;
   R3.scene.add(group);
   return group;
@@ -3087,16 +3336,29 @@ function updateChunks(maxBuild) {
   }
   want.sort((a, b) => a[0] - b[0]);
   for (const [, cx, cy, k] of want.slice(0, maxBuild)) R3.chunks.set(k, buildChunk(cx, cy));
-  for (const [k, g] of R3.chunks) {
+  for (const [k] of R3.chunks) {
     const [cx, cy] = k.split(',').map(Number);
-    if (Math.abs(cx - pcx) > RAD + 1 || Math.abs(cy - pcy) > RAD + 1) {
-      R3.scene.remove(g);
-      g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      g.userData.tex.dispose();
-      g.children.forEach(m => { if (m.material !== R3.sideMat && m.material !== R3.waterMat) m.material.dispose(); });
-      R3.chunks.delete(k);
-    }
+    if (Math.abs(cx - pcx) > RAD + 1 || Math.abs(cy - pcy) > RAD + 1) dropChunk(k);
   }
+}
+function dropChunk(k) {
+  const g = R3.chunks.get(k);
+  if (!g) return;
+  R3.scene.remove(g);
+  g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  g.userData.tex.dispose();
+  g.children.forEach(m => { if (m.material !== R3.sideMat && m.material !== R3.waterMat && m.material !== R3.lavaMat) m.material.dispose(); });
+  R3.chunks.delete(k);
+}
+// 칸 모양이 바뀌면(바위벽을 캐면) 그 칸과 옆 칸이 든 조각을 바로 다시 만들어요
+function tileChanged(tx, ty) {
+  if (!R3) return;
+  const keys = new Set();
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = tx + dx, y = ty + dy;
+    if (x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) keys.add(Math.floor(x / CHUNK) + ',' + Math.floor(y / CHUNK));
+  }
+  for (const k of keys) if (R3.chunks.has(k)) { dropChunk(k); const [cx, cy] = k.split(',').map(Number); R3.chunks.set(k, buildChunk(cx, cy)); }
 }
 
 // =====================================================================
@@ -3246,8 +3508,10 @@ function initScene() {
   scene.add(sun, sun.target);
   // 모닥불·횃불 불빛: 가까운 것 MAX_LIGHTS개까지 (불빛 수가 바뀌지 않게 미리 만들어 둬요)
   const fireLights = [...Array(C.MAX_LIGHTS)].map(() => { const l = new THREE.PointLight('#ffa040', 0, 7, 1.6); scene.add(l); return l; });
+  // 동굴에서 플레이어 둘레만 희미하게 보이는 빛 (땅 위에서는 꺼져요)
+  const glowLight = new THREE.PointLight('#ffe2b8', 0, C.CAVE.glowDist, 1.6); scene.add(glowLight);
 
-  R3 = { renderer, scene, camera, sun, hemi, fireLights, rw: 0, rh: 0, models: new Map(), chunks: new Map(), camY: null };
+  R3 = { renderer, scene, camera, sun, hemi, fireLights, glow: glowLight, rw: 0, rh: 0, models: new Map(), chunks: new Map(), camY: null };
   R3.sideMat = lambert('#ffffff', { vertexColors: true, side: THREE.DoubleSide });
   R3.waterMat = new THREE.MeshPhongMaterial({ color: '#2a5486', shininess: 80, specular: '#6f8fc0', transparent: true, opacity: 0.82, side: THREE.DoubleSide });   // 물 면도 깊이를 남겨서 물속 바닥에 테두리가 생기지 않아요
   // 물결: 시간에 따라 흘러가는 밝은 줄무늬 + 물가는 얕은 물빛
@@ -3267,6 +3531,20 @@ function initScene() {
       }`);
   };
   R3.waterMat.customProgramCacheKey = () => 'water-ripple';
+  // 용암: 스스로 빛나는 주황 면 위로 밝은 무늬가 천천히 흘러요 (도트 크기로 끊어서)
+  R3.lavaMat = new THREE.MeshBasicMaterial({ color: '#ff5a10', side: THREE.DoubleSide, fog: false });
+  R3.lavaMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = TIME;
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec2 q = floor(vWP.xz / 0.0625) * 0.0625;
+        float n = sin(q.x * 3.1 + uTime * 0.6 + sin(q.y * 2.3 - uTime * 0.4) * 2.0) * sin(q.y * 2.7 - uTime * 0.5 + sin(q.x * 1.9) * 1.5);
+        float hot = step(0.72, n * 0.5 + 0.5) + step(0.9, n * 0.5 + 0.5);   // 밝은 줄무늬 두 단계 (도트처럼 뚝뚝)
+        diffuseColor.rgb = hot > 1.5 ? vec3(1.0, 0.72, 0.22) : hot > 0.5 ? vec3(0.95, 0.36, 0.06) : vec3(0.55, 0.1, 0.03);
+      }`);
+  };
+  R3.lavaMat.customProgramCacheKey = () => 'lava-flow';
 
   const geoLeaf = new THREE.IcosahedronGeometry(0.5, 0), geoCone = new THREE.ConeGeometry(0.5, 0.8, 7);
   const n = (C.VIEW_RADIUS * 2 + 1) ** 2;   // 한 번에 그리는 칸 수
@@ -3307,6 +3585,11 @@ function initScene() {
   R3.torchHead = makeMany(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: '#ffd060' }), 256, false);
   R3.bedFrame = makeMany(new THREE.BoxGeometry(0.86, 0.22, 0.92), lambert('#8a5a32'), 64, false);
   R3.bedBlanket = makeMany(new THREE.BoxGeometry(0.8, 0.1, 0.6), lambert('#c0453a'), 64, false);
+  R3.oreBit = makeMany(new THREE.IcosahedronGeometry(0.12), lambert('#ffffff', { flatShading: true }), 6144, true);   // 광맥 옆면에 박힌 광물 덩어리
+  R3.hole = makeMany(new THREE.BoxGeometry(0.84, 0.03, 0.84), new THREE.MeshBasicMaterial({ color: '#050404' }), 64, false);   // 동굴 입구 구멍
+  R3.holeRim = makeMany(new THREE.BoxGeometry(0.98, 0.12, 0.14), lambert('#7a7a84', { flatShading: true }), 256, false);
+  R3.ladderRail = makeMany(new THREE.BoxGeometry(0.06, 1, 0.06), lambert('#8a5a32'), 256, false);
+  R3.ladderRung = makeMany(new THREE.BoxGeometry(0.4, 0.05, 0.05), lambert('#a8743e'), 512, false);
   R3.bedPillow = makeMany(new THREE.BoxGeometry(0.6, 0.1, 0.24), lambert('#f4f1ea'), 64, false);
   R3.torchHead.castShadow = false;
   // 비·눈: 플레이어 둘레에 떨어지는 작은 막대(비)나 네모(눈)
@@ -3464,6 +3747,7 @@ function placeGrass(t) {
   const P = G.player, px = Math.floor(P.x), py = Math.floor(P.y), key = px + ',' + py;
   if (R3.grassKey === key && t - R3.grassT < 0.5) return;
   R3.grassKey = key; R3.grassT = t;
+  if (G.floor) { R3.grass.count = R3.flower.count = 0; flush(R3.grass); flush(R3.flower); return; }   // 동굴에는 풀이 없어요
   if (!R3.bare) {   // 모닥불 둘레 맨땅(흙)에는 풀이 없어요
     R3.bare = new Uint8Array(MAP_W * MAP_H);
     for (const [qx, qy] of WORLD.clearings) for (let y = Math.floor(qy) - 3; y <= qy + 3; y++) for (let x = Math.floor(qx) - 3; x <= qx + 3; x++)
@@ -3511,7 +3795,7 @@ function placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake) {
   }
 }
 // 맵 위의 것 놓기. 나무·돌처럼 가만히 있는 것은 보이는 칸이 바뀔 때만 다시 놓아요 (휴대폰이 덜 힘들어요)
-const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow'];
+const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow', 'hole', 'holeRim', 'ladderRail', 'ladderRung', 'oreBit'];
 const MOVING_KINDS = ['flame', 'torchHead', 'sack', 'sackTie'];
 function placeStatic(t) {
   for (const k of STATIC_KINDS) R3[k].count = 0;
@@ -3578,6 +3862,29 @@ function placeStatic(t) {
     else if (ch === 'i') {
       put(R3.torchStick, x, gy + 0.25, z, 0, 1, 1, 1);
       spots.push([x, z, gy, 'torch', tx]);
+    } else if (ORE_COL[ch] && G.floor) {
+      // 광맥: 길 쪽으로 드러난 옆면마다 광물 덩어리 세 개
+      const half = 0.5, H = C.CAVE.wallLevel * C.LEVEL_H;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (CAVE_WALLS.has(tileAt(tx + dx, ty + dz))) continue;
+        for (let i = 0; i < 3; i++) {
+          const s = hash(tx * 4 + dx, ty * 4 + dz, 300 + i) - 0.5, h = 0.2 + hash(tx, ty, 310 + i * 3 + dx + dz * 2) * (H - 0.35);
+          put(R3.oreBit, x + dx * half + (dz ? s * 0.7 : 0), gy - H + h, z + dz * half + (dx ? s * 0.7 : 0), s * 9, 1, 1, 1, col(ORE_COL[ch][i % 2]));
+        }
+      }
+    } else if (ch === 'L' && hash(tx, ty, 77) < 0.14) {
+      spots.push([x, z, gy + 0.5, 'lava', tx]);   // 용암 몇 칸마다 불빛
+    } else if (ch === 'D') {
+      // 아래로 내려가는 굴: 캄캄한 구멍 + 돌 테두리 + 구멍 밖으로 삐죽 나온 사다리 끝
+      put(R3.hole, x, gy + 0.015, z, 0, 1, 1, 1);
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; put(R3.holeRim, x + Math.sin(a) * 0.45, gy + 0.05, z + Math.cos(a) * 0.45, a, 1, 1, 1); }
+      for (const s of [-1, 1]) put(R3.ladderRail, x + s * 0.17, gy + 0.12, z - 0.2, 0, 1, 0.55, 1);
+      put(R3.ladderRung, x, gy + 0.3, z - 0.2, 0, 1, 1, 1);
+    } else if (ch === 'A') {
+      // 위로 올라가는 사다리 (지하 1층에서는 위에서 햇빛이 비쳐 들어와요)
+      for (const s of [-1, 1]) put(R3.ladderRail, x + s * 0.17, gy + 0.9, z, 0, 1, 1.8, 1);
+      for (let i = 0; i < 6; i++) put(R3.ladderRung, x, gy + 0.2 + i * 0.3, z, 0, 1, 1, 1);
+      spots.push([x, z, gy + 1.6, G.floor === 1 ? 'sky' : 'none', tx]);
     } else if (ch === 'Z') {
       // 침대: 나무 틀 + 빨간 이불 + 하얀 베개
       put(R3.bedFrame, x, gy + 0.11, z, 0, 1, 1, 1);
@@ -3607,7 +3914,7 @@ function placeObjects(t) {
       const f = 1 + Math.sin(t * 14 + tx) * 0.12 + Math.sin(t * 23) * 0.06;
       put(R3.flame, x, gy + 0.38 * f, z, t * 2, 1, f, 1, col('#ff8a2a'));
       put(R3.flame, x, gy + 0.3 * f, z, -t * 3, 0.6, 0.75 * f, 0.6, col('#ffe07a'));
-    } else {
+    } else if (kind === 'torch') {
       put(R3.torchHead, x, gy + 0.53, z, t, 1, 1, 1);
       put(R3.flame, x, gy + 0.66, z, t * 3, 0.28, 0.35 + Math.sin(t * 15 + tx) * 0.05, 0.28, col('#ffb040'));
     }
@@ -3618,21 +3925,33 @@ function placeObjects(t) {
     put(R3.flame, P.x + Math.cos(a) * 0.2, P.z + 0.3 + i * 0.25, P.y + Math.sin(a) * 0.2, t * 4, 0.7, f * 1.2, 0.7, col(i % 2 ? '#ffe07a' : '#ff8a2a'));
   }
   // 쓰러진 자리에 떨어진 꾸러미 (둥실둥실 떠 있어요)
-  for (const d of G.drops.slice(0, 64)) {
+  for (const d of G.drops.filter(onThisFloor).slice(0, 64)) {
     if (Math.abs(d.x - P.x) > VR || Math.abs(d.y - P.y) > VR) continue;
     const bob = (d.z ?? topY(Math.floor(d.x), Math.floor(d.y))) + 0.22 + Math.sin(t * 3 + d.x) * 0.05;
     put(R3.sack, d.x, bob, d.y, t, 1, 1, 1);
     put(R3.sackTie, d.x, bob + 0.21, d.y, t, 1, 1, 1);
   }
   for (const k of MOVING_KINDS) flush(R3[k]);
-  // 플레이어와 가까운 모닥불·횃불에 불빛 놓기
-  fires.sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y));
+  // 플레이어와 가까운 모닥불·횃불(지하 1층은 사다리 위 햇빛도)에 불빛 놓기
+  const lit = fires.filter(f => f[3] !== 'none');
+  lit.sort((a, b) => Math.hypot(a[0] - P.x, a[1] - P.y) - Math.hypot(b[0] - P.x, b[1] - P.y));
   R3.fireLights.forEach((l, i) => {
-    const f = fires[i];
-    l.intensity = !f ? 0 : (f[3] === 'torch' ? C.TORCH_LIGHT : C.FIRE_LIGHT) * (1 + Math.sin(t * 9 + i) * 0.1);
-    if (f) { l.position.set(f[0], f[2] + (f[3] === 'torch' ? 0.8 : 0.7), f[1]); l.distance = f[3] === 'torch' ? 6 : 7; }
+    const f = lit[i], kind = f && f[3];
+    if (kind === 'lava') {
+      l.color.set('#ff6a20'); l.intensity = C.LAVA_LIGHT * (1 + Math.sin(t * 2 + i) * 0.08);
+      l.position.set(f[0], f[2] + 0.6, f[1]); l.distance = 6;
+      return;
+    }
+    if (kind === 'sky') {
+      l.color.set('#d8e4ff'); l.intensity = C.CAVE.ladderLight * (0.25 + 0.75 * daylight());
+      l.position.set(f[0], f[2], f[1]); l.distance = 6;
+      return;
+    }
+    l.color.set('#ffa040');
+    l.intensity = !f ? 0 : (kind === 'torch' ? C.TORCH_LIGHT : C.FIRE_LIGHT) * (1 + Math.sin(t * 9 + i) * 0.1);
+    if (f) { l.position.set(f[0], f[2] + (kind === 'torch' ? 0.8 : 0.7), f[1]); l.distance = kind === 'torch' ? 6 : 7; }
   });
-  return fires;
+  return lit.filter(f => f[3] === 'fire' || f[3] === 'torch');
 }
 
 // 안개 조각 그림: 가운데는 진하고 가장자리로 갈수록 옅어지는 뭉게뭉게한 덩어리
@@ -3657,7 +3976,7 @@ function placeAtmosphere(t, dt, fires) {
   const m = R3.mote; m.count = 0;
   const night = d < 0.4, dry = here === 'clear' && wet < 0.3;
   const biome = biomeAt(Math.floor(P.x), Math.floor(P.y));
-  const showMotes = dry && (night ? biome !== 'desert' && biome !== 'snow' && biome !== 'mountain' : true);
+  const showMotes = !G.floor && dry && (night ? biome !== 'desert' && biome !== 'snow' && biome !== 'mountain' : true);
   if (showMotes) for (const q of R3.motes) {
     q[0] += Math.sin(t * 0.3 + q[3] * 20) * dt * (night ? 0.6 : 0.25);
     q[2] += Math.cos(t * 0.25 + q[3] * 30) * dt * (night ? 0.6 : 0.25);
@@ -3693,7 +4012,7 @@ function placeAtmosphere(t, dt, fires) {
   flush(e);
   // 땅 위 안개: 세상에 붙어 있어서 걸어가면 지나쳐요. 바람을 따라 천천히 흘러요
   const mi = R3.mist; mi.count = 0;
-  const amount = C.MIST_OPACITY * (1 + tw * 1.2 + wet * 0.8 + (biome === 'lake' ? 0.25 : 0));
+  const amount = G.floor ? 0 : C.MIST_OPACITY * (1 + tw * 1.2 + wet * 0.8 + (biome === 'lake' ? 0.25 : 0));   // 동굴에는 안개 조각이 없어요
   R3.mistMat.opacity = Math.min(0.55, amount);
   R3.mistMat.color.copy(R3.scene.fog.color).lerp(_tc.set('#ffffff'), 0.25 * d);
   for (let i = 0; i < C.MIST_COUNT; i++) {
@@ -3706,7 +4025,7 @@ function placeAtmosphere(t, dt, fires) {
   flush(mi);
   // 햇빛 줄기: 맑은 낮에만, 아침·저녁에 더 진하게
   const pu = R3.post.mat.uniforms;
-  pu.uRays.value = C.LIGHT_RAYS * d * (1 + tw * 1.5) * (1 - wet) * (here === 'clear' ? 1 : 0);
+  pu.uRays.value = G.floor ? 0 : C.LIGHT_RAYS * d * (1 + tw * 1.5) * (1 - wet) * (here === 'clear' ? 1 : 0);
   const sd = sunDirection(), v = _sv.set(sd.x, sd.y, sd.z).transformDirection(R3.camera.matrixWorldInverse);
   pu.uRayDir.value.set(v.x, v.y).normalize();
   pu.uRayColor.value.copy(R3.sun.color);
@@ -3744,6 +4063,16 @@ function updateSky(dt) {
   R3.scene.fog.color.copy(out.fog); R3.scene.background.copy(out.fog);
   R3.sun.color.copy(out.sun); R3.sun.intensity = num('sunI') * flash;
   R3.hemi.color.copy(out.sky); R3.hemi.groundColor.copy(out.ground); R3.hemi.intensity = num('skyI') * flash;
+  // 동굴: 해도 하늘도 없이 캄캄해요. 깊을수록 더 어둡고, 조금만 멀어도 안 보여요
+  const fog = R3.scene.fog;
+  if (G.floor) {
+    const L = C.CAVE.light[G.floor];
+    fog.color.set('#060608'); R3.scene.background.copy(fog.color);
+    R3.sun.intensity = 0;
+    R3.hemi.color.set('#9aa0c0'); R3.hemi.groundColor.set('#2a2630'); R3.hemi.intensity = L.sky;
+    fog.near = C.CAMERA_DIST + L.fog[0]; fog.far = C.CAMERA_DIST + L.fog[1];   // 카메라에서 잰 거리라서 카메라 거리를 더해요
+  } else { fog.near = C.FOG_NEAR; fog.far = C.FOG_FAR; }
+  R3.glow.intensity = G.floor ? C.CAVE.light[G.floor].glow : 0;
 }
 
 // 해(낮)와 달(밤)의 방향: 처음 카메라 방향에서 화면 왼쪽 위를 한낮으로, 하루 동안 하늘을 가로질러요
@@ -3827,7 +4156,7 @@ function placeCharacters(t) {
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
   pm.position.y = p.z - sink + (p.moving && p.vz === 0 ? Math.abs(Math.sin(t * 12)) * 0.04 : 0);   // 점프 높이 + 걸을 때 출렁
   pm.visible = !(p.hurtT > 0 && Math.floor(p.hurtT * 20) % 2);   // 다치면 깜빡
-  for (const a of G.animals) {
+  for (const a of G.floor ? [] : G.animals) {   // 동굴에 있으면 동물 모형은 치워요
     const far = Math.abs(a.x - p.x) > C.VIEW_RADIUS || Math.abs(a.y - p.y) > C.VIEW_RADIUS;
     if (far && !R3.models.has(a)) continue;   // 먼 동물은 모형을 만들지 않아요
     const g = updateModel(a, a.type === 'deer' ? makeDeerModel : makeRabbitModel, a.x, a.y, a.dx, a.dy, !!(a.dx || a.dy), t, a.hitT, a.z ?? 0);
@@ -3861,6 +4190,11 @@ function draw(now) {
     R3.post.mat.uniforms.uNear.value = camera.near; R3.post.mat.uniforms.uFar.value = camera.far;
   }
 
+  // 층을 옮기면 땅 조각과 물건을 모두 새로 만들어요
+  if (R3.floor !== G.floor) {
+    for (const k of [...R3.chunks.keys()]) dropChunk(k);
+    R3.floor = G.floor; R3.objSig = null; R3.grassKey = null; R3.camY = null;
+  }
   updateChunks(R3.chunks.size ? 1 : 9);   // 처음에는 9조각, 그다음은 한 프레임에 1조각씩
   TIME.value = t;
   const fires = placeObjects(t);
@@ -3882,6 +4216,7 @@ function draw(now) {
   const sd = sunDirection();
   sun.position.set(p.x + sd.x, cy + sd.y, p.y + sd.z);
   sun.target.position.set(p.x, cy, p.y);
+  R3.glow.position.set(p.x, p.z + 1.3, p.y);
   camera.updateMatrixWorld();
   R3.post.mat.uniforms.uFocus.value = camera.position.distanceTo(_sv.set(p.x, p.z + 0.5, p.y));
   placeAtmosphere(t, dt, fires);
@@ -4091,7 +4426,7 @@ function updateHUD() {
   const xp = xpInfo(p.xp);
   $('xpFill').style.width = (xp.progress * 100) + '%';
   $('xpLevel').textContent = xp.level;
-  $('timer').textContent = formatClock(G.time);
+  $('timer').textContent = (G.floor ? `지하 ${G.floor}층 · ` : '') + formatClock(G.time);
   const t = G.target;
   actionBtn.textContent = t ? t.label : '행동';
   actionBtn.classList.toggle('dim', !t || !t.ok);
@@ -4170,7 +4505,8 @@ function gameOver() {
   const s = Math.floor(d.life || 0);
   $('deathCause').textContent = DEATH_TEXT[d.cause] || '쓰러졌어요';
   $('resultTime').textContent = `${Math.floor(s / 60)}분 ${s % 60}초`;
-  $('deathInfo').textContent = '가방 속 물건은 쓰러진 자리에 떨어졌어요(5분 안에 주우러 가세요)'
+  $('deathInfo').textContent = (d.lost ? (d.cause === 'void' ? '가방 속 물건도 구덩이 아래로 사라졌어요' : '가방 속 물건은 용암에 타 버렸어요')
+    : '가방 속 물건은 쓰러진 자리에 떨어졌어요(5분 안에 주우러 가세요)')
     + (d.lostXP ? ` · 경험치 ${d.lostXP}을 잃었어요` : '');
   showScreen('result');
 }
@@ -4346,7 +4682,7 @@ function update(dt) {
   if (len > 0.01) {
     const yaw = cam.yaw * Math.PI / 180, cs = Math.cos(yaw), sn = Math.sin(yaw);
     const wx = m.x * cs + m.y * sn, wy = m.y * cs - m.x * sn;
-    const speed = Math.min(1, len) * C.PLAYER_SPEED * (p.inWater ? C.WATER_SPEED_MULT : standingOn(p) === 'n' ? C.POWDER_SPEED_MULT : sprinting ? C.SPRINT_MULT : 1) * dt;
+    const speed = Math.min(1, len) * C.PLAYER_SPEED * (p.inWater ? C.WATER_SPEED_MULT : standingOn(p) === 'L' ? C.LAVA_SPEED_MULT : standingOn(p) === 'n' ? C.POWDER_SPEED_MULT : sprinting ? C.SPRINT_MULT : 1) * dt;
     p.fx = wx / len; p.fy = wy / len;
     const ox = p.x, oy = p.y;
     moveEntity(p, p.fx * speed, p.fy * speed, C.PLAYER_RADIUS, playerBlocked);
@@ -4367,7 +4703,7 @@ function update(dt) {
   updateDrops(dt);
 
   // 동물
-  for (const a of G.animals) updateAnimal(a, dt);
+  if (G.floor === 0) for (const a of G.animals) updateAnimal(a, dt);   // 동물은 땅 위에만 있어요
 
   // 행동
   G.target = findTarget();
