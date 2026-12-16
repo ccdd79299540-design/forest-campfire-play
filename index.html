@@ -373,7 +373,24 @@ const CONFIG = {
   // 플레이어
   PLAYER_SPEED: 3.2,         // 걷는 속도 (칸/초)
   SPRINT_MULT: 1.45,         // 달리면 이만큼 빨라져요
-  PLAYER_RADIUS: 0.32,       // 충돌 크기
+  PLAYER_RADIUS: 0.32,       // 땅(벽)에 부딪히는 몸 크기
+  PLAYER_BODY_RADIUS: 0.22,  // 나무 줄기·돌 같은 물건에 부딪히는 몸 크기 (어깨 너비쯤이라 돌 사이로 비집고 지나가요)
+  // 물건에 부딪히는 모양: r = 둥근 기둥 반지름, box = 네모 반 너비, h = 높이(점프해서 이보다 높이 뜨면 넘어가거나 올라서요, 99 = 못 넘어요)
+  //  나무는 줄기만 막아요 (나뭇잎은 지나가요)
+  // 나뭇잎 비침: 플레이어와 카메라 사이 이 거리(칸) 안의 잎은 점점이 비쳐서 플레이어가 보여요 (r0 안은 amount만큼, r1까지 점점 덜)
+  SEE_THROUGH: { r0: 0.9, r1: 1.7, amount: 0.85 },
+  OBJ_SHAPE: {
+    T: { r: 0.17, h: 99 },     // 나무 줄기
+    R: { r: 0.36, h: 0.47 },   // 바위
+    C: { r: 0.36, h: 0.47 },   // 석탄 바위
+    B: { r: 0.36, h: 0.55 },   // 덤불 (열매 있음)
+    b: { r: 0.36, h: 0.55 },   // 덤불 (열매 없음)
+    c: { r: 0.28, h: 99 },     // 선인장
+    X: { box: 0.31, h: 99 },   // 상자
+    H: { box: 0.4, h: 99 },    // 작업대
+    O: { box: 0.39, h: 99 },   // 화로
+    Z: { box: 0.45, h: 99 },   // 침대
+  },
   JUMP_SPEED: 6.5,           // 점프 힘 (칸/초)
   GRAVITY: 22,               // 떨어지는 힘 (칸/초²)
   FALL_SAFE_LEVELS: 3,       // 이 단수(1단 = LEVEL_H)까지는 떨어져도 괜찮아요 (넘으면 1단마다 체력 1)
@@ -2389,7 +2406,34 @@ function moveEntity(e, dx, dy, r, blocked) {
   if (dy && !collides(e.x, e.y + dy, r, blocked)) e.y += dy;
 }
 // 플레이어 칸 막힘: 물건만 (땅은 terrainBlocks에서 봐요)
-function playerBlocked(tx, ty) { return isBlocking(tx, ty, G.player.z); }
+// 플레이어가 물건에 부딪히는지: 칸 전체가 아니라 물건의 실제 모양(CONFIG.OBJ_SHAPE)으로 봐요
+//  나무는 줄기만, 돌과 덤불은 둥글게. 물건 꼭대기보다 높이 떠 있으면(점프) 안 부딪혀요
+function objectBlocks(x, y, z) {
+  const r = C.PLAYER_BODY_RADIUS;
+  for (let ty = Math.floor(y - 1); ty <= Math.floor(y + 1); ty++) for (let tx = Math.floor(x - 1); tx <= Math.floor(x + 1); tx++) {
+    const ch = objAt(tx, ty, z);
+    if (ch === '#') { if (circleHitsRect(x, y, r, tx, ty, 1, 1)) return true; continue; }   // 맵 밖
+    const S = C.OBJ_SHAPE[ch];
+    if (!S) continue;
+    const g = objGround(tx, ty, z);
+    if (z >= g + S.h - 0.02 || z + C.BODY_HEIGHT <= g) continue;   // 위로 넘었거나 아래에 있어요
+    if (S.box ? circleHitsRect(x, y, r, tx + 0.5 - S.box, ty + 0.5 - S.box, S.box * 2, S.box * 2)
+              : Math.hypot(x - tx - 0.5, y - ty - 0.5) < S.r + r) return true;
+  }
+  return false;
+}
+// 발밑 물건 꼭대기 (돌·덤불 위에 올라설 수 있어요). 없으면 -Infinity
+function objectTopUnder(x, y, z) {
+  let best = -Infinity;
+  for (let ty = Math.floor(y - 1); ty <= Math.floor(y + 1); ty++) for (let tx = Math.floor(x - 1); tx <= Math.floor(x + 1); tx++) {
+    const S = C.OBJ_SHAPE[objAt(tx, ty, z)];
+    if (!S || S.h >= 99) continue;
+    const top = objGround(tx, ty, z) + S.h;
+    if (top > z + C.STEP_UP + 0.05) continue;   // 아직 그 높이까지 못 올라왔어요
+    if (Math.hypot(x - tx - 0.5, y - ty - 0.5) < S.r + C.PLAYER_BODY_RADIUS * 0.5) best = Math.max(best, top);   // 발이 반쯤 걸치면 올라서요
+  }
+  return best;
+}
 // 땅에 몸이 걸리는지: 발보다 STEP_UP 위부터 머리까지, 몸 둘레 몇 군데가 땅속이면 막혀요
 const BODY_DIRS = [...Array(8)].map((_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
 function terrainBlocks(x, y, z, r) {
@@ -2401,8 +2445,9 @@ function terrainBlocks(x, y, z, r) {
 }
 // 플레이어 움직이기: 물건 칸과 땅 둘 다 봐요 (이미 땅에 끼어 있으면 빠져나갈 수 있게 해 줘요)
 function movePlayer(p, dx, dy) {
-  const r = C.PLAYER_RADIUS, stuck = terrainBlocks(p.x, p.y, p.z, r);
-  const ok = (x, y) => !collides(x, y, r, playerBlocked) && (stuck || !terrainBlocks(x, y, p.z, r));
+  const r = C.PLAYER_RADIUS, stuck = terrainBlocks(p.x, p.y, p.z, r), inObj = objectBlocks(p.x, p.y, p.z);
+  // 이미 끼어 있으면(놓은 물건, 다시 일어난 자리 등) 빠져나갈 수 있게 해 줘요
+  const ok = (x, y) => (inObj || !objectBlocks(x, y, p.z)) && (stuck || !terrainBlocks(x, y, p.z, r));
   if (dx && ok(p.x + dx, p.y)) p.x += dx;
   if (dy && ok(p.x, p.y + dy)) p.y += dy;
 }
@@ -2425,10 +2470,13 @@ function animalBlocker(a) {
 }
 // 발밑 땅 높이 (몸보다 조금 위부터 아래로 찾아요. 비탈을 걸어 올라갈 수 있게)
 //  파묻혀서 그 자리도 땅속이면 발 높이부터 찾아요 (흙 속을 저절로 올라가 빠져나가지 않게)
+//  플레이어는 돌·덤불 꼭대기에도 올라서요
 function groundUnder(e) {
   const top = e.z + C.STEP_UP + 0.05;
-  if (!solidAt(e.x, e.y, top)) return groundBelow(e.x, e.y, top);
-  return solidAt(e.x, e.y, e.z + 0.05) ? e.z : groundBelow(e.x, e.y, e.z + 0.05);
+  let g;
+  if (!solidAt(e.x, e.y, top)) g = groundBelow(e.x, e.y, top);
+  else g = solidAt(e.x, e.y, e.z + 0.05) ? e.z : groundBelow(e.x, e.y, e.z + 0.05);
+  return e === G.player ? Math.max(g, objectTopUnder(e.x, e.y, e.z)) : g;
 }
 
 // =====================================================================
@@ -3475,9 +3523,11 @@ const TIME = { value: 0 };
 //  - speckle: 세상 위치마다 밝기를 조금씩 다르게 해서 잎·풀이 도트로 그린 것처럼 오돌토돌해 보여요
 //  - sway: 모형의 위쪽 끝을 바람에 흔들어요 (풀)
 //  - wind: 모형을 통째로 바람에 살랑살랑 움직여요 (나뭇잎)
+// 나뭇잎이 플레이어를 가리지 않게: 플레이어 가슴에서 카메라까지 이은 막대 둘레의 잎은 점점이 비쳐요
+const SEE_PLAYER = { value: new THREE.Vector3(0, -999, 0) };
 function stylize(mat, o) {
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = TIME;
+    sh.uniforms.uTime = TIME; sh.uniforms.uSeePlayer = SEE_PLAYER;
     sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wp0 = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
@@ -3497,7 +3547,13 @@ function stylize(mat, o) {
       mvPosition.z += cos(uTime * 0.9 + mvPosition.z * 0.3) * ${(o.wind * 0.6).toFixed(3)};
       mvPosition = viewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`);
-    sh.fragmentShader = 'varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    const ST = C.SEE_THROUGH;
+    sh.fragmentShader = 'uniform vec3 uSeePlayer;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      ${o.seeThrough ? `{ vec3 a = uSeePlayer + vec3(0.0, 0.7, 0.0), d = cameraPosition - a;
+        float t = clamp(dot(vWP - a, d) / dot(d, d), 0.0, 1.0);
+        float k = (1.0 - smoothstep(${ST.r0.toFixed(2)}, ${ST.r1.toFixed(2)}, length(vWP - a - d * t))) * step(0.001, t);
+        float px = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
+        if (px < k * ${ST.amount.toFixed(2)}) discard; }` : ''}
       { vec3 q = floor(vWP / ${o.cell.toFixed(3)});
         float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         diffuseColor.rgb *= 1.0 + (h - 0.5) * ${o.amount.toFixed(3)};
@@ -4132,8 +4188,8 @@ function initScene() {
   const geoLeaf = new THREE.IcosahedronGeometry(0.5, 0), geoCone = new THREE.ConeGeometry(0.5, 0.8, 7);
   const n = (C.VIEW_RADIUS * 2 + 1) ** 2;   // 한 번에 그리는 칸 수
   R3.trunk = makeMany(new THREE.BoxGeometry(0.2, 1, 0.2), stylize(lambert('#5e3c22'), { cell: 0.06, amount: 0.3 }), n, false);
-  R3.leaf = makeMany(geoLeaf, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.08, amount: 0.55, wind: 0.035, ragged: 0.8 }), 26000, true);
-  R3.cone = makeMany(geoCone, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.07, amount: 0.35, wind: 0.02, ragged: 0.4 }), n * 4, true);
+  R3.leaf = makeMany(geoLeaf, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.08, amount: 0.55, wind: 0.035, ragged: 0.8, seeThrough: true }), 26000, true);
+  R3.cone = makeMany(geoCone, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.07, amount: 0.35, wind: 0.02, ragged: 0.4, seeThrough: true }), n * 4, true);
   R3.branch = makeMany(new THREE.BoxGeometry(0.07, 1, 0.07), lambert('#4a3020'), n * 3, false);
   // 풀 포기: 가는 잎 4장 (뿌리 쪽은 어둡고 끝은 밝아요). 바람에 흔들려요
   R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.2, sway: 0.25 }), 16000, true);
@@ -4822,6 +4878,7 @@ function draw(now) {
   sun.position.set(p.x + sd.x, cy + sd.y, p.y + sd.z);
   sun.target.position.set(p.x, cy, p.y);
   R3.glow.position.set(p.x, p.z + 1.3, p.y);
+  SEE_PLAYER.value.set(p.x, p.z, p.y);
   // 땅속: 플레이어 둘레(둥근 창)의 발보다 cutHeight 위를 잘라 내요 (높이가 바뀌면 천천히 따라가요)
   //  얕을 때는 창이 작아서 둘레 땅 위 세상이 그대로 보이고, 깊을수록 창이 넓어져요
   sun.castShadow = (R3.sky.wide || 0) < 0.9;   // 들어온 구멍으로만 햇빛이 들게 그림자는 거의 캄캄해질 때까지 켜 둬요
