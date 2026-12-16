@@ -46,6 +46,12 @@ button { font-family: inherit; cursor: pointer; }
   background: rgba(0,0,0,.4); padding: 8px 12px; border-radius: 10px;
   font-size: 15px; font-variant-numeric: tabular-nums;
 }
+#musicBtn {
+  position: absolute; top: calc(env(safe-area-inset-top) + 54px); right: 10px;
+  width: 42px; height: 36px; border-radius: 10px; pointer-events: auto;
+  background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 18px;
+}
+#musicBtn.off { opacity: .45; text-decoration: line-through; }
 #toast {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 74px); transform: translateX(-50%);
   background: rgba(0,0,0,.75); padding: 8px 16px; border-radius: 20px; font-size: 14px;
@@ -187,6 +193,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <div class="xp"><div class="xpFill" id="xpFill"></div><span id="xpLevel">0</span></div>
   </div>
   <div id="timer">00:00</div>
+  <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
   <div id="joyBase"><div id="joyKnob"></div></div>
   <button id="bagBtn">가방</button>
   <button id="runBtn">달리기</button>
@@ -207,7 +214,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <h1>숲속 모닥불</h1>
     <div class="deco" id="deco"></div>
     <p><b>목표</b> 숲에서 재료를 모아 도구를 만들고, 사냥해 구워 먹으며 최대한 오래 살아남으세요.</p>
-    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요화면 오른쪽 빈 곳을 끌면 시점이 돌아요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, Q·R 시점 돌리기, I 가방, 1~4 빠른 슬롯).</p>
+    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요화면 오른쪽 빈 곳을 끌면 시점이 돌아요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, Q·R 시점 돌리기, I 가방, 1~4 빠른 슬롯, M 배경 음악 켜기/끄기).</p>
     <div class="diffPick" id="diffPick">
       <button data-d="easy">쉬움</button><button data-d="normal" class="on">보통</button><button data-d="hard">어려움</button>
     </div>
@@ -303,6 +310,28 @@ const CONFIG = {
   MIST_COUNT: 14,            // 땅 위를 천천히 흘러가는 옅은 안개 조각 수
   MIST_OPACITY: 0.2,         // 안개 조각 진하기 (새벽·저녁·비 올 때는 더 진해져요)
   LIGHT_RAYS: 0.1,           // 햇빛 줄기 밝기 (0 = 끔)
+  // 배경 음악: 파일 없이 브라우저가 그 자리에서 연주해요 (js/music.js)
+  //  음 높이는 피아노 건반 번호(60 = 가운데 도, 1 = 반음)로 적어요
+  MUSIC: {
+    volume: 0.5,             // 전체 소리 크기 (0~1)
+    fade: 2.5,               // 켜고 끌 때 소리가 천천히 커지고 작아지는 시간 (초)
+    reverb: 0.4,             // 넓은 숲에 울리는 느낌 (0 = 끔)
+    echo: 0.22,              // 멜로디 메아리 크기 (0 = 끔)
+    pad: 0.055,              // 뒤에 깔리는 화음 크기
+    bass: 0.25,              // 낮은 음 크기
+    pluck: 0.22,             // 멜로디 한 음 크기
+    rest: 0.3,               // 8마디가 끝날 때 멜로디 없이 화음만 쉬어 갈 확률
+    day: {                   // 낮: 밝고 따뜻한 화음 (라장조)
+      bpm: 74, chance: 0.42,
+      chords: [[50, [54, 57, 61, 64]], [47, [54, 57, 62, 66]], [43, [54, 59, 62, 66]], [45, [52, 57, 61, 64]]],   // [낮은 음, [화음]]
+      scale: [69, 71, 74, 76, 78, 81, 83, 86],   // 멜로디에 쓰는 음 (5음계라 어떤 화음과도 잘 어울려요)
+    },
+    night: {                 // 밤: 느리고 조용한 화음 (나단조)
+      bpm: 58, chance: 0.22,
+      chords: [[47, [54, 57, 62, 66]], [43, [54, 59, 62, 67]], [40, [55, 59, 62, 66]], [42, [54, 57, 61, 64]]],
+      scale: [66, 69, 71, 74, 76, 78, 81],
+    },
+  },
   // 마무리 색 보정: 3D 그림을 다 그린 뒤 화면 전체에 한 번 더 입히는 효과
   POST: {
     outline: 0.2,            // 물건 테두리를 어둡게 하는 정도 (0 = 끔)
@@ -2304,6 +2333,190 @@ function spawnPoint() {
 }
 
 </script>
+<script>/* js/music.js */
+// =====================================================================
+// js/music.js: 배경 음악
+//  음악 파일 없이 브라우저의 소리 도구(Web Audio)로 그 자리에서 연주해요.
+//  - 뒤에 깔리는 부드러운 화음(pad), 낮은 음(bass), 톡톡 튀기는 멜로디(pluck)
+//  - 낮에는 밝은 화음, 밤에는 느리고 조용한 화음으로 바뀌어요 (마디가 끝날 때)
+//  - 멜로디는 5음계에서 조금씩 골라서 매번 조금씩 달라요
+//  - 휴대폰은 화면을 한 번 눌러야 소리를 낼 수 있어서, 첫 터치·키 입력 때 소리를 깨워요
+//  - 켜고 끄기: ♪ 버튼 또는 M 키 (켬/끔은 이 기기에 기억해요)
+// =====================================================================
+const MUSIC_KEY = 'forest-campfire-sound';   // 소리 켬/끔 기억 (게임 저장과 따로)
+const music = {
+  ctx: null, master: null, dry: null, verb: null, echo: null,
+  on: localStorage.getItem(MUSIC_KEY) !== 'off',
+  nextBar: 0,       // 다음 마디가 시작할 시간 (소리 시계 기준, 초)
+  bar: 0,           // 지금까지 연주한 마디 수
+  mood: 'day',
+  motif: [],        // 4마디짜리 멜로디 조각 (두 번 되풀이해서 귀에 남게 해요)
+  resting: false,   // 이번 8마디는 멜로디 없이 쉬어 가요
+  target: 0,        // 지금 맞추고 있는 소리 크기
+  quietAt: 0,       // 이 시간이 지나면 완전히 조용해져요
+};
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+// 숲에 울리는 느낌: 점점 작아지는 지글지글 소리로 "울림 모양"을 만들어요
+function makeReverb(ctx, sec) {
+  const len = Math.floor(ctx.sampleRate * sec), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+  }
+  const node = ctx.createConvolver();
+  node.buffer = buf;
+  return node;
+}
+
+// 처음 누를 때 소리 도구를 만들어요 (휴대폰은 누르기 전에는 소리를 못 내요)
+function wakeMusic() {
+  if (!music.ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = music.ctx = new AC(), M = C.MUSIC;
+    music.master = ctx.createGain(); music.master.gain.value = 0;
+    const limit = ctx.createDynamicsCompressor();   // 소리가 갑자기 너무 커지지 않게 눌러 줘요
+    limit.threshold.value = -12; limit.ratio.value = 6;
+    music.master.connect(limit); limit.connect(ctx.destination);
+    music.dry = ctx.createGain(); music.dry.connect(music.master);
+    // 울림
+    const verb = makeReverb(ctx, 3.2), verbGain = ctx.createGain();
+    verbGain.gain.value = M.reverb;
+    verb.connect(verbGain); verbGain.connect(music.master);
+    music.verb = verb;
+    // 메아리: 소리가 조금 늦게 다시 들리고, 돌 때마다 작아지고 둥글어져요
+    const delay = ctx.createDelay(2), fb = ctx.createGain(), tone = ctx.createBiquadFilter(), echoGain = ctx.createGain();
+    tone.type = 'lowpass'; tone.frequency.value = 2200; fb.gain.value = 0.38; echoGain.gain.value = M.echo;
+    delay.connect(tone); tone.connect(fb); fb.connect(delay); tone.connect(echoGain); echoGain.connect(music.master);
+    music.echo = delay;
+  }
+  if (music.ctx.state === 'suspended') music.ctx.resume();
+}
+
+// 톡 튀기는 멜로디 한 음 (칼림바 비슷한 소리)
+function playPluck(m, t, vel) {
+  const ctx = music.ctx, f = midiHz(m);
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
+  const filt = ctx.createBiquadFilter(), g = ctx.createGain();
+  o1.type = 'triangle'; o1.frequency.value = f;
+  o2.type = 'sine'; o2.frequency.value = f * 2; g2.gain.value = 0.25;   // 한 옥타브 위를 살짝 섞어 맑게
+  filt.type = 'lowpass'; filt.frequency.setValueAtTime(3200, t); filt.frequency.exponentialRampToValueAtTime(900, t + 1.2);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vel, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  o1.connect(filt); o2.connect(g2); g2.connect(filt); filt.connect(g);
+  g.connect(music.dry); g.connect(music.verb); g.connect(music.echo);
+  o1.start(t); o2.start(t); o1.stop(t + 2.5); o2.stop(t + 2.5);
+}
+
+// 뒤에 천천히 깔리는 화음 (한 마디 내내)
+function playPad(notes, t, dur) {
+  const ctx = music.ctx, vol = C.MUSIC.pad;
+  const filt = ctx.createBiquadFilter(), g = ctx.createGain();
+  filt.type = 'lowpass'; filt.frequency.value = 750; filt.Q.value = 0.4;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + dur * 0.35);
+  g.gain.setValueAtTime(vol, t + dur * 0.75);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur + 1.2);   // 다음 화음과 살짝 겹쳐요
+  filt.connect(g); g.connect(music.dry); g.connect(music.verb);
+  for (const m of notes) for (const cents of [-7, 7]) {   // 음 두 개를 살짝 어긋나게 겹쳐 따뜻하게
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = cents;
+    o.connect(filt); o.start(t); o.stop(t + dur + 1.3);
+  }
+}
+
+// 낮은 음 (마디 처음에 한 번)
+function playBass(m, t, dur) {
+  const ctx = music.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.value = midiHz(m);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(C.MUSIC.bass, t + 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(music.dry);
+  o.start(t); o.stop(t + dur + 0.1);
+}
+
+// 4마디 멜로디 조각 만들기: 음계 위를 한두 칸씩 오르내리며 걸어가요
+function newMotif(P) {
+  const motif = [];
+  let i = Math.floor(P.scale.length / 2);
+  for (let bar = 0; bar < 4; bar++) {
+    const notes = [];
+    for (let s = 0; s < 8; s++) {   // 8분음표 8칸
+      const strong = s % 2 === 0;
+      if (Math.random() < P.chance * (strong ? 1.3 : 0.6)) {
+        i = clamp(i + Math.floor(Math.random() * 5) - 2, 0, P.scale.length - 1);
+        notes.push([s, P.scale[i], strong ? 1 : 0.7]);
+      }
+    }
+    if (bar === 3 && notes.length > 2) notes.length = 2;   // 조각 끝은 숨 쉬듯 비워요
+    motif.push(notes);
+  }
+  return motif;
+}
+
+// 한 마디 연주 예약
+function playBar(t) {
+  const M = C.MUSIC;
+  if (music.bar % 8 === 0) {   // 8마디마다 낮·밤을 확인하고 새 멜로디를 정해요
+    music.mood = (G && isNight()) ? 'night' : 'day';
+    music.motif = newMotif(M[music.mood]);
+    music.resting = music.bar > 0 && Math.random() < M.rest;
+  }
+  const P = M[music.mood], beat = 60 / P.bpm, len = beat * 4;
+  const [bass, chord] = P.chords[music.bar % P.chords.length];
+  playPad(chord, t, len);
+  playBass(bass, t, len * 0.9);
+  if (!music.resting) {
+    for (const [s, m, v] of music.motif[music.bar % 4]) {
+      const swing = s % 2 ? beat * 0.06 : 0;   // 뒷박을 살짝 늦춰서 사람이 치는 느낌
+      playPluck(m, t + s * beat / 2 + swing, M.pluck * v * (0.85 + Math.random() * 0.3));
+    }
+  }
+  music.bar++;
+  return len;
+}
+
+// 0.1초마다: 앞으로 연주할 마디를 미리 예약하고, 소리 크기를 천천히 맞춰요
+function tickMusic() {
+  const ctx = music.ctx;
+  if (!ctx || ctx.state !== 'running') return;
+  const playing = music.on && (mode === 'play' || mode === 'bag' || mode === 'chest');
+  const target = playing ? C.MUSIC.volume : 0;
+  if (target !== music.target) {   // 켜야 할지 꺼야 할지가 바뀌면 천천히 맞춰요
+    const g = music.master.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(music.target ? C.MUSIC.volume : 0.0001, now);
+    g.linearRampToValueAtTime(target, now + C.MUSIC.fade);
+    music.target = target;
+    music.quietAt = target ? Infinity : now + C.MUSIC.fade;
+  }
+  if (!playing && ctx.currentTime > music.quietAt) { music.nextBar = 0; return; }   // 조용해지면 예약도 멈춰요
+  if (music.nextBar < ctx.currentTime) music.nextBar = ctx.currentTime + 0.1;   // 멈췄다 다시 시작
+  while (music.nextBar < ctx.currentTime + 0.6) music.nextBar += playBar(music.nextBar);
+}
+setInterval(tickMusic, 100);
+
+// 켜고 끄기 (♪ 버튼, M 키)
+function setMusic(on) {
+  music.on = on;
+  localStorage.setItem(MUSIC_KEY, on ? 'on' : 'off');
+  $('musicBtn').classList.toggle('off', !on);
+  if (on) wakeMusic();
+}
+function toggleMusic() { setMusic(!music.on); toast(music.on ? '배경 음악 켬' : '배경 음악 끔'); }
+
+// 처음 누를 때 소리를 깨우고, 다른 앱으로 가면 쉬어요
+for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, () => { if (music.on) wakeMusic(); }, true);
+document.addEventListener('visibilitychange', () => {
+  if (!music.ctx) return;
+  if (document.hidden) music.ctx.suspend(); else if (music.on) music.ctx.resume();
+});
+$('musicBtn').classList.toggle('off', !music.on);
+
+</script>
 <script>/* js/actions.js */
 // js/actions.js: 아이템 사용, 제작, 행동(줍기 · 베기 · 사냥 · 굽기 · 상자 열기)
 
@@ -4001,6 +4214,7 @@ window.addEventListener('keydown', e => {
   const handled = [' ', 'enter', 'tab', 'escape', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'];
   if (handled.includes(k)) e.preventDefault();
   if (e.repeat && mode !== 'play') return;
+  if (k === 'm' && !e.repeat) { toggleMusic(); return; }   // 배경 음악 켜기/끄기 (어느 화면에서나)
 
   if (mode === 'start' && (k === 'enter' || k === ' ')) { hasSave() ? continueGame() : startNew(); return; }
   if (mode === 'result' && (k === 'enter' || k === ' ')) { respawn(); return; }
@@ -4096,6 +4310,7 @@ $('runBtn').addEventListener('click', () => {
   setRunButton(!G.player.sprint);
 });
 
+$('musicBtn').addEventListener('click', toggleMusic);
 $('bagBtn').addEventListener('click', () => { if (mode === 'play') openBag(); });
 $('closeBagBtn').addEventListener('click', closeBag);
 $('closeChestBtn').addEventListener('click', closeChest);
