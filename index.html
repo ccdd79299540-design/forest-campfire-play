@@ -128,6 +128,27 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 }
 .item .hint { margin-left: auto; font-size: 11px; color: #ffcf7a; white-space: nowrap; }
 .empty { font-size: 13px; color: #aab; text-align: left; }
+/* 가방 칸 (한 줄에 6칸) */
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.cell {
+  aspect-ratio: 1; position: relative; border-radius: 8px; border: 2px solid rgba(255,255,255,.12);
+  background: rgba(0,0,0,.3); color: #fff; padding: 0; display: flex; align-items: center; justify-content: center;
+}
+.cell.sel { border-color: #ffcf7a; background: rgba(255,207,122,.18); }
+.cell .icon { width: 28px; height: 28px; }
+.cell .cnt { position: absolute; right: 3px; bottom: 1px; font-size: 11px; font-weight: bold; text-shadow: 0 1px 0 #000; }
+.cell .dur { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: #000; }
+.cell .dur i { display: block; height: 100%; }
+.detail {
+  display: flex; align-items: center; gap: 8px; padding: 8px; margin-top: 8px;
+  border-radius: 10px; background: rgba(0,0,0,.3); text-align: left;
+}
+.detail .info { flex: 1; font-size: 14px; }
+.detail .need { font-size: 11px; margin-top: 2px; color: #cfe3b8; }
+.detail button {
+  border: none; border-radius: 8px; padding: 10px 12px; background: #e8892e; color: #fff; font-size: 13px; font-weight: bold;
+}
+.detail button.sub { background: #55704a; }
 .recipe {
   display: flex; align-items: center; gap: 8px; padding: 8px; margin-bottom: 6px;
   border-radius: 10px; background: rgba(0,0,0,.3); text-align: left;
@@ -140,6 +161,8 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   border: none; border-radius: 8px; padding: 8px 12px; background: #e8892e; color: #fff; font-size: 13px; font-weight: bold;
 }
 .recipe button:disabled { background: #555; color: #aaa; }
+#bagRecipes h3 { font-size: 13px; margin: 12px 0 6px; text-align: left; color: #ffcf7a; }
+#bagRecipes h3 .no { color: #ff8f8f; font-weight: normal; font-size: 11px; }
 
 .diffPick { display: flex; gap: 6px; margin-top: 14px; }
 .diffPick button {
@@ -198,7 +221,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 <div id="bag" class="screen">
   <div class="panel">
     <h1 style="font-size:22px">가방</h1>
-    <h2>가진 물건 (눌러서 먹기 · 놓기)</h2>
+    <h2>가진 물건 (칸을 눌러서 고르기)</h2>
     <div id="bagItems"></div>
     <h2>만들기</h2>
     <div id="bagRecipes"></div>
@@ -210,9 +233,9 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 <div id="chest" class="screen">
   <div class="panel">
     <h1 style="font-size:22px">나무 상자</h1>
-    <h2>가방 (눌러서 상자에 넣기)</h2>
+    <h2>가방 (칸을 눌러서 상자에 넣기)</h2>
     <div id="chestBag"></div>
-    <h2>상자 안 (눌러서 가방으로 꺼내기)</h2>
+    <h2>상자 안 (칸을 눌러서 가방으로 꺼내기)</h2>
     <div id="chestItems"></div>
     <button class="btn sub" id="closeChestBtn">닫기</button>
   </div>
@@ -387,7 +410,8 @@ const CONFIG = {
   REACH_UP: 1.0,             // 발보다 이만큼 높은 곳까지 손이 닿아요 (2단)
   REACH_DOWN: 1.5,           // 발보다 이만큼 낮은 곳까지 손이 닿아요 (3단)
   ACTION_COOLDOWN: 0.35,     // 행동 사이 간격 (초), 버튼을 누르고 있으면 이 간격으로 반복
-  TREE_HITS: 3,              // 나무 한 그루를 베는 데 필요한 횟수
+  TREE_HITS: 3,              // 나무 한 그루를 베는 데 필요한 횟수 (도끼로)
+  TREE_HITS_HAND: 8,         // 도끼 없이 맨손으로 벨 때 필요한 횟수 (처음 통나무를 얻는 방법)
   LOGS_PER_TREE: 2,          // 나무 한 그루에서 나오는 통나무
   BERRIES_PER_BUSH: 2,       // 덤불 하나에서 따는 열매
 
@@ -405,7 +429,7 @@ const CONFIG = {
   },
 
   // 지역: 맵 위의 중심점에서 가장 가까운 곳이 그 지역이 돼요
-  //  hill 언덕 높이(단), tree·bush·stick·stone·rock·cactus = 한 칸에 놓일 확률,
+  //  hill 언덕 높이(단), tree·bush·stick·stone·rock·cactus·coal = 한 칸에 놓일 확률,
   //  powder 가루눈 양, water 호수 양, rabbit·deer = 한 칸에 동물이 있을 확률
   BIOMES: {
     forest:   { name: '가을 숲',   hill: 2.4, tree: 0.30, bush: 0.03, stick: 0.03, stone: 0.012, rabbit: 0.004, deer: 0.0015, pond: 0.06 },
@@ -413,7 +437,7 @@ const CONFIG = {
     snow:     { name: '설원',      hill: 4.5, tree: 0.10, stick: 0.012, stone: 0.012, powder: 0.42, rabbit: 0.003 },
     desert:   { name: '사막',      hill: 2.2, cactus: 0.025, stone: 0.006 },
     lake:     { name: '호수와 늪', hill: 0,   tree: 0.09, bush: 0.04, stick: 0.03, stone: 0.008, water: 0.5, rabbit: 0.002 },
-    mountain: { name: '산',        hill: 14,  tree: 0.03, rock: 0.07, stone: 0.05 },
+    mountain: { name: '산',        hill: 14,  tree: 0.03, rock: 0.07, stone: 0.05, coal: 0.035 },
   },
   REGIONS: [
     { biome: 'forest',   x: 80,  y: 80 },   // 가운데: 시작 숲
@@ -441,15 +465,54 @@ const CONFIG = {
   // 침대
   SLEEP_FADE: 1.2,               // 잠들 때 화면이 어두워지는 시간 (초)
 
-  // 제작 재료 (count: 한 번에 만들어지는 개수, 없으면 1개)
+  // 도구 등급: 나무 → 돌 → 구리 → 철 → 다이아몬드. dur = 처음 내구도 (한 번 쓸 때마다 1씩 줄고 0이 되면 부서져요)
+  TOOL_TIERS: [
+    { name: '나무',       dur: 60 },
+    { name: '돌',         dur: 130 },
+    { name: '구리',       dur: 190 },
+    { name: '철',         dur: 250 },
+    { name: '다이아몬드', dur: 1500 },
+  ],
+  // 곡괭이로 캐는 것: tier = 필요한 곡괭이 등급(0 나무, 1 돌, …), hits = 캐는 데 필요한 횟수, gives·n = 나오는 것과 개수
+  MINE: {
+    R: { name: '바위',      tier: 0, hits: 3, gives: 'stone', n: 2, xp: 0 },
+    C: { name: '석탄 바위', tier: 0, hits: 4, gives: 'coal',  n: 1, xp: 1 },
+  },
+
+  // 가방
+  BAG_SLOTS: 36,                 // 가방 칸 수
+  STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
+
+  // 만들기: at = 어디서 만드는지 (hand 손으로 아무 데서나, bench 작업대 근처, furnace 화로 근처)
+  //  need = 재료, count = 한 번에 만들어지는 개수(없으면 1개), xp = 받는 경험치
+  STATION_RADIUS: 3,             // 작업대·화로에서 이 거리(칸) 안에 있으면 "근처"예요
   RECIPES: [
-    { id: 'axe',      need: { stick: 2, stone: 2 } },  // 돌도끼
-    { id: 'spear',    need: { stick: 3, stone: 1 } },  // 돌창
-    { id: 'campfire', need: { log: 3, stone: 3 } },    // 모닥불
-    { id: 'box',      need: { log: 6 } },              // 나무 상자
-    { id: 'coat',     need: { hide: 2, stick: 1 } },   // 가죽 옷
-    { id: 'torch',    need: { stick: 1, log: 1 }, count: 2 },  // 횃불 2개 (석탄이 생기면 바꿔요)
-    { id: 'bed',      need: { hide: 2, log: 3 } },     // 침대
+    // 손으로
+    { id: 'plank',      at: 'hand', need: { log: 1 }, count: 4 },             // 판자 4개
+    { id: 'stick',      at: 'hand', need: { plank: 2 }, count: 4 },           // 나뭇가지(막대) 4개
+    { id: 'workbench',  at: 'hand', need: { plank: 4 } },                     // 작업대
+    { id: 'torch',      at: 'hand', need: { stick: 1, coal: 1 }, count: 4 },  // 횃불 4개
+    { id: 'campfire',   at: 'hand', need: { log: 3, stone: 3 } },             // 모닥불
+    // 작업대 근처
+    { id: 'axeWood',    at: 'bench', need: { plank: 3, stick: 2 } },          // 나무 도끼
+    { id: 'pickWood',   at: 'bench', need: { plank: 3, stick: 2 } },          // 나무 곡괭이
+    { id: 'axe',        at: 'bench', need: { stick: 2, stone: 2 } },          // 돌도끼
+    { id: 'pickStone',  at: 'bench', need: { stick: 2, stone: 3 } },          // 돌 곡괭이
+    { id: 'spear',      at: 'bench', need: { stick: 3, stone: 1 } },          // 돌창
+    { id: 'axeCopper',  at: 'bench', need: { copperIngot: 3, stick: 2 } },    // 구리 도끼
+    { id: 'pickCopper', at: 'bench', need: { copperIngot: 3, stick: 2 } },    // 구리 곡괭이
+    { id: 'axeIron',    at: 'bench', need: { ironIngot: 3, stick: 2 } },      // 철 도끼
+    { id: 'pickIron',   at: 'bench', need: { ironIngot: 3, stick: 2 } },      // 철 곡괭이
+    { id: 'axeDiamond', at: 'bench', need: { diamond: 3, stick: 2 } },        // 다이아몬드 도끼
+    { id: 'pickDiamond', at: 'bench', need: { diamond: 3, stick: 2 } },       // 다이아몬드 곡괭이
+    { id: 'furnace',    at: 'bench', need: { stone: 8 } },                    // 화로
+    { id: 'box',        at: 'bench', need: { log: 6 } },                      // 나무 상자
+    { id: 'coat',       at: 'bench', need: { hide: 2, stick: 1 } },           // 가죽 옷
+    { id: 'bed',        at: 'bench', need: { hide: 2, log: 3 } },             // 침대
+    // 화로 근처 (한 번 쓸 때마다 석탄 1개가 들어요)
+    { id: 'copperIngot', at: 'furnace', need: { copperOre: 1, coal: 1 }, xp: 1 },  // 구리 주괴
+    { id: 'ironIngot',   at: 'furnace', need: { ironOre: 1, coal: 1 }, xp: 1 },    // 철 주괴
+    { id: 'cookedMeat',  at: 'furnace', need: { rawMeat: 1, coal: 1 }, xp: 1 },    // 구운 고기
   ],
 
   // 기타
@@ -462,9 +525,9 @@ const CONFIG = {
 //  시작 숲: 직접 그린 맵 (40칸 × 30칸). 큰 맵 가운데(START_X, START_Y)에 놓여요.
 //  글자를 바꾸면 시작 숲이 바뀌어요. 가장자리 한 줄은 큰 맵의 숲과 자연스럽게 이어져요.
 //  T 나무   R 바위   ~ 물(가운데는 깊은 물 W가 돼요)   . 풀밭
-//  (큰 맵에만 있는 칸: W 깊은 물, c 선인장, n 가루눈)
+//  (큰 맵에만 있는 칸: W 깊은 물, c 선인장, n 가루눈, C 석탄 바위)
 //  k 나뭇가지   o 돌   B 열매 덤불   F 모닥불
-//  (게임 중에 생기는 칸: s 그루터기, b 열매 없는 덤불, X 나무 상자, i 횃불, Z 침대)
+//  (게임 중에 생기는 칸: s 그루터기, b 열매 없는 덤불, X 나무 상자, i 횃불, Z 침대, H 작업대, O 화로)
 //  P 플레이어 시작 위치   r 토끼   d 사슴
 // =====================================================================
 const MAP = [
@@ -508,8 +571,27 @@ const ITEMS = {
   berry:      { name: '열매',     icon: 'berry', food: 'BERRY' },
   rawMeat:    { name: '날고기',   icon: 'meat', food: 'RAW_MEAT' },
   cookedMeat: { name: '구운 고기', icon: 'meatCooked', food: 'COOKED_MEAT' },
-  axe:        { name: '돌도끼',   icon: 'axe', tool: true },
-  spear:      { name: '돌창',     icon: 'spear', tool: true },
+  // 도구: tool = 종류(axe 도끼, pick 곡괭이, spear 창), tier = 등급(CONFIG.TOOL_TIERS 번호)
+  axeWood:    { name: '나무 도끼',   icon: 'axeWood', tool: 'axe', tier: 0 },
+  axe:        { name: '돌도끼',      icon: 'axe', tool: 'axe', tier: 1 },
+  axeCopper:  { name: '구리 도끼',   icon: 'axeCopper', tool: 'axe', tier: 2 },
+  axeIron:    { name: '철 도끼',     icon: 'axeIron', tool: 'axe', tier: 3 },
+  axeDiamond: { name: '다이아몬드 도끼', icon: 'axeDiamond', tool: 'axe', tier: 4 },
+  pickWood:    { name: '나무 곡괭이', icon: 'pickWood', tool: 'pick', tier: 0 },
+  pickStone:   { name: '돌 곡괭이',   icon: 'pickStone', tool: 'pick', tier: 1 },
+  pickCopper:  { name: '구리 곡괭이', icon: 'pickCopper', tool: 'pick', tier: 2 },
+  pickIron:    { name: '철 곡괭이',   icon: 'pickIron', tool: 'pick', tier: 3 },
+  pickDiamond: { name: '다이아몬드 곡괭이', icon: 'pickDiamond', tool: 'pick', tier: 4 },
+  spear:      { name: '돌창',     icon: 'spear', tool: 'spear', tier: 1 },
+  coal:       { name: '석탄',     icon: 'coal' },
+  plank:      { name: '판자',     icon: 'plank' },
+  copperOre:  { name: '구리 광석', icon: 'copperOre' },
+  ironOre:    { name: '철 광석',  icon: 'ironOre' },
+  copperIngot: { name: '구리 주괴', icon: 'copperIngot' },
+  ironIngot:  { name: '철 주괴',  icon: 'ironIngot' },
+  diamond:    { name: '다이아몬드', icon: 'diamond' },
+  workbench:  { name: '작업대',   icon: 'workbench', place: 'H' },
+  furnace:    { name: '화로',     icon: 'furnace', place: 'O' },
   campfire:   { name: '모닥불',   icon: 'fire0', place: 'F' },
   box:        { name: '나무 상자', icon: 'box', place: 'X' },
   hide:       { name: '가죽',     icon: 'hide' },
@@ -517,8 +599,8 @@ const ITEMS = {
   torch:      { name: '횃불',     icon: 'torch', place: 'i' },
   bed:        { name: '침대',     icon: 'bed', place: 'Z' },
 };
-const QUICK_ORDER = ['cookedMeat', 'berry', 'torch', 'rawMeat', 'campfire', 'box', 'bed']; // 빠른 슬롯에 먼저 보이는 순서
-const BLOCKING = new Set(['T', 'R', 'B', 'b', 'X', 'c', 'Z']);              // 지나갈 수 없는 칸 (물, 가루눈, 모닥불은 들어갈 수 있어요)
+const QUICK_ORDER = ['cookedMeat', 'berry', 'torch', 'rawMeat', 'campfire', 'box', 'bed', 'workbench', 'furnace']; // 빠른 슬롯에 먼저 보이는 순서
+const BLOCKING = new Set(['T', 'R', 'C', 'B', 'b', 'X', 'c', 'Z', 'H', 'O']);              // 지나갈 수 없는 칸 (물, 가루눈, 모닥불은 들어갈 수 있어요)
 const SAVE_KEY = 'forest-campfire-save-v1';
 const MAP_W = CONFIG.WORLD_SIZE, MAP_H = CONFIG.WORLD_SIZE;           // 큰 맵 크기
 const START_W = MAP[0].length, START_H = MAP.length;                  // 시작 숲 크기
@@ -553,6 +635,10 @@ const PALETTE = {
   j: '#b0602c', J: '#6e3416',                                     // 구운 고기
   '#': '#111111',                                                 // 눈
   '0': '#3a2a2a', '9': '#8fd0ff',                                 // 빈 하트·빈 고기 칸, 물방울
+  '1': '#8a4a22', '2': '#c8743a', '3': '#f0a868',                 // 구리
+  '4': '#9a9aa6', '5': '#dcdce4', '6': '#ffffff',                 // 철
+  '7': '#1f8a8a', '8': '#4fd8d0', '%': '#c8fff8',                 // 다이아몬드
+  k: '#2a2a2e',                                                   // 석탄
 };
 
 const SPRITES = {
@@ -1073,6 +1159,150 @@ const SPRITES = {
     '................',
     '................',
   ] },
+  pickStone: { w: 16, h: 16, rows: [
+    '................',
+    '....sSSSs.......',
+    '...sLLSSSSs.....',
+    '..sLs....sSs....',
+    '..ss.....xsSs...',
+    '........xw.sSs..',
+    '.......xw...sSs.',
+    '......xw.....ss.',
+    '.....xw.........',
+    '....xw..........',
+    '...xw...........',
+    '..xw............',
+    '.xw.............',
+    '................',
+    '................',
+    '................',
+  ] },
+  coal: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '................',
+    '.....KKKK.......',
+    '....KkksskKK....',
+    '...KkSkkkkskK...',
+    '...KkkkSkkkkK...',
+    '..KksSkkkkSkkK..',
+    '..KkkkkskkkkkK..',
+    '..KkkSkkkkskkK..',
+    '...KkkkkkSkkK...',
+    '....KKkkkkKK....',
+    '......KKKK......',
+    '................',
+    '................',
+    '................',
+  ] },
+  plank: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '................',
+    '..KKKKKKKKKKKK..',
+    '..KzzzzzyzzzzK..',
+    '..KyyyyyyyyyyK..',
+    '..KxxxxxxxxxxK..',
+    '..KKKKKKKKKKKK..',
+    '..KzzzzzzzyzzK..',
+    '..KyyyyyyyyyyK..',
+    '..KxxxxxxxxxxK..',
+    '..KKKKKKKKKKKK..',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
+  workbench: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KzzyzzzzzyzzzK.',
+    '.KyyyyyyyyyyyyK.',
+    '.KKKKKKKKKKKKKK.',
+    '.KxwK......KxwK.',
+    '.KxwK......KxwK.',
+    '.KxwKKKKKKKKxwK.',
+    '.KxwKyyyyyyKxwK.',
+    '.KxwKKKKKKKKxwK.',
+    '.KxwK......KxwK.',
+    '.KKKK......KKKK.',
+    '................',
+    '................',
+    '................',
+  ] },
+  furnace: { w: 16, h: 16, rows: [
+    '................',
+    '.KKKKKKKKKKKKKK.',
+    '.KLSSSLSSSLSSSK.',
+    '.KSSsSSSSsSSSsK.',
+    '.KSSSSLSSSSLSSK.',
+    '.KSSKKKKKKKKSSK.',
+    '.KSSKkkkkkkKSSK.',
+    '.KsSKkOoOoOKSsK.',
+    '.KSSKoYOYOoKSSK.',
+    '.KSSKKKKKKKKSSK.',
+    '.KSLSSSsSSSLSSK.',
+    '.KsSSSSSSSSSSsK.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+    '................',
+  ] },
+  copperOre: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '................',
+    '.....KKKKK......',
+    '...KKSSLSSKK....',
+    '..KSS23SSsSSK...',
+    '..KSSS2SSS3SK...',
+    '.KSsSSSSL2SSsK..',
+    '.KSS3SSSSSSSSK..',
+    '.KSSS2SsSS23SK..',
+    '..KsSSSSSSSSK...',
+    '...KKSSsSSKK....',
+    '.....KKKKK......',
+    '................',
+    '................',
+    '................',
+  ] },
+  diamond: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '................',
+    '.....KKKKKK.....',
+    '....K%%88%8K....',
+    '...K%888888%K...',
+    '..KKKKKKKKKKKK..',
+    '..K7888888887K..',
+    '...K78888887K...',
+    '....K788887K....',
+    '.....K7887K.....',
+    '......K77K......',
+    '.......KK.......',
+    '................',
+    '................',
+    '................',
+  ] },
+  copperIngot: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '....KKKKKKKK....',
+    '...K33333332K...',
+    '..K3222222221K..',
+    '.KKKKKKKKKKKKKK.',
+    '.K222222222221K.',
+    '.K111111111111K.',
+    '.KKKKKKKKKKKKKK.',
+    '................',
+    '................',
+    '................',
+    '................',
+  ] },
   hide: { w: 16, h: 16, rows: [
     '................',
     '................',
@@ -1191,6 +1421,14 @@ SPRITES.bed = { w: 16, h: 16, rows: [
 ] };
 
 // 열매가 열린 덤불 = 덤불 + 빨간 열매 점
+// 도구 등급별 아이콘: 돌 도구 그림의 머리 색만 바꿔요 (나무 → 구리 → 철 → 다이아몬드)
+const TIER_SWAP = { Wood: { s: 'w', S: 'x', L: 'z' }, Copper: { s: '1', S: '2', L: '3' }, Iron: { s: '4', S: '5', L: '6' }, Diamond: { s: '7', S: '8', L: '%' } };
+for (const t in TIER_SWAP) {
+  SPRITES['axe' + t] = { w: 16, h: 16, base: 'axe', swap: TIER_SWAP[t] };
+  SPRITES['pick' + t] = { w: 16, h: 16, base: 'pickStone', swap: TIER_SWAP[t] };
+}
+SPRITES.ironOre = { w: 16, h: 16, base: 'copperOre', swap: { '2': 'V', '3': 'i' } };     // 철 광석: 구리 광석 그림의 점 색만 바꿔요
+SPRITES.ironIngot = { w: 16, h: 16, base: 'copperIngot', swap: { '1': '4', '2': '5', '3': '6' } };
 SPRITES.bushBerry = { w: 16, h: 16, base: 'bush', dots: [[4, 5], [9, 6], [5, 8], [11, 9], [7, 10]] };
 // 가죽 옷을 입은 플레이어 = 옷 색만 바꾼 그림
 for (const n of ['d0', 'd1', 'u0', 'u1', 's0', 's1']) {
@@ -1266,10 +1504,29 @@ const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH };
 let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'result'
 let G = null;         // 지금 플레이 중인 게임의 모든 데이터
 
+function emptyBag() { return Array(C.BAG_SLOTS).fill(null); }   // 36칸짜리 빈 가방
+// 예전 저장의 가방은 "물건 이름 → 개수" 표였어요 (지금은 칸 배열). 옮길 때 잠깐 써요
 function emptyInventory() {
   const inv = {};
   for (const id in ITEMS) inv[id] = 0;
   return inv;
+}
+function countsToSlots(counts) {
+  const slots = [];
+  for (const id in counts) if (ITEMS[id] && counts[id] > 0) stackInto(slots, id, counts[id], true);
+  return slots;
+}
+// 예전 저장(v1~v3)을 칸 가방으로 바꿔요: 가방, 상자 속, 떨어진 꾸러미
+function upgradeToSlots(g, oldInv) {
+  g.bag = emptyBag();
+  const extra = [];
+  for (const s of countsToSlots(oldInv)) {
+    const left = stackInto(g.bag, s.id, s.n, false);
+    if (left > 0) extra.push(makeSlot(s.id, left));   // 36칸에 다 안 들어가면 발밑 꾸러미로
+  }
+  if (extra.length) g.drops.push({ x: g.player.x, y: g.player.y, z: g.player.z, items: extra, t: C.DROP_DESPAWN });
+  for (const key in g.boxes) if (!Array.isArray(g.boxes[key])) g.boxes[key] = countsToSlots(g.boxes[key]);
+  for (const d of g.drops) if (!Array.isArray(d.items)) d.items = countsToSlots(d.items);
 }
 
 function makeAnimal(type, x, y, hp) {
@@ -1288,7 +1545,7 @@ function newPlayer() {
 }
 function newGameData(diff) {
   const g = {
-    tiles: WORLD.tiles.map(r => r.split('')), treeHits: {}, regrow: {}, boxes: {}, shakes: {}, animals: [], inv: emptyInventory(),
+    tiles: WORLD.tiles.map(r => r.split('')), treeHits: {}, regrow: {}, boxes: {}, shakes: {}, animals: [], bag: emptyBag(),
     player: newPlayer(), difficulty: diff || 'normal', drops: [], spawn: { x: WORLD.spawn.x, y: WORLD.spawn.y }, lastDeath: null,
     time: 0, saveTimer: 0, actionCd: 0, target: null,
     dayTime: C.START_TIME, day: 1, weather: { type: 'clear', t: C.WEATHER_CLEAR[0] }, lightningT: 0, bolt: null, sleepT: 0,
@@ -1303,7 +1560,7 @@ function saveGame() {
   if (!G || (mode !== 'play' && mode !== 'bag' && mode !== 'chest')) return;
   const p = G.player;
   const data = {
-    v: 3, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, inv: G.inv,
+    v: 5, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
     tiles: G.tiles.map(r => r.join('')),
     player: { x: p.x, y: p.y, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life },
     animals: G.animals.map(a => ({ type: a.type, x: a.x, y: a.y, hp: a.hp })),
@@ -1316,7 +1573,7 @@ function saveGame() {
 function loadSave() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!data || ![1, 2, 3].includes(data.v)) return null;
+    if (!data || ![1, 2, 3, 4, 5].includes(data.v)) return null;
     if (data.side) return convertSideSave(data);
     if (data.tiles[0].length !== MAP_W) return convertSmallMapSave(data);
     const g = newGameData(data.difficulty);
@@ -1327,9 +1584,8 @@ function loadSave() {
     // 예전 저장에는 재생 시간이 없어요: 빈 덤불은 지금부터 시간을 세요
     g.tiles.forEach((row, y) => row.forEach((ch, x) => {
       if (ch === 'b' && !(x + ',' + y in g.regrow)) g.regrow[x + ',' + y] = C.BERRY_REGROW_TIME;
-      if (ch === 'X' && !g.boxes[x + ',' + y]) g.boxes[x + ',' + y] = {}; // 예전에 놓은 상자는 빈 상자로
+      if (ch === 'X' && !g.boxes[x + ',' + y]) g.boxes[x + ',' + y] = []; // 예전에 놓은 상자는 빈 상자로
     }));
-    g.inv = Object.assign(emptyInventory(), data.inv);
     Object.assign(g.player, data.v === 1 ? oldPlayerStats(data.player) : data.player);
     g.drops = data.drops || [];
     if (data.spawn) g.spawn = data.spawn;
@@ -1342,22 +1598,41 @@ function loadSave() {
     if (data.weather) g.weather = data.weather;
     if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; }   // 예전 저장에는 없어서 기본 방향 그대로
     g.player.z = topY(Math.floor(g.player.x), Math.floor(g.player.y));
+    if (data.v >= 4) g.bag = data.bag.slice(0, C.BAG_SLOTS).concat(emptyBag()).slice(0, C.BAG_SLOTS);
+    else upgradeToSlots(g, Object.assign(emptyInventory(), data.inv));   // 예전 저장: 칸 가방으로 바꿔요
+    fillDurability(g);
+    if (data.v < 5) addCoalRocks(g);
     return g;
   } catch (e) { return null; }
+}
+// 내구도가 없던 때(v4 전) 저장의 도구는 새것으로 쳐요 (가방, 상자 속, 꾸러미 모두)
+function fillDurability(g) {
+  const fix = slots => slots.forEach(s => { if (s && ITEMS[s.id] && ITEMS[s.id].tool && s.dur === undefined) s.dur = maxDur(s.id); });
+  fix(g.bag);
+  for (const key in g.boxes) fix(g.boxes[key]);
+  for (const d of g.drops) fix(d.items);
+}
+// 석탄 바위가 생기기 전(v5 전) 저장: 저장된 맵에는 석탄 바위가 없어서, 큰 맵에서 석탄 바위 자리가 풀밭이면 놓아요
+function addCoalRocks(g) {
+  const p = g.player, px = Math.floor(p.x), py = Math.floor(p.y);
+  WORLD.tiles.forEach((row, y) => { for (let x = 0; x < row.length; x++)
+    if (row[x] === 'C' && g.tiles[y][x] === '.' && !(x === px && y === py)) g.tiles[y][x] = 'C'; });
 }
 // 횡스크롤(옆에서 보기) 시절의 저장: 맵 모양이 달라서 새 맵에서 시작하고,
 // 가방, 상자 속 물건, 놓아 둔 모닥불·상자(가방으로)와 체력·배고픔·시간은 그대로 가져와요
 function convertSideSave(data) {
   const g = newGameData();
-  g.inv = Object.assign(emptyInventory(), data.inv);
+  const inv = Object.assign(emptyInventory(), data.inv);
   for (const key in data.boxes || {})
-    for (const id in data.boxes[key]) if (id in g.inv) g.inv[id] += data.boxes[key][id];
+    for (const id in data.boxes[key]) if (id in inv) inv[id] += data.boxes[key][id];
   const tiles = (data.tiles || []).join('');
-  const count = ch => tiles.split(ch).length - 1;
-  g.inv.box += count('X');
-  g.inv.campfire += Math.max(0, count('F') - 1);   // 맵에 원래 있던 모닥불 하나는 빼요
+  const countCh = ch => tiles.split(ch).length - 1;
+  inv.box += countCh('X');
+  inv.campfire += Math.max(0, countCh('F') - 1);   // 맵에 원래 있던 모닥불 하나는 빼요
   if (data.player) Object.assign(g.player, oldPlayerStats({ hp: data.player.hp, hunger: data.player.hunger }));
   g.time = data.time || 0;
+  upgradeToSlots(g, inv);
+  fillDurability(g);
   return g;
 }
 // 큰 맵 전의 저장(40×30칸 시작 숲): 그 숲이 큰 맵 가운데(START_X, START_Y)에 그대로 있어서
@@ -1385,7 +1660,6 @@ function convertSmallMapSave(data) {
     if (ch === 's' && !(x + ',' + y in g.regrow)) g.regrow[x + ',' + y] = C.TREE_REGROW_TIME;
     if (ch === 'X' && !g.boxes[x + ',' + y]) g.boxes[x + ',' + y] = {};
   }));
-  g.inv = Object.assign(emptyInventory(), data.inv);
   Object.assign(g.player, data.v === 1 ? oldPlayerStats(data.player) : data.player);
   g.player.x += ox; g.player.y += oy;
   if (data.spawn) g.spawn = { x: data.spawn.x + ox, y: data.spawn.y + oy };
@@ -1397,6 +1671,8 @@ function convertSmallMapSave(data) {
     : (data.rabbits || []).map(r => makeAnimal('rabbit', r.x + ox, r.y + oy));
   g.animals = old.concat(g.animals.filter(a => !inStart(a) || (!data.animals && a.type === 'deer')));
   g.time = data.time || 0;
+  upgradeToSlots(g, Object.assign(emptyInventory(), data.inv));
+  fillDurability(g);
   return g;
 }
 // 예전 저장(v1)은 체력·배고픔이 0~100이었어요 → 0~20으로 바꿔요
@@ -1519,6 +1795,7 @@ function generateWorld() {
     pick(b.stick, 'k');
     pick(b.stone, 'o');
     pick(b.cactus, 'c');
+    pick(b.coal && cl > 0.4 ? b.coal * 2 : 0, 'C');   // 석탄 바위 (산). 맨 뒤에 둬서 다른 물건 자리는 그대로예요
     if (ch === '.' && b.powder && smoothNoise(x, y, 5, 81) < b.powder * 0.9 && smoothNoise(x, y, 17, 82) < 0.6) ch = 'n';
     tiles[y][x] = ch;
     if (ch === '.' && !inStart(x, y)) {
@@ -1731,7 +2008,7 @@ function updateRegrow(dt) {
 // =====================================================================
 function exhaust(amount) {
   const p = G.player;
-  if (G.inv.coat > 0) amount *= C.COAT_EXHAUST_RATE;   // 가죽 옷을 가지고 있으면 덜 지쳐요
+  if (count('coat') > 0) amount *= C.COAT_EXHAUST_RATE;   // 가죽 옷을 가지고 있으면 덜 지쳐요
   p.exh += amount;
   while (p.exh >= C.EXHAUST_PER_POINT) {
     p.exh -= C.EXHAUST_PER_POINT;
@@ -1806,7 +2083,7 @@ function updateHazards(dt) {
 
   // 가루눈: 오래 있으면 얼어요 (가죽 옷이 있으면 괜찮아요)
   const inPowder = under === 'n' && p.z <= groundUnder(p) + 0.05;
-  if (inPowder && !(G.inv.coat > 0)) p.freeze = Math.min(C.FREEZE_TIME, p.freeze + dt);
+  if (inPowder && !(count('coat') > 0)) p.freeze = Math.min(C.FREEZE_TIME, p.freeze + dt);
   else p.freeze = Math.max(0, p.freeze - dt * 2);
   if (p.freeze >= C.FREEZE_TIME) {
     p.freezeT += dt;
@@ -1888,9 +2165,8 @@ function addXP(n) {
 function die(cause) {
   const p = G.player;
   // 가진 물건을 모두 그 자리에 꾸러미로 떨어뜨려요
-  const items = {};
-  for (const id in G.inv) if (G.inv[id] > 0) { items[id] = G.inv[id]; G.inv[id] = 0; }
-  if (Object.keys(items).length) G.drops.push({ x: p.x, y: p.y, z: groundUnder(p), items, t: C.DROP_DESPAWN });
+  dropBundle(G.bag.filter(s => s));
+  G.bag = emptyBag();
   const lostXP = Math.floor(p.xp * (1 - C.DEATH_XP_KEEP));
   p.xp -= lostXP;
   G.lastDeath = { cause, life: p.life, lostXP, x: Math.floor(p.x), y: Math.floor(p.y) };
@@ -2034,8 +2310,96 @@ function spawnPoint() {
 // =====================================================================
 //  아이템
 // =====================================================================
-function addItem(id, n) { G.inv[id] += n; refreshQuick(); }
-function removeItem(id, n) { G.inv[id] = Math.max(0, G.inv[id] - n); refreshQuick(); }
+//  가방(G.bag)은 36칸짜리 배열이에요. 빈칸은 null, 물건이 있는 칸은 { id: 이름, n: 개수 }
+//  도구 칸에는 남은 내구도 dur도 있어요: { id: 'axe', n: 1, dur: 120 }
+//  상자 속(G.boxes[자리])과 떨어진 꾸러미(drop.items)도 같은 모양의 칸 배열인데, 칸 수 제한 없이 늘어나요
+function stackMax(id) { return ITEMS[id].tool || ITEMS[id].wear ? 1 : C.STACK_MAX; }   // 도구·옷은 한 칸에 1개
+function maxDur(id) { return C.TOOL_TIERS[ITEMS[id].tier].dur; }                     // 도구의 처음 내구도
+function makeSlot(id, n, dur) {
+  const s = { id, n };
+  if (ITEMS[id].tool) s.dur = dur ?? maxDur(id);   // 새 도구는 내구도가 가득
+  return s;
+}
+// 칸 배열에 물건을 넣고, 못 넣은 개수를 돌려줘요 (grow: 칸이 모자라면 새 칸을 붙여도 되는지, dur: 옮기는 도구의 내구도)
+function stackInto(slots, id, n, grow, dur) {
+  const m = stackMax(id);
+  for (const s of slots) {                                   // 1) 같은 물건이 있는 칸부터 채워요
+    if (n <= 0) break;
+    if (s && s.id === id && s.n < m) { const k = Math.min(n, m - s.n); s.n += k; n -= k; }
+  }
+  for (let i = 0; n > 0 && i < slots.length; i++) {          // 2) 남으면 빈칸에
+    if (!slots[i]) { const k = Math.min(n, m); slots[i] = makeSlot(id, k, dur); n -= k; }
+  }
+  while (grow && n > 0) { const k = Math.min(n, m); slots.push(makeSlot(id, k, dur)); n -= k; }   // 3) 상자는 칸을 늘려요
+  return n;
+}
+// 칸 배열에서 그 물건이 모두 몇 개인지
+function count(id, slots = G.bag) {
+  let n = 0;
+  for (const s of slots) if (s && s.id === id) n += s.n;
+  return n;
+}
+// 가방에 그 물건을 몇 개 더 넣을 수 있는지
+function roomFor(id) {
+  const m = stackMax(id);
+  let r = 0;
+  for (const s of G.bag) r += !s ? m : s.id === id ? m - s.n : 0;
+  return r;
+}
+// 가방에 넣어요. 가방이 가득 차서 못 넣은 것은 발밑에 꾸러미로 떨어뜨려요
+function addItem(id, n) {
+  const left = stackInto(G.bag, id, n, false);
+  if (left > 0) { dropBundle([makeSlot(id, left)]); toast('가방이 가득 차서 남은 것을 발밑에 떨어뜨렸어요'); }
+  refreshQuick();
+}
+// 가방에서 빼요 (뒤쪽 칸부터)
+function removeItem(id, n) {
+  for (let i = G.bag.length - 1; i >= 0 && n > 0; i--) {
+    const s = G.bag[i];
+    if (!s || s.id !== id) continue;
+    const k = Math.min(n, s.n);
+    s.n -= k; n -= k;
+    if (s.n <= 0) G.bag[i] = null;
+  }
+  refreshQuick();
+}
+// 플레이어 발밑에 꾸러미를 떨어뜨려요 (쓰러질 때, 가방이 가득 찼을 때, 버릴 때). 5분 뒤에 사라져요
+function dropBundle(items) {
+  const p = G.player;
+  if (items.length) G.drops.push({ x: p.x, y: p.y, z: groundUnder(p), items, t: C.DROP_DESPAWN });
+}
+// 가방의 한 칸을 통째로 버려요
+function throwSlot(i) {
+  const s = G.bag[i];
+  if (!s) return;
+  G.bag[i] = null;
+  dropBundle([s]);
+  refreshQuick();
+  toast(`${ITEMS[s.id].name}을(를) 버렸어요 (5분 안에 다시 주울 수 있어요)`);
+}
+
+// 알맞은 도구 고르기: 그 종류(도끼·곡괭이·창) 중에서 필요한 등급 이상이면서 등급이 가장 낮은 것
+// (좋은 도구는 아껴 두고, 꼭 필요할 때만 써요). 가방 칸 번호를 돌려주고, 없으면 -1
+function bestTool(kind, minTier = 0) {
+  let best = -1;
+  G.bag.forEach((s, i) => {
+    const it = s && ITEMS[s.id];
+    if (!it || it.tool !== kind || it.tier < minTier) return;
+    if (best < 0 || it.tier < ITEMS[G.bag[best].id].tier) best = i;
+  });
+  return best;
+}
+// 도구를 한 번 써요: 내구도가 1 줄고, 0이 되면 부서져요.
+// 부서지면 안내 문구 뒤에 붙일 말을 돌려줘요 (안 부서지면 빈 글자)
+function wearTool(i) {
+  const s = G.bag[i];
+  if (!s) return '';
+  s.dur -= 1;
+  if (s.dur > 0) return '';
+  G.bag[i] = null;
+  refreshQuick();
+  return ` · ${ITEMS[s.id].name}이(가) 부서졌어요!`;
+}
 
 function eat(id) {
   if (eatFood(id)) removeItem(id, 1);   // 허기와 포만감 계산은 js/survival.js에 있어요
@@ -2057,14 +2421,14 @@ function placeItem(id) {
     G.animals.some(a => circleHitsRect(a.x, a.y, C.ANIMALS[a.type].radius, tx, ty, 1, 1));
   if (blockedByBody) { toast('조금 떨어져서 놓아 주세요'); return; }
   G.tiles[ty][tx] = ITEMS[id].place;
-  if (id === 'box') G.boxes[tx + ',' + ty] = {};
+  if (id === 'box') G.boxes[tx + ',' + ty] = [];
   removeItem(id, 1);
   toast(`${ITEMS[id].name}을(를) 놓았어요`);
 }
 
 function useItem(id, fromBag) {
   const it = ITEMS[id];
-  if (!G.inv[id]) return;
+  if (!count(id)) return;
   if (it.food) { eat(id); if (fromBag) renderBag(); }
   else if (it.place) { if (fromBag) closeBag(); placeItem(id); }
   else if (it.tool) toast('도구는 가지고만 있으면 자동으로 사용돼요');
@@ -2072,15 +2436,28 @@ function useItem(id, fromBag) {
   else toast('제작 재료예요');
 }
 
+// 작업대(H)·화로(O) 같은 칸이 플레이어 둘레 R칸 안에 있는지
+function nearTile(ch, R) {
+  const p = G.player;
+  for (let ty = Math.floor(p.y - R); ty <= Math.floor(p.y + R); ty++)
+    for (let tx = Math.floor(p.x - R); tx <= Math.floor(p.x + R); tx++)
+      if (tileAt(tx, ty) === ch && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) <= R) return true;
+  return false;
+}
+const STATION_TILE = { bench: 'H', furnace: 'O' };
+const STATION_NAME = { hand: '손으로', bench: '작업대 근처', furnace: '화로 근처' };
+function atStation(r) { return r.at === 'hand' || nearTile(STATION_TILE[r.at], C.STATION_RADIUS); }
+function hasNeeds(r) { return Object.entries(r.need).every(([k, n]) => count(k) >= n); }
 function canCraft(r) {
-  if ((ITEMS[r.id].tool || ITEMS[r.id].wear) && G.inv[r.id] > 0) return false;
-  return Object.entries(r.need).every(([k, n]) => G.inv[k] >= n);
+  if (ITEMS[r.id].wear && count(r.id) > 0) return false;   // 옷은 하나면 충분해요 (도구는 닳으니 여러 개 만들 수 있어요)
+  return atStation(r) && hasNeeds(r);
 }
 function craft(id) {
   const r = C.RECIPES.find(r => r.id === id);
   if (!r || !canCraft(r)) return;
   for (const [k, n] of Object.entries(r.need)) removeItem(k, n);
   addItem(id, r.count || 1);
+  if (r.xp) addXP(r.xp);   // 화로에서 굽거나 녹이면 경험치
   toast(`${ITEMS[id].name}을(를) 만들었어요!` + (r.count ? ` (${r.count}개)` : ''));
   renderBag();
 }
@@ -2099,10 +2476,14 @@ function findTarget() {
       if (d > R || !reach(topY(tx, ty))) continue;
       if (t === 'k' || t === 'o') cands.push({ kind: 'pick', tx, ty, d, ok: true, label: '줍기' });
       else if (t === 'B') cands.push({ kind: 'pick', tx, ty, d, ok: true, label: '따기' });
-      else if (t === 'T') cands.push({ kind: 'chop', tx, ty, d, ok: G.inv.axe > 0, label: '베기', msg: '나무를 베려면 돌도끼가 필요해요' });
+      else if (t === 'T') cands.push({ kind: 'chop', tx, ty, d, ok: true, label: '베기' });   // 도끼가 없으면 맨손으로 (더 여러 번)
+      else if (C.MINE[t]) {
+        const m = C.MINE[t];
+        cands.push({ kind: 'mine', tx, ty, d, ok: bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier].name} 곡괭이 이상이 필요해요` });
+      }
       else if (t === 'X') cands.push({ kind: 'open', tx, ty, d, ok: true, label: '열기' });
       else if (t === 'Z') cands.push({ kind: 'sleep', tx, ty, d, ok: true, label: '자기' });
-      else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: G.inv.rawMeat > 0, label: '굽기', msg: '구울 날고기가 없어요' });
+      else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: count('rawMeat') > 0, label: '굽기', msg: '구울 날고기가 없어요' });
     }
   }
   for (const dr of G.drops) {
@@ -2111,7 +2492,7 @@ function findTarget() {
   }
   for (const a of G.animals) {
     const d = Math.hypot(a.x - p.x, a.y - p.y) - C.ANIMALS[a.type].radius + 0.28; // 큰 동물은 조금 멀리서도 닿아요
-    if (d <= R && reach(a.z ?? 0)) cands.push({ kind: 'hunt', animal: a, d, ok: G.inv.spear > 0, label: '사냥', msg: '사냥하려면 돌창이 필요해요' });
+    if (d <= R && reach(a.z ?? 0)) cands.push({ kind: 'hunt', animal: a, d, ok: bestTool('spear') >= 0, label: '사냥', msg: '사냥하려면 창이 필요해요' });
   }
   if (!cands.length) return null;
   cands.sort((a, b) => (b.ok - a.ok) || (a.d - b.d)); // 할 수 있는 것 중 가까운 것 먼저
@@ -2124,43 +2505,68 @@ function doAction() {
   if (!t.ok) { toast(t.msg); return; }
   if (t.kind === 'pick') {
     const ch = G.tiles[t.ty][t.tx];
+    const gets = ch === 'k' ? 'stick' : ch === 'o' ? 'stone' : 'berry';
+    if (roomFor(gets) < (ch === 'B' ? C.BERRIES_PER_BUSH : 1)) { toast('가방이 가득 찼어요'); return; }   // 가득 차면 못 주워요
     if (ch === 'k') { G.tiles[t.ty][t.tx] = '.'; addItem('stick', 1); toast('나뭇가지 +1'); }
     else if (ch === 'o') { G.tiles[t.ty][t.tx] = '.'; addItem('stone', 1); toast('돌 +1'); }
     else if (ch === 'B') { G.tiles[t.ty][t.tx] = 'b'; G.regrow[t.tx + ',' + t.ty] = C.BERRY_REGROW_TIME; addItem('berry', C.BERRIES_PER_BUSH); toast(`열매 +${C.BERRIES_PER_BUSH}`); }
   } else if (t.kind === 'drop') {
-    // 쓰러질 때 떨어뜨린 꾸러미: 전부 다시 가방으로
-    for (const id in t.drop.items) if (id in G.inv) G.inv[id] += t.drop.items[id];
-    G.drops = G.drops.filter(d => d !== t.drop);
+    // 떨어진 꾸러미: 가방에 들어가는 만큼 주워요
+    const items = t.drop.items;
+    for (const s of items) s.n = stackInto(G.bag, s.id, s.n, false, s.dur);
+    t.drop.items = items.filter(s => s.n > 0);
+    if (!t.drop.items.length) { G.drops = G.drops.filter(d => d !== t.drop); toast('꾸러미를 주웠어요!'); }
+    else toast('가방이 가득 차서 다 못 주웠어요');
     refreshQuick();
-    toast('꾸러미를 되찾았어요!');
   } else if (t.kind === 'chop') {
     exhaust(C.EXHAUST.work);
+    const axe = bestTool('axe');
+    const broke = wearTool(axe);   // 도끼가 없으면(-1) 닳을 것도 없어요
+    const need = axe >= 0 ? C.TREE_HITS : C.TREE_HITS_HAND;
     const key = t.tx + ',' + t.ty;
-    const hits = (G.treeHits[key] || 0) + 1;
+    const hits = Math.min(need, (G.treeHits[key] || 0) + 1);
     G.shakes[key] = 0.2;
-    if (hits >= C.TREE_HITS) {
+    if (hits >= need) {
       delete G.treeHits[key]; delete G.shakes[key];
       G.tiles[t.ty][t.tx] = 's';
       G.regrow[key] = C.TREE_REGROW_TIME;
       addItem('log', C.LOGS_PER_TREE);
-      toast(`나무를 베었어요! 통나무 +${C.LOGS_PER_TREE}`);
+      toast(`나무를 베었어요! 통나무 +${C.LOGS_PER_TREE}` + broke);
     } else {
       G.treeHits[key] = hits;
-      toast(`나무 베는 중 ${hits}/${C.TREE_HITS}`);
+      toast(`나무 베는 중 ${hits}/${need}` + (axe < 0 ? ' (맨손)' : '') + broke);
+    }
+  } else if (t.kind === 'mine') {
+    // 곡괭이로 바위·석탄 바위 캐기 (캔 자리는 풀밭이 되고 다시 생기지 않아요)
+    const m = C.MINE[G.tiles[t.ty][t.tx]];
+    exhaust(C.EXHAUST.work);
+    const broke = wearTool(bestTool('pick', m.tier));
+    const key = t.tx + ',' + t.ty;
+    const hits = (G.treeHits[key] || 0) + 1;
+    if (hits >= m.hits) {
+      delete G.treeHits[key];
+      G.tiles[t.ty][t.tx] = '.';
+      addItem(m.gives, m.n);
+      if (m.xp) addXP(m.xp);
+      toast(`다 캤어요! ${ITEMS[m.gives].name} +${m.n}` + broke);
+    } else {
+      G.treeHits[key] = hits;
+      toast(`${m.name} 캐는 중 ${hits}/${m.hits}` + broke);
     }
   } else if (t.kind === 'hunt') {
     const a = t.animal, A = C.ANIMALS[a.type];
     exhaust(C.EXHAUST.attack);
+    const broke = wearTool(bestTool('spear'));
     a.hp -= 1; a.hitT = 0.2;
     if (a.hp > 0) {
-      toast(`${A.name}을(를) 맞혔어요 ${A.hp - a.hp}/${A.hp}`);
+      toast(`${A.name}을(를) 맞혔어요 ${A.hp - a.hp}/${A.hp}` + broke);
     } else {
       G.animals = G.animals.filter(x => x !== a);
       addItem('rawMeat', A.meat);
       addXP(A.xp);
       let msg = `${A.name}을(를) 잡았어요! 날고기 +${A.meat}`;
       if (A.hide) { addItem('hide', A.hide); msg += `, 가죽 +${A.hide}`; }
-      toast(msg);
+      toast(msg + broke);
     }
   } else if (t.kind === 'sleep') {
     useBed(t.tx, t.ty);
@@ -2182,13 +2588,7 @@ function tryAction() {
   G.target = findTarget();
 }
 
-function nearFire() {
-  const p = G.player, R = C.CAMPFIRE_RADIUS;
-  for (let ty = Math.floor(p.y - R); ty <= Math.floor(p.y + R); ty++)
-    for (let tx = Math.floor(p.x - R); tx <= Math.floor(p.x + R); tx++)
-      if (tileAt(tx, ty) === 'F' && Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) <= R) return true;
-  return false;
-}
+function nearFire() { return nearTile('F', C.CAMPFIRE_RADIUS); }
 
 </script>
 <script>/* js/lib/three.min.js */
@@ -2671,12 +3071,22 @@ function initScene() {
   R3.stick = makeMany(new THREE.BoxGeometry(0.55, 0.05, 0.06), lambert('#9a6a3a'), n, false);
   R3.stone = makeMany(new THREE.DodecahedronGeometry(0.12), lambert('#a0a0aa', { flatShading: true }), n, false);
   R3.rock = makeMany(new THREE.DodecahedronGeometry(0.42), lambert('#8a8a94', { flatShading: true }), n, false);
+  R3.coalRock = makeMany(new THREE.DodecahedronGeometry(0.42), lambert('#6e6e78', { flatShading: true }), n, false);   // 석탄 바위
+  R3.coalBit = makeMany(new THREE.IcosahedronGeometry(0.115), lambert('#1a1a1e', { flatShading: true }), n * 4, false);   // 바위에 박힌 석탄 덩어리
   R3.bush = makeMany(new THREE.IcosahedronGeometry(0.36, 0), stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.06, amount: 0.45, wind: 0.02, ragged: 0.7 }), n * 3, true);
   R3.berry = makeMany(new THREE.BoxGeometry(0.09, 0.09, 0.09), lambert('#e04a4a'), n * 4, false);
   R3.log = makeMany(new THREE.BoxGeometry(0.66, 0.12, 0.12), lambert('#5e3c22'), n * 2, false);
   R3.flame = makeMany(new THREE.ConeGeometry(0.24, 0.7, 5), new THREE.MeshBasicMaterial({ color: '#ffa63a' }), n * 2, true);
   R3.box = makeMany(new THREE.BoxGeometry(0.62, 0.48, 0.62), lambert('#a8743e'), n, false);
   R3.lid = makeMany(new THREE.BoxGeometry(0.66, 0.08, 0.66), lambert('#6e4824'), n, false);
+  // 작업대: 두꺼운 판자 윗면 + 다리 4개 + 아래 선반
+  R3.benchTop = makeMany(new THREE.BoxGeometry(0.8, 0.1, 0.8), lambert('#c99a62'), n, false);
+  R3.benchLeg = makeMany(new THREE.BoxGeometry(0.1, 0.5, 0.1), lambert('#6e4824'), n * 4, false);
+  R3.benchShelf = makeMany(new THREE.BoxGeometry(0.66, 0.05, 0.66), lambert('#8a5a30'), n, false);
+  // 화로: 돌 덩어리 + 앞쪽의 어두운 아궁이 + 그 안의 불씨
+  R3.furnace = makeMany(new THREE.BoxGeometry(0.78, 0.78, 0.78), lambert('#8a8a94', { flatShading: true }), n, false);
+  R3.furnaceMouth = makeMany(new THREE.BoxGeometry(0.4, 0.24, 0.04), lambert('#1e1a1a'), n, false);
+  R3.furnaceEmber = makeMany(new THREE.BoxGeometry(0.3, 0.06, 0.03), new THREE.MeshBasicMaterial({ color: '#ff8a2a' }), n, false);
   R3.cactus = makeMany(new THREE.BoxGeometry(0.34, 1, 0.34), lambert('#4f8a3a'), n * 3, false);
   R3.powder = makeMany(new THREE.BoxGeometry(1, 0.12, 1), lambert('#d4e4ff'), n, false);
   R3.powder.castShadow = false;
@@ -2888,7 +3298,7 @@ function placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake) {
   }
 }
 // 맵 위의 것 놓기. 나무·돌처럼 가만히 있는 것은 보이는 칸이 바뀔 때만 다시 놓아요 (휴대폰이 덜 힘들어요)
-const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow'];
+const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow'];
 const MOVING_KINDS = ['flame', 'torchHead', 'sack', 'sackTie'];
 function placeStatic(t) {
   for (const k of STATIC_KINDS) R3[k].count = 0;
@@ -2912,6 +3322,14 @@ function placeStatic(t) {
     else if (ch === 'k') put(R3.stick, x, gy + 0.03, z, r, 1, 1, 1);
     else if (ch === 'o') put(R3.stone, x, gy + 0.07, z, r, 1, 0.8, 1);
     else if (ch === 'R') put(R3.rock, x, gy + 0.18, z, r, 1, 0.7, 1);
+    else if (ch === 'C') {
+      // 석탄 바위: 조금 어두운 바위 + 겉에 박힌 검은 석탄 덩어리 4개
+      put(R3.coalRock, x, gy + 0.18, z, r, 1, 0.7, 1);
+      for (let i = 0; i < 4; i++) {
+        const a = r + i * 1.6, h = 0.12 + (i % 2) * 0.16;
+        put(R3.coalBit, x + Math.cos(a) * 0.33, gy + h, z + Math.sin(a) * 0.33, a, 1, 1, 1);
+      }
+    }
     else if (ch === 'B' || ch === 'b') {
       // 덤불: 잎 덩어리 4개
       for (let i = 0; i < 4; i++) {
@@ -2928,6 +3346,15 @@ function placeStatic(t) {
     } else if (ch === 'X') {
       put(R3.box, x, gy + 0.24, z, 0, 1, 1, 1);
       put(R3.lid, x, gy + 0.44, z, 0, 1, 1, 1);
+    } else if (ch === 'H') {
+      put(R3.benchTop, x, gy + 0.55, z, 0, 1, 1, 1);
+      for (const [dx, dz] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) put(R3.benchLeg, x + dx, gy + 0.25, z + dz, 0, 1, 1, 1);
+      put(R3.benchShelf, x, gy + 0.15, z, 0, 1, 1, 1);
+    } else if (ch === 'O') {
+      // 아궁이는 맵의 아래쪽(+Z)을 봐요
+      put(R3.furnace, x, gy + 0.39, z, 0, 1, 1, 1);
+      put(R3.furnaceMouth, x, gy + 0.26, z + 0.39, 0, 1, 1, 1);
+      put(R3.furnaceEmber, x, gy + 0.18, z + 0.4, 0, 1, 1, 1);
     } else if (ch === 'c') {
       // 선인장: 기둥 하나 + 양옆 팔
       const h = 0.8 + hash(tx, ty, 15) * 0.5, ca = Math.cos(r) * 0.22, sa = Math.sin(r) * 0.22;
@@ -3181,7 +3608,7 @@ function placeCharacters(t) {
   for (const g of R3.models.values()) g.userData.seen = false;
   const p = G.player;
   const pm = updateModel('player', makePlayerModel, p.x, p.y, p.fx, p.fy, p.moving, t, 0, p.z);
-  const shirt = G.inv.coat > 0 ? COAT_SHIRT : SHIRT;    // 가죽 옷을 가지고 있으면 옷 색이 바뀌어요
+  const shirt = count('coat') > 0 ? COAT_SHIRT : SHIRT;    // 가죽 옷을 가지고 있으면 옷 색이 바뀌어요
   const pp = pm.userData.parts;
   if (pp.shirt !== shirt) { pp.shirt = shirt; pp.coat.forEach(m => m.material.color.set(shirt)); }
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
@@ -3299,13 +3726,13 @@ for (let i = 0; i < 4; i++) {
   b.addEventListener('click', () => useQuickSlot(i));
   quickEl.appendChild(b);
 }
-function quickItems() { return QUICK_ORDER.filter(id => G.inv[id] > 0).slice(0, 4); }
+function quickItems() { return QUICK_ORDER.filter(id => count(id) > 0).slice(0, 4); }
 function refreshQuick() {
   const list = quickItems();
   [...quickEl.children].forEach((b, i) => {
     const id = list[i];
     b.innerHTML = `<span class="num">${i + 1}</span>` +
-      (id ? `<span class="cnt">${G.inv[id]}</span>${iconHTML(id)}<span>${ITEMS[id].name}</span>` : '');
+      (id ? `<span class="cnt">${count(id)}</span>${iconHTML(id)}<span>${ITEMS[id].name}</span>` : '');
   });
 }
 function useQuickSlot(i) {
@@ -3314,24 +3741,53 @@ function useQuickSlot(i) {
   if (id) useItem(id, false);
 }
 
-// 가방
+// 가방: 36칸. 칸을 누르면 고르고, 아래에서 먹기·놓기·버리기를 해요
+let bagSel = -1;
+function cellHTML(s, i, sel) {
+  return `<button class="cell${sel ? ' sel' : ''}" data-i="${i}">` +
+    (s ? iconHTML(s.id) + (s.n > 1 ? `<span class="cnt">${s.n}</span>` : '') + durBar(s) : '') + '</button>';
+}
+// 도구의 남은 내구도 막대 (조금이라도 닳았을 때만 보여요)
+function durBar(s) {
+  if (s.dur === undefined || s.dur >= maxDur(s.id)) return '';
+  const f = s.dur / maxDur(s.id);
+  return `<span class="dur"><i style="width:${Math.round(f * 100)}%;background:${f > 0.5 ? '#7fd05a' : f > 0.2 ? '#f0c040' : '#f05a4a'}"></i></span>`;
+}
+function useLabel(id) {
+  const it = ITEMS[id];
+  return it.food ? '먹기' : it.place ? '놓기' : '';
+}
 function renderBag() {
-  const owned = Object.keys(ITEMS).filter(id => G.inv[id] > 0);
-  $('bagItems').innerHTML = owned.length
-    ? '<div class="items">' + owned.map(id => {
-        const it = ITEMS[id];
-        const hint = it.food ? '먹기' : it.place ? '놓기' : it.tool ? '도구' : it.wear ? '입는 중' : '';
-        return `<button class="item" data-id="${id}">${iconHTML(id)}<span>${it.name} ×${G.inv[id]}</span><span class="hint">${hint}</span></button>`;
-      }).join('') + '</div>'
-    : '<p class="empty">아직 아무것도 없어요. 나뭇가지와 돌을 주워 보세요.</p>';
-  $('bagItems').querySelectorAll('.item').forEach(b => b.addEventListener('click', () => useItem(b.dataset.id, true)));
+  const sel = G.bag[bagSel];
+  if (!sel) bagSel = -1;
+  const used = G.bag.filter(s => s).length;
+  let detail = `<p class="empty">칸을 누르면 먹기·놓기·버리기를 할 수 있어요 (${used}/${C.BAG_SLOTS}칸 사용 중)</p>`;
+  if (sel) {
+    const it = ITEMS[sel.id], use = useLabel(sel.id);
+    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)} (자동으로 써요)` : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? '음식' : it.place ? '놓을 수 있어요' : '제작 재료';
+    detail = `<div class="detail">${iconHTML(sel.id)}<div class="info">${it.name} ×${sel.n}<div class="need">${info}</div></div>` +
+      (use ? `<button id="useSel">${use}</button>` : '') + `<button id="throwSel" class="sub">버리기</button></div>`;
+  }
+  $('bagItems').innerHTML = `<div class="grid">${G.bag.map((s, i) => cellHTML(s, i, i === bagSel)).join('')}</div>` + detail;
+  $('bagItems').querySelectorAll('.cell').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.i;
+    bagSel = bagSel === i || !G.bag[i] ? -1 : i;
+    renderBag();
+  }));
+  if ($('useSel')) $('useSel').addEventListener('click', () => useItem(sel.id, true));
+  if ($('throwSel')) $('throwSel').addEventListener('click', () => { throwSlot(bagSel); bagSel = -1; renderBag(); });
 
-  $('bagRecipes').innerHTML = C.RECIPES.map(r => {
-    const owned = (ITEMS[r.id].tool || ITEMS[r.id].wear) && G.inv[r.id] > 0;
-    const need = Object.entries(r.need).map(([k, n]) =>
-      `<span class="${G.inv[k] >= n ? 'ok' : 'no'}">${ITEMS[k].name} ${G.inv[k]}/${n}</span>`).join(' · ');
-    return `<div class="recipe">${iconHTML(r.id)}<div class="info">${ITEMS[r.id].name}${r.count ? ' ×' + r.count : ''}<div class="need">${need}</div></div>` +
-      `<button data-id="${r.id}" ${canCraft(r) ? '' : 'disabled'}>${owned ? '보유 중' : '만들기'}</button></div>`;
+  // 만들기 목록: 손으로 / 작업대 근처 / 화로 근처로 나눠서 보여 줘요
+  $('bagRecipes').innerHTML = ['hand', 'bench', 'furnace'].map(at => {
+    const here = at === 'hand' || nearTile(STATION_TILE[at], C.STATION_RADIUS);
+    const head = `<h3>${STATION_NAME[at]}${here ? '' : ` <span class="no">(${ITEMS[at === 'bench' ? 'workbench' : 'furnace'].name}에서 ${C.STATION_RADIUS}칸 안에 있어야 해요)</span>`}</h3>`;
+    return head + C.RECIPES.filter(r => r.at === at).map(r => {
+      const owned = ITEMS[r.id].wear && count(r.id) > 0;
+      const need = Object.entries(r.need).map(([k, n]) =>
+        `<span class="${count(k) >= n ? 'ok' : 'no'}">${ITEMS[k].name} ${count(k)}/${n}</span>`).join(' · ');
+      return `<div class="recipe">${iconHTML(r.id)}<div class="info">${ITEMS[r.id].name}${r.count ? ' ×' + r.count : ''}<div class="need">${need}</div></div>` +
+        `<button data-id="${r.id}" ${canCraft(r) ? '' : 'disabled'}>${owned ? '보유 중' : '만들기'}</button></div>`;
+    }).join('');
   }).join('');
   $('bagRecipes').querySelectorAll('button').forEach(b => b.addEventListener('click', () => craft(b.dataset.id)));
 }
@@ -3340,6 +3796,7 @@ function openBag() {
   keyAction = touchAction = false;
   for (const k in keys) keys[k] = false;
   endJoystick(); endCamDrag();
+  bagSel = -1;
   renderBag();
   $('bag').classList.add('on');
 }
@@ -3349,32 +3806,31 @@ function closeBag() {
   $('bag').classList.remove('on');
 }
 
-// 상자: 누르면 그 물건을 전부 반대쪽으로 옮겨요
+// 상자: 칸을 누르면 그 칸을 통째로 반대쪽으로 옮겨요 (상자는 칸 수 제한이 없어요)
 let chestKey = null;
-function itemListHTML(counts, emptyText) {
-  const ids = Object.keys(ITEMS).filter(id => counts[id] > 0);
-  if (!ids.length) return `<p class="empty">${emptyText}</p>`;
-  return '<div class="items">' + ids.map(id =>
-    `<button class="item" data-id="${id}">${iconHTML(id)}<span>${ITEMS[id].name} ×${counts[id]}</span></button>`
-  ).join('') + '</div>';
-}
-function moveAll(from, to, id) {
-  to[id] = (to[id] || 0) + from[id];
-  from[id] = 0;
-}
 function renderChest() {
   const box = G.boxes[chestKey];
-  $('chestBag').innerHTML = itemListHTML(G.inv, '가방이 비어 있어요.');
-  $('chestItems').innerHTML = itemListHTML(box, '상자가 비어 있어요.');
-  $('chestBag').querySelectorAll('.item').forEach(b => b.addEventListener('click', () => {
-    moveAll(G.inv, box, b.dataset.id); refreshQuick(); renderChest();
+  $('chestBag').innerHTML = `<div class="grid">${G.bag.map((s, i) => cellHTML(s, i, false)).join('')}</div>`;
+  $('chestItems').innerHTML = box.length
+    ? `<div class="grid">${box.map((s, i) => cellHTML(s, i, false)).join('')}</div>`
+    : '<p class="empty">상자가 비어 있어요.</p>';
+  $('chestBag').querySelectorAll('.cell').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.i, s = G.bag[i];
+    if (!s) return;
+    stackInto(box, s.id, s.n, true, s.dur);
+    G.bag[i] = null;
+    refreshQuick(); renderChest();
   }));
-  $('chestItems').querySelectorAll('.item').forEach(b => b.addEventListener('click', () => {
-    moveAll(box, G.inv, b.dataset.id); refreshQuick(); renderChest();
+  $('chestItems').querySelectorAll('.cell').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.i, s = box[i];
+    s.n = stackInto(G.bag, s.id, s.n, false, s.dur);   // 가방에 들어가는 만큼만 꺼내요
+    if (s.n <= 0) box.splice(i, 1);
+    else toast('가방이 가득 찼어요');
+    refreshQuick(); renderChest();
   }));
 }
 function openChest(key) {
-  if (!G.boxes[key]) G.boxes[key] = {};
+  if (!G.boxes[key]) G.boxes[key] = [];
   chestKey = key;
   mode = 'chest';
   keyAction = touchAction = false;
