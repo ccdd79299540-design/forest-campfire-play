@@ -465,6 +465,16 @@ const CONFIG = {
   BERRY:       { food: 2, sat: 1.2 },   // 열매
   RAW_MEAT:    { food: 3, sat: 1.8 },   // 날고기
   COOKED_MEAT: { food: 8, sat: 12.8 },  // 구운 고기
+  RAW_CHICKEN: { food: 2, sat: 1.2, sick: 0.3 },   // 날닭 (sick = 먹으면 배탈이 날 확률)
+  COOKED_CHICKEN: { food: 6, sat: 7.2 },          // 구운 닭고기
+  RAW_FISH:    { food: 2, sat: 0.4 },   // 날생선
+  COOKED_FISH: { food: 5, sat: 6 },     // 구운 생선
+  BREAD:       { food: 5, sat: 6 },     // 빵
+  ROTTEN:      { food: 4, sat: 0.8, sick: 0.8 },  // 썩은 고기 (좀비가 떨어뜨려요): 급할 때 먹는 도박
+  // 배탈: 이 시간(초) 동안 1초마다 피로도가 rate만큼 쌓여서 배가 빨리 고파져요 (허기 칸이 초록빛이 돼요)
+  SICK: { time: 30, rate: 0.5 },
+  // 굽기: 날것 → 구운 것 (모닥불에서는 그냥, 화로에서는 석탄 1개)
+  COOKS: { rawMeat: 'cookedMeat', rawChicken: 'cookedChicken', rawFish: 'cookedFish' },
 
   // 행동
   INTERACT_RANGE: 1.5,       // 줍기·베기·사냥이 닿는 거리 (칸)
@@ -480,21 +490,60 @@ const CONFIG = {
   TREE_REGROW_TIME: 120,     // 벤 나무(그루터기)가 다시 자라는 시간 (초)
   BERRY_REGROW_TIME: 60,     // 딴 덤불에 열매가 다시 열리는 시간 (초)
 
+  // 농사: 괭이로 물 가까이의 풀밭을 갈고(밭), 씨앗을 심으면 빛이 있는 동안 자라요
+  //  멀리 있어도 시간으로 계산해서 자라요 (게임을 끈 동안에는 안 자라요)
+  FARM: {
+    waterDist: 4,      // 물에서 이 칸 수 안의 풀밭만 갈 수 있어요
+    growTime: 240,     // 씨앗이 다 자라는 데 걸리는 시간 (초, 빛이 있을 때만 흘러요)
+    lightDay: 0.25,    // 햇빛이 이만큼(0 한밤 ~ 1 한낮) 넘으면 자라요
+    lightRadius: 4,    // 밤에는 이 거리(칸) 안에 횃불이나 모닥불이 있어야 자라요
+    seedChance: 0.3,   // 풀밭을 갈 때 씨앗이 나올 확률
+    wheat: 1,          // 다 자란 밀을 거두면 나오는 밀
+    seeds: [1, 3],     // 거둘 때 같이 나오는 씨앗 (최소, 최대)
+  },
+
+  // 낚시: 낚싯대를 가지고 물을 바라보고 행동 버튼 → 찌가 움직이면(입질) 다시 눌러서 당겨요
+  FISH: {
+    reach: 3.5,        // 바라보는 쪽 이 거리(칸) 안의 물에 낚싯줄을 던져요
+    wait: [5, 14],     // 입질이 올 때까지 기다리는 시간 (초, 최소~최대)
+    bite: 1.3,         // 입질이 오면 이 시간(초) 안에 당겨야 잡혀요. 놓치면 다시 기다려요
+    treasure: 0.08,    // 물고기 대신 보물이 나올 확률
+    treasures: [['ironIngot', 2], ['copperIngot', 3], ['diamond', 1], ['coal', 4], ['hide', 2]],   // 보물 (물건, 개수)
+    xp: 1,             // 낚으면 받는 경험치
+  },
+
   // 동물
   //  walk 평소 속도, run 도망 속도 (칸/초, 플레이어보다 느리게)
   //  flee 이 거리 안으로 오면 도망 (칸), radius 충돌 크기
-  //  hp 돌창으로 맞혀야 하는 횟수, meat 나오는 날고기, hide 나오는 가죽, xp 얻는 경험치
+  //  hp 돌창으로 맞혀야 하는 횟수, meat 나오는 고기 개수(drop = 고기 종류, 없으면 날고기), hide 나오는 가죽, xp 얻는 경험치
   ANIMALS: {
     rabbit: { name: '토끼', walk: 0.8, run: 2.7, flee: 3.5, radius: 0.28, hp: 1, meat: 1, hide: 0, xp: 1 },
     deer:   { name: '사슴', walk: 0.5, run: 1.9, flee: 3.0, radius: 0.4,  hp: 3, meat: 3, hide: 1, xp: 3 },
+    // 닭은 CHICKEN_FLOCK 마리씩 무리 지어 나와요
+    chicken: { name: '닭',  walk: 0.6, run: 2.3, flee: 2.6, radius: 0.22, hp: 1, meat: 1, drop: 'rawChicken', hide: 0, xp: 1 },
+  },
+
+  CHICKEN_FLOCK: 3,
+  // 목축: 같은 동물 두 마리에게 먹이를 주면 서로 찾아가서 새끼가 태어나요
+  BREED: {
+    food: { chicken: 'seeds', rabbit: 'berry', deer: 'wheat' },   // 동물마다 좋아하는 먹이
+    tempt: 6,          // 먹이를 가지고 있으면 이 거리(칸) 안의 동물이 도망가지 않고 다가와요
+    stopAt: 1.3,       // 다가오다가 이만큼 가까워지면 멈춰요
+    love: 30,          // 먹이를 먹고 짝을 찾는 시간 (초)
+    mateDist: 8,       // 이 거리(칸) 안의 짝을 찾아가요
+    cooldown: 120,     // 새끼를 낳은 뒤 다시 먹이를 받을 수 있을 때까지 (초)
+    grow: 240,         // 새끼가 다 자라는 시간 (초). 새끼는 사냥할 수 없어요
+    crowd: 12,         // 둘레 8칸 안에 같은 동물이 이만큼 있으면 더 낳지 않아요
+    xp: 2,             // 새끼가 태어나면 받는 경험치
+    babyScale: 0.55,   // 새끼 크기
   },
 
   // 지역: 맵 위의 중심점에서 가장 가까운 곳이 그 지역이 돼요
   //  hill 언덕 높이(단), tree·bush·stick·stone·rock·cactus·coal = 한 칸에 놓일 확률,
-  //  powder 가루눈 양, water 호수 양, rabbit·deer = 한 칸에 동물이 있을 확률
+  //  powder 가루눈 양, water 호수 양, rabbit·deer·chicken = 한 칸에 동물이 있을 확률
   BIOMES: {
     forest:   { name: '가을 숲',   hill: 2.4, tree: 0.30, bush: 0.03, stick: 0.03, stone: 0.012, rabbit: 0.004, deer: 0.0015, pond: 0.06 },
-    plains:   { name: '초원',      hill: 1.6, tree: 0.015, bush: 0.035, stick: 0.01, stone: 0.01, rabbit: 0.005, deer: 0.003, pond: 0.05 },
+    plains:   { name: '초원',      hill: 1.6, tree: 0.015, bush: 0.035, stick: 0.01, stone: 0.01, rabbit: 0.005, deer: 0.003, chicken: 0.006, pond: 0.05 },
     snow:     { name: '설원',      hill: 4.5, tree: 0.10, stick: 0.012, stone: 0.012, powder: 0.42, rabbit: 0.003 },
     desert:   { name: '사막',      hill: 2.2, cactus: 0.025, stone: 0.006 },
     lake:     { name: '호수와 늪', hill: 0,   tree: 0.09, bush: 0.04, stick: 0.03, stone: 0.008, water: 0.5, rabbit: 0.002 },
@@ -618,12 +667,16 @@ const CONFIG = {
     { id: 'workbench',  at: 'hand', need: { plank: 4 } },                     // 작업대
     { id: 'torch',      at: 'hand', need: { stick: 1, coal: 1 }, count: 4 },  // 횃불 4개
     { id: 'campfire',   at: 'hand', need: { log: 3, stone: 3 } },             // 모닥불
+    { id: 'bread',      at: 'hand', need: { wheat: 3 } },                     // 빵
     // 작업대 근처
     { id: 'axeWood',    at: 'bench', need: { plank: 3, stick: 2 } },          // 나무 도끼
     { id: 'pickWood',   at: 'bench', need: { plank: 3, stick: 2 } },          // 나무 곡괭이
     { id: 'axe',        at: 'bench', need: { stick: 2, stone: 2 } },          // 돌도끼
     { id: 'pickStone',  at: 'bench', need: { stick: 2, stone: 3 } },          // 돌 곡괭이
     { id: 'spear',      at: 'bench', need: { stick: 3, stone: 1 } },          // 돌창
+    { id: 'hoeWood',    at: 'bench', need: { plank: 2, stick: 2 } },          // 나무 괭이
+    { id: 'hoeStone',   at: 'bench', need: { stone: 2, stick: 2 } },          // 돌 괭이
+    { id: 'fishingRod', at: 'bench', need: { stick: 3, hide: 1 } },           // 낚싯대 (가죽을 가늘게 잘라 줄로 써요)
     { id: 'axeCopper',  at: 'bench', need: { copperIngot: 3, stick: 2 } },    // 구리 도끼
     { id: 'pickCopper', at: 'bench', need: { copperIngot: 3, stick: 2 } },    // 구리 곡괭이
     { id: 'axeIron',    at: 'bench', need: { ironIngot: 3, stick: 2 } },      // 철 도끼
@@ -638,6 +691,8 @@ const CONFIG = {
     { id: 'copperIngot', at: 'furnace', need: { copperOre: 1, coal: 1 }, xp: 1 },  // 구리 주괴
     { id: 'ironIngot',   at: 'furnace', need: { ironOre: 1, coal: 1 }, xp: 1 },    // 철 주괴
     { id: 'cookedMeat',  at: 'furnace', need: { rawMeat: 1, coal: 1 }, xp: 1 },    // 구운 고기
+    { id: 'cookedChicken', at: 'furnace', need: { rawChicken: 1, coal: 1 }, xp: 1 }, // 구운 닭고기
+    { id: 'cookedFish',  at: 'furnace', need: { rawFish: 1, coal: 1 }, xp: 1 },    // 구운 생선
   ],
 
   // 기타
@@ -652,7 +707,7 @@ const CONFIG = {
 //  T 나무   R 바위   ~ 물(가운데는 깊은 물 W가 돼요)   . 풀밭
 //  (큰 맵에만 있는 칸: W 깊은 물, c 선인장, n 가루눈, C 석탄 바위)
 //  k 나뭇가지   o 돌   B 열매 덤불   F 모닥불
-//  (게임 중에 생기는 칸: s 그루터기, b 열매 없는 덤불, X 나무 상자, i 횃불, Z 침대, H 작업대, O 화로)
+//  (게임 중에 생기는 칸: s 그루터기, b 열매 없는 덤불, X 나무 상자, i 횃불, Z 침대, H 작업대, O 화로, f 밭, w 밀을 심은 밭)
 //  (땅 모양(언덕, 땅속, 동굴)은 칸 글자가 아니라 js/terrain.js의 부드러운 3D 땅이에요)
 //  P 플레이어 시작 위치   r 토끼   d 사슴
 // =====================================================================
@@ -697,7 +752,15 @@ const ITEMS = {
   berry:      { name: '열매',     icon: 'berry', food: 'BERRY' },
   rawMeat:    { name: '날고기',   icon: 'meat', food: 'RAW_MEAT' },
   cookedMeat: { name: '구운 고기', icon: 'meatCooked', food: 'COOKED_MEAT' },
-  // 도구: tool = 종류(axe 도끼, pick 곡괭이, spear 창), tier = 등급(CONFIG.TOOL_TIERS 번호)
+  rawChicken: { name: '날닭',     icon: 'chicken', food: 'RAW_CHICKEN' },
+  cookedChicken: { name: '구운 닭고기', icon: 'chickenCooked', food: 'COOKED_CHICKEN' },
+  rawFish:    { name: '날생선',   icon: 'fish', food: 'RAW_FISH' },
+  cookedFish: { name: '구운 생선', icon: 'fishCooked', food: 'COOKED_FISH' },
+  rottenFlesh: { name: '썩은 고기', icon: 'rotten', food: 'ROTTEN' },
+  bread:      { name: '빵',       icon: 'bread', food: 'BREAD' },
+  seeds:      { name: '씨앗',     icon: 'seeds' },
+  wheat:      { name: '밀',       icon: 'wheat' },
+  // 도구: tool = 종류(axe 도끼, pick 곡괭이, spear 창, hoe 괭이, rod 낚싯대), tier = 등급(CONFIG.TOOL_TIERS 번호)
   axeWood:    { name: '나무 도끼',   icon: 'axeWood', tool: 'axe', tier: 0 },
   axe:        { name: '돌도끼',      icon: 'axe', tool: 'axe', tier: 1 },
   axeCopper:  { name: '구리 도끼',   icon: 'axeCopper', tool: 'axe', tier: 2 },
@@ -709,6 +772,9 @@ const ITEMS = {
   pickIron:    { name: '철 곡괭이',   icon: 'pickIron', tool: 'pick', tier: 3 },
   pickDiamond: { name: '다이아몬드 곡괭이', icon: 'pickDiamond', tool: 'pick', tier: 4 },
   spear:      { name: '돌창',     icon: 'spear', tool: 'spear', tier: 1 },
+  hoeWood:    { name: '나무 괭이', icon: 'hoeWood', tool: 'hoe', tier: 0 },
+  hoeStone:   { name: '돌 괭이',  icon: 'hoeStone', tool: 'hoe', tier: 1 },
+  fishingRod: { name: '낚싯대',   icon: 'fishingRod', tool: 'rod', tier: 0 },
   coal:       { name: '석탄',     icon: 'coal' },
   plank:      { name: '판자',     icon: 'plank' },
   copperOre:  { name: '구리 광석', icon: 'copperOre' },
@@ -725,7 +791,7 @@ const ITEMS = {
   torch:      { name: '횃불',     icon: 'torch', place: 'i' },
   bed:        { name: '침대',     icon: 'bed', place: 'Z' },
 };
-const QUICK_ORDER = ['cookedMeat', 'berry', 'torch', 'rawMeat', 'campfire', 'box', 'bed', 'workbench', 'furnace']; // 빠른 슬롯에 먼저 보이는 순서
+const QUICK_ORDER = ['cookedMeat', 'cookedChicken', 'cookedFish', 'bread', 'berry', 'torch', 'rawMeat', 'rawFish', 'rawChicken', 'rottenFlesh', 'campfire', 'box', 'bed', 'workbench', 'furnace']; // 빠른 슬롯에 먼저 보이는 순서
 const BLOCKING = new Set(['T', 'R', 'C', 'B', 'b', 'X', 'c', 'Z', 'H', 'O']);              // 지나갈 수 없는 칸 (물, 가루눈, 모닥불은 들어갈 수 있어요)
 const SAVE_KEY = 'forest-campfire-save-v1';
 const MAP_W = CONFIG.WORLD_SIZE, MAP_H = CONFIG.WORLD_SIZE;           // 큰 맵 크기
@@ -765,6 +831,10 @@ const PALETTE = {
   '4': '#9a9aa6', '5': '#dcdce4', '6': '#ffffff',                 // 철
   '7': '#1f8a8a', '8': '#4fd8d0', '%': '#c8fff8',                 // 다이아몬드
   k: '#2a2a2e',                                                   // 석탄
+  '@': '#e8d8b0', '$': '#c8a878',                                 // 날닭
+  '&': '#8aa04a', '*': '#56702e',                                 // 썩은 고기, 배탈 난 허기
+  '+': '#8aa8c0', '=': '#4e6c86', '-': '#dce8f0',                 // 생선
+  '?': '#e8c860', '!': '#b08a30',                                 // 밀, 씨앗
 };
 
 const SPRITES = {
@@ -1546,6 +1616,140 @@ SPRITES.bed = { w: 16, h: 16, rows: [
   '................',
 ] };
 
+// ---------- 7단계: 식량 (가방 아이콘) ----------
+SPRITES.hoeStone = { w: 16, h: 16, rows: [
+  '................',
+  '................',
+  '......sSSSSs....',
+  '......sLLSSxs...',
+  '......sSs.xw....',
+  '.......s.xw.....',
+  '........xw......',
+  '.......xw.......',
+  '......xw........',
+  '.....xw.........',
+  '....xw..........',
+  '...xw...........',
+  '..xw............',
+  '.xw.............',
+  '................',
+  '................',
+] };
+SPRITES.hoeWood = { w: 16, h: 16, base: 'hoeStone', swap: { s: 'w', S: 'x', L: 'z' } };
+SPRITES.fishingRod = { w: 16, h: 16, rows: [
+  '................',
+  '..............x.',
+  '.............xF.',
+  '............xwF.',
+  '...........xw.F.',
+  '..........xw..F.',
+  '.........xw...F.',
+  '........xw....F.',
+  '.......xw.....F.',
+  '......xw.....RR.',
+  '.....xw......WW.',
+  '....xw..........',
+  '...xw...........',
+  '..xw............',
+  '.Dx.............',
+  '................',
+] };
+SPRITES.chicken = { w: 16, h: 16, rows: [
+  '................',
+  '................',
+  '................',
+  '.....$$$$.......',
+  '....$@@@@$......',
+  '...$@@W@@@$.....',
+  '...$@@@@@@$.....',
+  '...$@@@@@@$.....',
+  '....$@@@@$......',
+  '.....$@@$.......',
+  '......$$ff......',
+  '........fff.....',
+  '.........fF.....',
+  '.........FF.....',
+  '................',
+  '................',
+] };
+SPRITES.chickenCooked = { w: 16, h: 16, base: 'chicken', swap: { '@': 'j', '$': 'J', W: 'O' } };
+SPRITES.rotten = { w: 16, h: 16, base: 'meat', swap: { m: '&', M: '*', P: '&' } };
+SPRITES.fish = { w: 16, h: 16, rows: [
+  '................',
+  '................',
+  '................',
+  '................',
+  '......====......',
+  '....==++++=...==',
+  '...=+#+++++=.=+=',
+  '..=+++++++++==+=',
+  '..=---------==+=',
+  '...=-------=.=+=',
+  '....==---==...==',
+  '......====......',
+  '................',
+  '................',
+  '................',
+  '................',
+] };
+SPRITES.fishCooked = { w: 16, h: 16, base: 'fish', swap: { '+': 'j', '=': 'J', '-': 'z' } };
+SPRITES.seeds = { w: 16, h: 16, rows: [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '.......?!.......',
+  '...?!......?!...',
+  '................',
+  '.....?!..?!.....',
+  '................',
+  '..?!.....?!.....',
+  '.......?!.......',
+  '................',
+  '................',
+  '................',
+  '................',
+] };
+SPRITES.wheat = { w: 16, h: 16, rows: [
+  '................',
+  '....?...?...?...',
+  '...?!..?!..?!...',
+  '...?!..?!..?!...',
+  '....!?.!?.!?....',
+  '.....!..!..!....',
+  '......!.!.!.....',
+  '.......!!!......',
+  '......DDDDD.....',
+  '.......!!!......',
+  '......!.!.!.....',
+  '.....!..!..!....',
+  '....g...g...g...',
+  '................',
+  '................',
+  '................',
+] };
+SPRITES.bread = { w: 16, h: 16, rows: [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '.....CCCCC......',
+  '...CCzzzzzCC....',
+  '..CzzTzzTzzzC...',
+  '..CzzzzzzzzzC...',
+  '..CCzzzzzzzCC...',
+  '...CCCCCCCCC....',
+  '....DDDDDDD.....',
+  '................',
+  '................',
+  '................',
+  '................',
+] };
+// 배탈 난 허기 칸 (초록빛)
+for (const n of ['food', 'foodHalf', 'foodEmpty']) SPRITES[n.replace('food', 'foodSick')] = { w: 9, h: 9, base: n, swap: { j: '&', J: '*', z: '&' } };
+
 // 열매가 열린 덤불 = 덤불 + 빨간 열매 점
 // 도구 등급별 아이콘: 돌 도구 그림의 머리 색만 바꿔요 (나무 → 구리 → 철 → 다이아몬드)
 const TIER_SWAP = { Wood: { s: 'w', S: 'x', L: 'z' }, Copper: { s: '1', S: '2', L: '3' }, Iron: { s: '4', S: '5', L: '6' }, Diamond: { s: '7', S: '8', L: '%' } };
@@ -1607,6 +1811,11 @@ buildSprites();
 // =====================================================================
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// 한국어 조사: 받침이 있으면 a, 없으면 b를 붙여요 (예: josa('토끼', '이', '가') → '토끼가')
+function josa(word, a, b) {
+  const c = word.charCodeAt(word.length - 1) - 0xAC00;
+  return word + (c >= 0 && c < 11172 && c % 28 ? a : b);
+}
 const canvas = $('game');   // 3D 그림이 그려지는 판 (js/render.js가 써요)
 let W = 0, H = 0, DPR = 1, PIX = 4, RW = 1, RH = 1;
 // PIX = 3D 그림의 점 하나가 차지하는 기기 픽셀 수, RW × RH = 3D 그림의 크기(점)
@@ -1655,8 +1864,9 @@ function upgradeToSlots(g, oldInv) {
   for (const d of g.drops) if (!Array.isArray(d.items)) d.items = countsToSlots(d.items);
 }
 
-function makeAnimal(type, x, y, hp) {
-  return { type, x, y, hp: hp ?? C.ANIMALS[type].hp, hitT: 0, dx: 0, dy: 0, timer: Math.random() * 2, turnT: 0, fleeing: false, face: 1 };
+function makeAnimal(type, x, y, hp, more) {
+  // love: 먹이를 먹고 짝을 찾는 남은 시간, breedCd: 다시 먹이를 받을 때까지, baby: 새끼가 다 자랄 때까지 (초)
+  return Object.assign({ type, x, y, hp: hp ?? C.ANIMALS[type].hp, hitT: 0, dx: 0, dy: 0, timer: Math.random() * 2, turnT: 0, fleeing: false, face: 1, love: 0, breedCd: 0, baby: 0 }, more);
 }
 
 function newPlayer() {
@@ -1668,6 +1878,7 @@ function newPlayer() {
     air: C.AIR_MAX, drownT: 0, inWater: false,                             // 숨(물속), 익사 시계
     invulT: 0, freeze: 0, freezeT: 0, fireT: 0, burnT: 0,                  // 다친 뒤 무적, 얼기, 불타기
     lavaT: 0, buryT: 0,                                                    // 용암 피해 시계, 파묻힘 시계
+    sickT: 0,                                                              // 배탈이 남은 시간
   };
 }
 function newGameData(diff) {
@@ -1683,6 +1894,7 @@ function newGameData(diff) {
   g.deep = {};              // 땅속에 놓은 물건 ("x,y" → { c: 글자, z: 높이 }). 땅 위 칸과 따로 있어요
   g.objZ = {};              // 놓은 물건의 높이 ("x,y" → 높이). 땅속 동굴에 놓은 횃불·상자도 그 자리에 있어요
   g.under = false;          // 땅속에 있는지 (매 프레임 계산)
+  g.crops = {};             // 심은 밀 ("x,y" → 자란 시간(초)). 밭(f)에 씨앗을 심으면 그 칸이 w가 돼요
   g.player.z = null;        // 처음 땅 높이는 게임을 시작할 때 계산해요 (enterWorld)
   return g;
 }
@@ -1692,11 +1904,11 @@ function saveGame() {
   if (!G || (mode !== 'play' && mode !== 'bag' && mode !== 'chest')) return;
   const p = G.player;
   const data = {
-    v: 7, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
-    tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep,
+    v: 8, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
+    tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops,
     strokes: G.strokes.map(s => s.h ? [s.t, ...s.a, ...s.b, s.r, s.h] : [s.t, ...s.a, ...s.b, s.r]),   // 파낸 자리 (짧게 숫자만, h는 있을 때만)
-    player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life },
-    animals: G.animals.map(a => ({ type: a.type, x: a.x, y: a.y, hp: a.hp })),
+    player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
+    animals: G.animals.map(a => Object.assign({ type: a.type, x: a.x, y: a.y, hp: a.hp }, a.baby > 0 && { baby: Math.round(a.baby) }, a.breedCd > 0 && { breedCd: Math.round(a.breedCd) })),
     difficulty: G.difficulty, drops: G.drops, spawn: G.spawn, lastDeath: G.lastDeath,
     cam: { yaw: cam.yaw, pitch: cam.pitch },
     dayTime: G.dayTime, day: G.day, weather: G.weather,
@@ -1706,7 +1918,7 @@ function saveGame() {
 function loadSave() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!data || ![1, 2, 3, 4, 5, 6, 7].includes(data.v)) return null;
+    if (!data || ![1, 2, 3, 4, 5, 6, 7, 8].includes(data.v)) return null;
     if (data.side) return convertSideSave(data);
     if (data.tiles[0].length !== MAP_W) return convertSmallMapSave(data);
     const g = newGameData(data.difficulty);
@@ -1723,7 +1935,7 @@ function loadSave() {
     g.drops = data.drops || [];
     if (data.spawn) g.spawn = data.spawn;
     g.lastDeath = data.lastDeath || null;
-    if (data.animals) g.animals = data.animals.map(a => makeAnimal(a.type, a.x, a.y, a.hp));
+    if (data.animals) g.animals = data.animals.map(a => makeAnimal(a.type, a.x, a.y, a.hp, { baby: a.baby || 0, breedCd: a.breedCd || 0 }));
     else g.animals = data.rabbits.map(r => makeAnimal('rabbit', r.x, r.y)) // 예전 저장: 토끼만 있고
       .concat(g.animals.filter(a => a.type === 'deer'));                    // 사슴은 맵에서 새로 놓아요
     g.time = data.time || 0;
@@ -1732,6 +1944,7 @@ function loadSave() {
     if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; }   // 예전 저장에는 없어서 기본 방향 그대로
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
+    g.crops = data.crops || {};
     g.strokes = (data.strokes || []).map(([t, ax, ay, az, bx, by, bz, r, h]) => h ? { t, a: [ax, ay, az], b: [bx, by, bz], r, h } : { t, a: [ax, ay, az], b: [bx, by, bz], r });
     g.fillCount = g.strokes.filter(s => s.t === 'f').length;
     if (data.v < 7) { g.player.z = null; leaveOldCaves(g, data); }   // 층으로 나뉜 지하가 있던 저장
@@ -1739,6 +1952,7 @@ function loadSave() {
     else upgradeToSlots(g, Object.assign(emptyInventory(), data.inv));   // 예전 저장: 칸 가방으로 바꿔요
     fillDurability(g);
     if (data.v < 5) addCoalRocks(g);
+    if (data.v < 8) g.animals.push(...WORLD.animals.filter(a => a.type === 'chicken').map(a => makeAnimal(a.type, a.x, a.y)));   // 닭이 생기기 전 저장: 초원에 닭을 놓아요
     return g;
   } catch (e) { return null; }
 }
@@ -1860,7 +2074,7 @@ function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) 
 //  2) 높낮이: 지역마다 언덕 높이(hill)가 달라요. 지역 사이는 부드럽게 이어요.
 //     칸마다 높이(height, 3D 높이)를 기억하고, 실제 땅 모양은 js/terrain.js가 이 높이를 부드럽게 이어서 만들어요.
 //  3) 물: 호수 지역과 숲·초원의 작은 연못. 물가에서 먼 곳은 깊은 물(W)이에요.
-//  4) 물건과 동물: 지역마다 정해진 확률로 나무, 덤불, 돌, 선인장, 가루눈, 토끼, 사슴을 놓아요.
+//  4) 물건과 동물: 지역마다 정해진 확률로 나무, 덤불, 돌, 선인장, 가루눈, 토끼, 사슴, 닭을 놓아요.
 //  5) 가운데에 손으로 그린 시작 숲(MAP)을 붙여요.
 //  (땅속과 동굴은 js/terrain.js에서 만들어요. 땅 위에서 파 내려가면 나와요)
 
@@ -1972,6 +2186,8 @@ function generateWorld() {
       const a = hash(x, y, 111);
       if (a < (b.rabbit || 0)) animals.push({ type: 'rabbit', x: x + 0.5, y: y + 0.5 });
       else if (a < (b.rabbit || 0) + (b.deer || 0)) animals.push({ type: 'deer', x: x + 0.5, y: y + 0.5 });
+      else if (a < (b.rabbit || 0) + (b.deer || 0) + (b.chicken || 0))   // 닭은 세 마리씩 무리 지어 있어요
+        for (let k = 0; k < C.CHICKEN_FLOCK; k++) animals.push({ type: 'chicken', x: x + 0.5 + (hash(x, y, 112 + k) - 0.5) * 0.8, y: y + 0.5 + (hash(x, y, 115 + k) - 0.5) * 0.8 });
     }
   }
 
@@ -2524,11 +2740,25 @@ function updatePlayerHeight(dt, wantJump, sprinting) {
 //  동물 (토끼, 사슴)
 // =====================================================================
 function updateAnimal(r, dt) {
-  const p = G.player, A = C.ANIMALS[r.type];
+  const p = G.player, A = C.ANIMALS[r.type], BR = C.BREED;
   r.hitT = Math.max(0, r.hitT - dt);
-  const ax = r.x - p.x, ay = r.y - p.y;
+  r.love = Math.max(0, r.love - dt); r.breedCd = Math.max(0, r.breedCd - dt); r.baby = Math.max(0, r.baby - dt);
+  const ax = r.x - p.x, ay = r.y - p.y, pd = Math.hypot(ax, ay);
+  // 목축: 먹이를 먹었으면 짝을 찾아가고, 플레이어가 좋아하는 먹이를 가지고 있으면 다가와요
+  let goal = null;
+  if (r.love > 0) {
+    let mate = null, md = BR.mateDist;
+    for (const o of G.animals) if (o !== r && o.type === r.type && o.love > 0 && !o.baby) { const d = Math.hypot(o.x - r.x, o.y - r.y); if (d < md) { md = d; mate = o; } }
+    if (mate && md < A.radius * 2 + 0.15) { haveBaby(r, mate); return; }
+    if (mate) goal = [mate.x, mate.y, 0];
+  }
+  if (!goal && !G.under && pd < BR.tempt && count(BR.food[r.type]) > 0) goal = [p.x, p.y, BR.stopAt];
   let speed;
-  if (Math.hypot(ax, ay) < A.flee) {
+  if (goal) {
+    r.fleeing = false; speed = A.walk * 1.4;
+    const gx = goal[0] - r.x, gy = goal[1] - r.y, gd = Math.hypot(gx, gy);
+    if (gd > goal[2]) { r.dx = gx / gd; r.dy = gy / gd; } else { r.dx = 0; r.dy = 0; r.face = Math.sign(-ax) || r.face; }
+  } else if (pd < A.flee) {
     // 플레이어 반대쪽으로 도망 (가끔 방향을 다시 잡아요)
     r.turnT -= dt;
     if (!r.fleeing || r.turnT <= 0) {
@@ -2562,6 +2792,18 @@ function updateAnimal(r, dt) {
   r.z = r.z === undefined ? g : r.z + (g - r.z) * Math.min(1, dt * 12);
 }
 
+// 짝을 만난 두 동물 사이에 새끼가 태어나요
+function haveBaby(a, b) {
+  const BR = C.BREED;
+  a.love = b.love = 0; a.breedCd = b.breedCd = BR.cooldown;
+  const baby = makeAnimal(a.type, (a.x + b.x) / 2, (a.y + b.y) / 2, undefined, { baby: BR.grow, z: a.z });
+  G.animals.push(baby);
+  addXP(BR.xp);
+  toast(`새끼 ${josa(C.ANIMALS[a.type].name, '이', '가')} 태어났어요!`);
+}
+// 둘레 8칸 안에 같은 동물이 너무 많은지
+function crowded(a) { return G.animals.filter(o => o.type === a.type && Math.hypot(o.x - a.x, o.y - a.y) < 8).length >= C.BREED.crowd; }
+
 // =====================================================================
 //  자원 재생: 그루터기는 나무로, 빈 덤불은 열매 덤불로
 // =====================================================================
@@ -2584,6 +2826,44 @@ function updateRegrow(dt) {
       tiles[ty][tx] = 'B';
     }
     delete G.regrow[key];
+  }
+}
+
+// =====================================================================
+//  농사: 밭(f)과 심은 밀(w). 빛이 있으면 시간이 지나 자라요 (멀리 있어도)
+// =====================================================================
+const FARM_GROUND = new Set([GROUND.grass, GROUND.plains, GROUND.swamp]);   // 갈 수 있는 땅 (풀밭)
+function nearWater(tx, ty, R) {
+  for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++) { const t = tileAt(x, y); if (t === '~' || t === 'W') return true; }
+  return false;
+}
+// 괭이로 갈 수 있는 칸인지: 땅 위 풀밭, 파내지 않은 곳, 물 가까이
+function canTill(tx, ty) {
+  if (tileAt(tx, ty) !== '.' || G.under || !FARM_GROUND.has(WORLD.ground[ty * MAP_W + tx])) return false;
+  if (surfaceTop(tx + 0.5, ty + 0.5) < surfaceH(tx + 0.5, ty + 0.5) - 0.15) return false;
+  return nearWater(tx, ty, C.FARM.waterDist);
+}
+// 밭에 빛이 드는지: 낮이거나, 가까이에 횃불·모닥불이 있으면
+function cropLit(tx, ty) {
+  if (daylight() >= C.FARM.lightDay) return true;
+  const R = C.FARM.lightRadius;
+  for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++) {
+    const t = tileAt(x, y);
+    if ((t === 'i' || t === 'F') && Math.hypot(x - tx, y - ty) <= R) return true;
+  }
+  return false;
+}
+function cropRipe(key) { return (G.crops[key] || 0) >= C.FARM.growTime; }
+function cropStage(key) { return cropRipe(key) ? 3 : Math.min(2, Math.floor((G.crops[key] || 0) / C.FARM.growTime * 3)); }   // 0 싹, 1 자람, 2 이삭, 3 다 자람
+function updateCrops(dt) {
+  G.cropTick = (G.cropTick || 0) + dt;
+  if (G.cropTick < 1) return;   // 1초에 한 번만 셈해요
+  const step = G.cropTick; G.cropTick = 0;
+  for (const key in G.crops) {
+    if (cropRipe(key)) continue;
+    const [tx, ty] = key.split(',').map(Number);
+    if (G.tiles[ty][tx] !== 'w') { delete G.crops[key]; continue; }
+    if (cropLit(tx, ty)) G.crops[key] = Math.min(C.FARM.growTime, G.crops[key] + step);
   }
 }
 
@@ -2647,6 +2927,9 @@ function updateSurvival(dt) {
   } else { p.air = Math.min(C.AIR_MAX, p.air + dt * C.AIR_REFILL); p.drownT = 0; }
 
   updateHazards(dt);
+
+  // 배탈: 배가 빨리 고파져요
+  if (p.sickT > 0) { p.sickT = Math.max(0, p.sickT - dt); exhaust(C.SICK.rate * dt); }
 
   // 모닥불 가까이: 아주 천천히 회복
   if (nearFire() && p.hp < C.MAX_HP) {
@@ -2744,7 +3027,9 @@ function eatFood(id) {
   if (p.food >= C.MAX_FOOD) { toast('배가 불러요'); return false; }
   p.food = Math.min(C.MAX_FOOD, p.food + f.food);
   p.sat = Math.min(p.food, p.sat + f.sat);
-  toast(`${ITEMS[id].name}을(를) 먹었어요 (허기 +${f.food})`);
+  // 위험한 음식: 확률로 배탈이 나서 한동안 배가 빨리 고파져요
+  if (f.sick && Math.random() < f.sick) { p.sickT = C.SICK.time; toast(`${josa(ITEMS[id].name, '을', '를')} 먹고 배탈이 났어요! 한동안 배가 빨리 고파져요`); }
+  else toast(`${ITEMS[id].name}을(를) 먹었어요 (허기 +${f.food})`);
   return true;
 }
 
@@ -3096,7 +3381,7 @@ $('musicBtn').classList.toggle('off', !music.on);
 
 </script>
 <script>/* js/actions.js */
-// js/actions.js: 아이템 사용, 제작, 행동(줍기 · 베기 · 사냥 · 굽기 · 상자 열기)
+// js/actions.js: 아이템 사용, 제작, 행동(줍기 · 베기 · 사냥 · 먹이 주기 · 낚시 · 굽기 · 상자 열기 · 밭 갈기 · 심기 · 거두기)
 
 // =====================================================================
 //  아이템
@@ -3271,8 +3556,12 @@ function craft(id) {
 // =====================================================================
 function findTarget() {
   const p = G.player, R = C.INTERACT_RANGE;
+  if (G.fish) {   // 낚시 중: 입질이 오면 당기기
+    const F = G.fish;
+    return F.bite > 0 ? { kind: 'reel', spot: F, ok: true, label: '당기기' } : { kind: 'reel', spot: F, ok: false, label: '기다리는 중', msg: '찌가 움직이면 당겨요 (걸어가면 낚싯줄을 거둬요)' };
+  }
   const reach = h => h >= p.z - C.REACH_DOWN && h <= p.z + C.REACH_UP;   // 너무 높거나 낮으면 안 닿아요
-  const cands = [];
+  const cands = [], face = facingTile();
   for (let ty = Math.floor(p.y - R); ty <= Math.floor(p.y + R); ty++) {
     for (let tx = Math.floor(p.x - R); tx <= Math.floor(p.x + R); tx++) {
       const t = objAt(tx, ty, p.z);
@@ -3287,10 +3576,29 @@ function findTarget() {
         const m = C.MINE[t];
         cands.push({ kind: 'mine', tx, ty, d, ok: bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier].name} 곡괭이 이상이 필요해요` });
       }
+      else if (t === 'f') {
+        // 심기: 발밑 칸에는 안 심고, 바라보는 칸을 먼저 심어요 (밭을 줄지어 갈 때 헷갈리지 않게)
+        if (tx === Math.floor(p.x) && ty === Math.floor(p.y)) continue;
+        cands.push({ kind: 'plant', tx, ty, d: d + (tx === face.tx && ty === face.ty ? 0 : 0.4), ok: count('seeds') > 0, label: '심기', msg: '심을 씨앗이 없어요 (풀밭을 갈면 가끔 나와요)' });
+      }
+      else if (t === 'w') {
+        const key = tx + ',' + ty, pct = Math.floor(G.crops[key] / C.FARM.growTime * 100);
+        if (cropRipe(key)) cands.push({ kind: 'harvest', tx, ty, d, ok: true, label: '거두기' });
+        else cands.push({ kind: 'crop', tx, ty, d, ok: false, label: '자라는 중', msg: `밀이 자라는 중이에요 (${pct}%)` + (cropLit(tx, ty) ? '' : ' · 지금은 빛이 없어서 멈췄어요') });
+      }
       else if (t === 'X') cands.push({ kind: 'open', tx, ty, deep, d, ok: true, label: '열기' });
       else if (t === 'Z') cands.push({ kind: 'sleep', tx, ty, deep, d, ok: true, label: '자기' });
-      else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: count('rawMeat') > 0, label: '굽기', msg: '구울 날고기가 없어요' });
+      else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: rawToCook() !== null, label: '굽기', msg: '구울 날것(날고기·날닭·날생선)이 없어요' });
     }
+  }
+  // 괭이가 있으면 앞의 풀밭을 갈 수 있어요 (물 가까이)
+  if (bestTool('hoe') >= 0) {
+    if (canTill(face.tx, face.ty)) cands.push({ kind: 'till', tx: face.tx, ty: face.ty, d: Math.hypot(face.tx + 0.5 - p.x, face.ty + 0.5 - p.y) + 0.2, ok: true, label: '밭 갈기' });
+  }
+  // 낚싯대가 있으면 바라보는 쪽 물에 낚싯줄을 던질 수 있어요 (가까운 다른 행동이 먼저예요)
+  if (bestTool('rod') >= 0 && !G.under && !p.inWater) {
+    const spot = castSpot();
+    if (spot) cands.push({ kind: 'cast', spot, d: R - 0.05, ok: true, label: '낚시' });
   }
   for (const dr of G.drops) {
     const d = Math.hypot(dr.x - p.x, dr.y - p.y);
@@ -3298,7 +3606,13 @@ function findTarget() {
   }
   for (const a of G.animals) {
     const d = Math.hypot(a.x - p.x, a.y - p.y) - C.ANIMALS[a.type].radius + 0.28; // 큰 동물은 조금 멀리서도 닿아요
-    if (d <= R && reach(a.z ?? 0)) cands.push({ kind: 'hunt', animal: a, d, ok: bestTool('spear') >= 0, label: '사냥', msg: '사냥하려면 창이 필요해요' });
+    if (d > R || !reach(a.z ?? 0)) continue;
+    // 좋아하는 먹이를 가지고 있으면 사냥보다 먹이 주기가 먼저예요 (짝을 찾는 동안은 기다려요)
+    const food = C.BREED.food[a.type], name = C.ANIMALS[a.type].name;
+    if (!a.baby && !a.breedCd && count(food) > 0)
+      cands.push(a.love > 0 ? { kind: 'feed', animal: a, d, ok: false, label: '먹이 주기', msg: `${josa(name, '이', '가')} 짝을 찾고 있어요` }
+        : { kind: 'feed', animal: a, d, ok: !crowded(a), label: '먹이 주기', msg: `이 근처에는 ${josa(name, '이', '가')} 너무 많아요` });
+    else cands.push({ kind: 'hunt', animal: a, d, ok: !a.baby && bestTool('spear') >= 0, label: '사냥', msg: a.baby ? '새끼는 다 자랄 때까지 기다려 주세요' : '사냥하려면 창이 필요해요' });
   }
   if (!cands.length) return null;
   cands.sort((a, b) => (b.ok - a.ok) || (a.d - b.d)); // 할 수 있는 것 중 가까운 것 먼저
@@ -3368,20 +3682,61 @@ function doAction() {
       toast(`${A.name}을(를) 맞혔어요 ${A.hp - a.hp}/${A.hp}` + broke);
     } else {
       G.animals = G.animals.filter(x => x !== a);
-      addItem('rawMeat', A.meat);
+      const meat = A.drop || 'rawMeat';
+      addItem(meat, A.meat);
       addXP(A.xp);
-      let msg = `${A.name}을(를) 잡았어요! 날고기 +${A.meat}`;
+      let msg = `${A.name}을(를) 잡았어요! ${ITEMS[meat].name} +${A.meat}`;
       if (A.hide) { addItem('hide', A.hide); msg += `, 가죽 +${A.hide}`; }
       toast(msg + broke);
     }
+  } else if (t.kind === 'cast') {
+    G.fish = { x: t.spot.x, y: t.spot.y, px: G.player.x, py: G.player.y, wait: randRange(C.FISH.wait), bite: 0 };
+    toast('낚싯줄을 던졌어요. 찌가 움직이면 당겨요');
+  } else if (t.kind === 'reel') {
+    G.fish = null;
+    const broke = wearTool(bestTool('rod'));
+    addXP(C.FISH.xp);
+    if (Math.random() < C.FISH.treasure) {
+      const [id, n] = C.FISH.treasures[Math.floor(Math.random() * C.FISH.treasures.length)];
+      addItem(id, n);
+      toast(`보물을 낚았어요! ${ITEMS[id].name} +${n}` + broke);
+    } else {
+      addItem('rawFish', 1);
+      toast('물고기를 낚았어요! 날생선 +1' + broke);
+    }
+  } else if (t.kind === 'feed') {
+    const a = t.animal, food = C.BREED.food[a.type];
+    removeItem(food, 1);
+    a.love = C.BREED.love;
+    toast(`${C.ANIMALS[a.type].name}에게 ${josa(ITEMS[food].name, '을', '를')} 줬어요. 짝을 찾아요`);
+  } else if (t.kind === 'till') {
+    exhaust(C.EXHAUST.work);
+    const broke = wearTool(bestTool('hoe'));
+    G.tiles[t.ty][t.tx] = 'f';
+    if (R3) R3.grassKey = null;   // 그 칸의 풀을 치워요
+    const seed = Math.random() < C.FARM.seedChance;
+    if (seed) addItem('seeds', 1);
+    toast('밭을 갈았어요' + (seed ? '! 씨앗 +1' : '') + broke);
+  } else if (t.kind === 'plant') {
+    removeItem('seeds', 1);
+    G.tiles[t.ty][t.tx] = 'w';
+    G.crops[t.tx + ',' + t.ty] = 0;
+    toast('씨앗을 심었어요. 빛이 있으면 자라요');
+  } else if (t.kind === 'harvest') {
+    const [a, b] = C.FARM.seeds, n = a + Math.floor(Math.random() * (b - a + 1));
+    G.tiles[t.ty][t.tx] = 'f';
+    delete G.crops[t.tx + ',' + t.ty];
+    addItem('wheat', C.FARM.wheat); addItem('seeds', n);
+    toast(`밀을 거뒀어요! 밀 +${C.FARM.wheat}, 씨앗 +${n}`);
   } else if (t.kind === 'sleep') {
     useBed(t.tx, t.ty, t.deep);
   } else if (t.kind === 'open') {
     openChest(boxKey(t.tx, t.ty, t.deep));
   } else if (t.kind === 'cook') {
-    removeItem('rawMeat', 1);
-    addItem('cookedMeat', 1);
-    toast('고기를 구웠어요! 구운 고기 +1');
+    const raw = rawToCook(), done = C.COOKS[raw];
+    removeItem(raw, 1);
+    addItem(done, 1);
+    toast(`${josa(ITEMS[raw].name, '을', '를')} 구웠어요! ${ITEMS[done].name} +1`);
   }
 }
 
@@ -3393,6 +3748,36 @@ function tryAction() {
   G.actionCd = C.ACTION_COOLDOWN;
   G.target = findTarget();
 }
+
+// 낚싯줄을 던질 자리: 바라보는 쪽으로 가다가 처음 만나는 물 (조금 더 안쪽), 없으면 null
+function castSpot() {
+  const p = G.player;
+  for (let d = 0.8; d <= C.FISH.reach; d += 0.25) {
+    const x = p.x + p.fx * d, y = p.y + p.fy * d, t = tileAt(Math.floor(x), Math.floor(y));
+    if (t === '~' || t === 'W') {
+      const x2 = x + p.fx * 0.6, y2 = y + p.fy * 0.6, t2 = tileAt(Math.floor(x2), Math.floor(y2));
+      return t2 === '~' || t2 === 'W' ? { x: x2, y: y2 } : { x, y };
+    }
+    if (t !== '.' && t !== 'f' && t !== 'w' && t !== 'k' && t !== 'o' && t !== 'n') return null;   // 나무·바위 너머로는 못 던져요
+  }
+  return null;
+}
+// 낚시 중: 기다리면 입질이 와요. 자리를 떠나면 낚싯줄을 거둬요
+function updateFishing(dt) {
+  const F = G.fish, p = G.player;
+  if (!F) return;
+  if (Math.hypot(p.x - F.px, p.y - F.py) > 0.4 || p.inWater || G.sleepT > 0) { G.fish = null; toast('낚싯줄을 거뒀어요'); return; }
+  if (F.bite > 0) {
+    F.bite -= dt;
+    if (F.bite <= 0) { F.bite = 0; F.wait = randRange(C.FISH.wait); toast('물고기가 달아났어요. 다시 기다려요'); }
+    return;
+  }
+  F.wait -= dt;
+  if (F.wait <= 0) { F.bite = C.FISH.bite; toast('입질이 왔어요! 지금 당기세요'); }
+}
+
+// 모닥불에 구울 날것 (가진 것 중 처음 것), 없으면 null
+function rawToCook() { for (const id in C.COOKS) if (count(id) > 0) return id; return null; }
 
 function nearFire() { return nearTile('F', C.CAMPFIRE_RADIUS); }
 
@@ -4090,6 +4475,22 @@ function makeRabbitModel() {
   g.userData.parts = { legs: [] };
   return g;
 }
+function makeChickenModel() {
+  const g = new THREE.Group(), legs = [];
+  for (const x of [-0.05, 0.05]) legs.push(limb(g, 0.03, 0.13, 0.03, '#e0a030', x, 0.13, 0));
+  block(g, 0.22, 0.18, 0.28, '#f4f1ea', 0, 0.22, 0);               // 몸
+  block(g, 0.16, 0.12, 0.1, '#e4ddd0', 0, 0.3, -0.15);            // 꽁지
+  block(g, 0.13, 0.15, 0.12, '#f4f1ea', 0, 0.38, 0.13);           // 머리
+  block(g, 0.04, 0.06, 0.09, '#d8343a', 0, 0.48, 0.13);           // 볏
+  block(g, 0.06, 0.04, 0.06, '#f0b030', 0, 0.37, 0.21);           // 부리
+  block(g, 0.04, 0.05, 0.03, '#d8343a', 0, 0.32, 0.2);            // 턱 밑 살
+  block(g, 0.03, 0.03, 0.02, '#111111', -0.066, 0.4, 0.16);
+  block(g, 0.03, 0.03, 0.02, '#111111', 0.066, 0.4, 0.16);
+  g.userData.parts = { legs };
+  return g;
+}
+const HEART_Y = { rabbit: 0.6, deer: 1.45, chicken: 0.62 };   // 동물 머리 위 하트 높이
+const ANIMAL_MODEL = { rabbit: makeRabbitModel, deer: makeDeerModel, chicken: makeChickenModel };
 function makeDeerModel() {
   const g = new THREE.Group(), legs = [];
   for (const [x, z] of [[-0.11, 0.25], [0.11, 0.25], [-0.11, -0.25], [0.11, -0.25]]) legs.push(limb(g, 0.08, 0.46, 0.08, '#7a4a28', x, 0.46, z));
@@ -4226,6 +4627,12 @@ function initScene() {
   R3.bedBlanket = makeMany(new THREE.BoxGeometry(0.8, 0.1, 0.6), lambert('#c0453a'), 64, false);
   R3.bedPillow = makeMany(new THREE.BoxGeometry(0.6, 0.1, 0.24), lambert('#f4f1ea'), 64, false);
   R3.torchHead.castShadow = false;
+  // 밭: 갈아엎은 흙 + 이랑 세 줄. 밀: 가는 줄기(바람에 흔들려요) + 이삭
+  R3.soil = makeMany(new THREE.BoxGeometry(0.94, 0.05, 0.94), lambert('#4e3622'), n, false);
+  R3.furrow = makeMany(new THREE.BoxGeometry(0.9, 0.06, 0.14), lambert('#6c4c2e', { flatShading: true }), n * 3, false);
+  R3.soil.castShadow = R3.furrow.castShadow = false;
+  R3.stalk = makeMany(new THREE.BoxGeometry(0.035, 1, 0.035).translate(0, 0.5, 0), stylize(lambert('#ffffff'), { cell: 0.05, amount: 0.2, sway: 0.12 }), n * 9, true);
+  R3.ear = makeMany(new THREE.BoxGeometry(0.07, 0.16, 0.07).translate(0, 0.08, 0), stylize(lambert('#ffffff'), { cell: 0.04, amount: 0.25, sway: 0.12 }), n * 9, true);
   // 비·눈: 플레이어 둘레에 떨어지는 작은 막대(비)나 네모(눈)
   R3.rain = makeMany(new THREE.BoxGeometry(0.025, 0.45, 0.025), new THREE.MeshBasicMaterial({ color: '#b8c8e8', transparent: true, opacity: 0.55 }), C.RAIN_DROPS, false);
   R3.snow = makeMany(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: '#ffffff' }), C.RAIN_DROPS, false);
@@ -4235,6 +4642,10 @@ function initScene() {
   R3.bolt = makeMany(new THREE.BoxGeometry(0.14, 1, 0.14), new THREE.MeshBasicMaterial({ color: '#f4f6ff', fog: false }), 12, false);
   R3.bolt.castShadow = false;
   R3.sky = { fog: new THREE.Color(), sun: new THREE.Color(), sky: new THREE.Color(), ground: new THREE.Color(), weather: 0, storm: 0 };
+  R3.bobber = makeMany(new THREE.SphereGeometry(0.07, 6, 4), lambert('#e03a3a', { flatShading: true }), 2, false);
+  R3.bobberW = makeMany(new THREE.SphereGeometry(0.07, 6, 4), lambert('#f4f1ea', { flatShading: true }), 2, false);
+  R3.heart = makeMany(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: '#ff5a7a' }), 64, false);   // 짝을 찾는 동물 머리 위 하트
+  R3.heart.castShadow = false;
   R3.sack = makeMany(new THREE.BoxGeometry(0.4, 0.34, 0.34), lambert('#b0874e'), 64, false);   // 쓰러진 자리의 꾸러미
   R3.sackTie = makeMany(new THREE.BoxGeometry(0.16, 0.1, 0.16), lambert('#6e4824'), 64, false);
   R3.flame.castShadow = false;
@@ -4255,6 +4666,9 @@ function initScene() {
   const lineMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, fog: false });
   R3.markSquare = new THREE.LineLoop(sq, lineMat); R3.markRing = new THREE.LineLoop(ring, lineMat); R3.lineMat = lineMat;
   scene.add(R3.markSquare, R3.markRing);
+  // 낚시: 낚싯대(갈색 줄)와 낚싯줄(밝은 줄, 축 처져요), 빨강·하양 찌
+  const lineOf = (n, hex) => { const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.LineBasicMaterial({ color: hex })); l.frustumCulled = false; l.visible = false; scene.add(l); return l; };
+  R3.rodLine = lineOf(2, '#b08050'); R3.fishLine = lineOf(10, '#e8e4d8');
   R3.post = makePost();
   // 세상의 물건(나무, 풀, 물, 용암, 불꽃…)은 땅속에서 잘라 내는 면을 따라요 (플레이어·동물 모형은 빼고)
   for (const k in R3) { const o = R3[k]; if (o && o.isMesh) { o.material.clippingPlanes = R3.cutPlanes; o.material.clipIntersection = true; } }
@@ -4445,8 +4859,8 @@ function placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake) {
   }
 }
 // 맵 위의 것 놓기. 나무·돌처럼 가만히 있는 것은 보이는 칸이 바뀔 때만 다시 놓아요 (휴대폰이 덜 힘들어요)
-const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow'];
-const MOVING_KINDS = ['flame', 'torchHead', 'sack', 'sackTie'];
+const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow', 'soil', 'furrow', 'stalk', 'ear'];
+const MOVING_KINDS = ['flame', 'torchHead', 'sack', 'sackTie', 'bobber', 'bobberW'];
 function placeStatic(t) {
   for (const k of STATIC_KINDS) R3[k].count = 0;
   const spots = [], P = G.player, VR = C.VIEW_RADIUS;
@@ -4517,6 +4931,21 @@ function placeStatic(t) {
       put(R3.bedFrame, x, gy + 0.11, z, 0, 1, 1, 1);
       put(R3.bedBlanket, x, gy + 0.26, z + 0.12, 0, 1, 1, 1);
       put(R3.bedPillow, x, gy + 0.26, z - 0.3, 0, 1, 1, 1);
+    } else if (ch === 'f' || ch === 'w') {
+      // 밭: 흙 위에 이랑 세 줄
+      put(R3.soil, x, gy + 0.01, z, 0, 1, 1, 1);
+      for (const dz of [-0.3, 0, 0.3]) put(R3.furrow, x, gy + 0.03, z + dz, 0, 1, 1, 1);
+      if (ch === 'w') {
+        // 밀: 이랑마다 줄기 3포기. 자랄수록 키가 크고 초록 → 누런색, 다 자라면 금빛 이삭
+        const st = cropStage(tx + ',' + ty), h = [0.12, 0.3, 0.5, 0.62][st];
+        const stem = ['#6aa040', '#5e9a38', '#8a9a3c', '#c8a848'][st];
+        for (let i = 0; i < 9; i++) {
+          const sx = x - 0.3 + (i % 3) * 0.3 + (hash(tx, ty, 140 + i) - 0.5) * 0.1, sz = z - 0.3 + Math.floor(i / 3) * 0.3;
+          const hh = h * (0.85 + hash(tx, ty, 150 + i) * 0.3);
+          put(R3.stalk, sx, gy + 0.05, sz, 0, 1, hh, 1, _tc.copy(col(stem)));
+          if (st >= 2) put(R3.ear, sx, gy + 0.05 + hh, sz, hash(tx, ty, 160 + i), 1, 1, 1, _tc.copy(col(st === 3 ? '#e8c050' : '#9aac48')));
+        }
+      }
     }
   };
   for (let ty = Math.max(0, py - VR); ty <= Math.min(MAP_H - 1, py + VR); ty++) for (let tx = Math.max(0, px - VR); tx <= Math.min(MAP_W - 1, px + VR); tx++) {
@@ -4539,7 +4968,7 @@ function placeObjects(t) {
   let sig = px * 7919 + py * 104729 + terrainVer * 31337 + Object.keys(G.deep).length * 523 + (G.under ? 17 + Math.round(P.z * 2) * 7 + Math.round(R3.cutR) * 13 : 0);
   for (let ty = Math.max(0, py - VR); ty <= Math.min(MAP_H - 1, py + VR); ty++) {
     const row = G.tiles[ty];
-    for (let tx = Math.max(0, px - VR); tx <= Math.min(MAP_W - 1, px + VR); tx++) sig = (sig * 31 + row[tx].charCodeAt(0)) | 0;
+    for (let tx = Math.max(0, px - VR); tx <= Math.min(MAP_W - 1, px + VR); tx++) sig = (sig * 31 + row[tx].charCodeAt(0) + (row[tx] === 'w' ? cropStage(tx + ',' + ty) * 1000 : 0)) | 0;   // 밀이 자라면 다시 놓아요
   }
   let shaking = false; for (const k in G.shakes) { shaking = true; break; }
   if (sig !== R3.objSig || shaking || R3.wasShaking) { placeStatic(t); R3.objSig = sig; }
@@ -4569,6 +4998,23 @@ function placeObjects(t) {
     const bob = d.z + 0.22 + Math.sin(t * 3 + d.x) * 0.05;
     put(R3.sack, d.x, bob, d.y, t, 1, 1, 1);
     put(R3.sackTie, d.x, bob + 0.21, d.y, t, 1, 1, 1);
+  }
+  // 낚시: 찌가 물 위에서 둥실둥실, 입질이 오면 물속으로 쏙쏙 들어가요
+  R3.rodLine.visible = R3.fishLine.visible = !!G.fish;
+  if (G.fish) {
+    const F = G.fish, wy = C.WATER_Y + 0.03 + (F.bite > 0 ? -0.09 + Math.sin(t * 30) * 0.04 : Math.sin(t * 2.5) * 0.015);
+    put(R3.bobber, F.x, wy + 0.06, F.y, 0, 1, 0.8, 1); put(R3.bobberW, F.x, wy, F.y, 0, 1, 0.6, 1);
+    // 손 → 낚싯대 끝 → (축 처진 줄) → 찌
+    const hx = P.x + P.fx * 0.25, hy = P.z + 0.75, hz = P.y + P.fy * 0.25;
+    const tx = P.x + P.fx * 1.1, ty = P.z + 1.55, tz = P.y + P.fy * 1.1;
+    R3.rodLine.geometry.attributes.position.array.set([hx, hy, hz, tx, ty, tz]);
+    R3.rodLine.geometry.attributes.position.needsUpdate = true;
+    const la = R3.fishLine.geometry.attributes.position, n = la.count;
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), sag = Math.sin(k * Math.PI) * 0.25 * (F.bite > 0 ? 0.3 : 1);
+      la.setXYZ(i, tx + (F.x - tx) * k, ty + (wy + 0.1 - ty) * k - sag, tz + (F.y - tz) * k);
+    }
+    la.needsUpdate = true;
   }
   for (const k of MOVING_KINDS) flush(R3[k]);
   // 플레이어와 가까운 모닥불·횃불·용암에 불빛 놓기
@@ -4816,13 +5262,21 @@ function placeCharacters(t) {
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
   pm.position.y = p.z - sink + (p.moving && p.vz === 0 ? Math.abs(Math.sin(t * 12)) * 0.04 : 0);   // 점프 높이 + 걸을 때 출렁
   pm.visible = !(p.hurtT > 0 && Math.floor(p.hurtT * 20) % 2);   // 다치면 깜빡
+  R3.heart.count = 0; let hearts = 0;
   for (const a of G.animals.filter(a => !cutHides(a.x, a.y, a.z ?? 0))) {   // 땅속 창에 잘린 자리의 동물 모형은 치워요
     const far = Math.abs(a.x - p.x) > C.VIEW_RADIUS || Math.abs(a.y - p.y) > C.VIEW_RADIUS;
     if (far && !R3.models.has(a)) continue;   // 먼 동물은 모형을 만들지 않아요
-    const g = updateModel(a, a.type === 'deer' ? makeDeerModel : makeRabbitModel, a.x, a.y, a.dx, a.dy, !!(a.dx || a.dy), t, a.hitT, a.z ?? 0);
+    const g = updateModel(a, ANIMAL_MODEL[a.type], a.x, a.y, a.dx, a.dy, !!(a.dx || a.dy), t, a.hitT, a.z ?? 0);
     if (a.type === 'rabbit' && (a.dx || a.dy)) g.position.y += Math.abs(Math.sin(t * (a.fleeing ? 14 : 8))) * 0.14;   // 깡충깡충
+    const k = a.baby > 0 ? C.BREED.babyScale : 1;
+    g.scale.setScalar(k);   // 새끼는 작아요
+    if (a.love > 0 && !far && hearts < 60) for (let i = 0; i < 2; i++) {   // 짝을 찾는 동안 머리 위에 하트
+      const ph = (t * 0.6 + i * 0.5 + a.x) % 1;
+      putTilt(R3.heart, a.x + (i ? 0.12 : -0.12), (a.z ?? 0) + HEART_Y[a.type] * k + ph * 0.4, a.y, 0, Math.PI / 4, 1 - ph * 0.5, 1 - ph * 0.5, 1); hearts++;
+    }
     if (far) g.visible = false;
   }
+  flush(R3.heart);
   // 사라진 동물(사냥함)의 모형은 치워요
   for (const [k, g] of R3.models) if (!g.userData.seen) { R3.scene.remove(g); R3.models.delete(k); }
 }
@@ -4907,6 +5361,8 @@ function draw(now) {
     if (tg.animal) {
       const r = C.ANIMALS[tg.animal.type].radius + 0.15;
       R3.markRing.visible = true; R3.markRing.position.set(tg.animal.x, (tg.animal.z ?? 0) + 0.03, tg.animal.y); R3.markRing.scale.set(r, 1, r);
+    } else if (tg.spot) {
+      R3.markRing.visible = true; R3.markRing.position.set(tg.spot.x, C.WATER_Y + 0.03, tg.spot.y); R3.markRing.scale.set(0.3, 1, 0.3);
     } else if (tg.drop) {
       const d = tg.drop;
       R3.markRing.visible = true; R3.markRing.position.set(d.x, d.z + 0.03, d.y); R3.markRing.scale.set(0.4, 1, 0.4);
@@ -4990,7 +5446,7 @@ function renderBag() {
   let detail = `<p class="empty">칸을 누르면 먹기·놓기·버리기를 할 수 있어요 (${used}/${C.BAG_SLOTS}칸 사용 중)</p>`;
   if (sel) {
     const it = ITEMS[sel.id], use = useLabel(sel.id);
-    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)} (자동으로 써요)` : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? '음식' : it.place ? '놓을 수 있어요' : '제작 재료';
+    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)} (자동으로 써요)` : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : '제작 재료';
     detail = `<div class="detail">${iconHTML(sel.id)}<div class="info">${it.name} ×${sel.n}<div class="need">${info}</div></div>` +
       (use ? `<button id="useSel">${use}</button>` : '') + `<button id="throwSel" class="sub">버리기</button></div>`;
   }
@@ -5091,7 +5547,7 @@ function iconRow(el, value, max, name) {
 function updateHUD() {
   const p = G.player;
   iconRow($('hearts'), Math.ceil(p.hp), C.MAX_HP, 'heart');
-  iconRow($('foods'), Math.ceil(p.food), C.MAX_FOOD, 'food');
+  iconRow($('foods'), Math.ceil(p.food), C.MAX_FOOD, p.sickT > 0 ? 'foodSick' : 'food');   // 배탈이 나면 초록빛
   // 공기 방울: 물속에서 숨이 줄어들 때만 보여요
   const bubbles = p.air < C.AIR_MAX ? Math.ceil(p.air / C.AIR_MAX * 10) : 0;
   const bEl = $('bubbles'), bHtml = `<img src="${SPR.bubble.url}" alt="">`.repeat(bubbles);
@@ -5398,14 +5854,16 @@ function update(dt) {
   // 동물
   for (const a of G.animals) updateAnimal(a, dt);   // 동물은 땅 위에서만 다녀요
 
-  // 행동
+  // 행동 (낚시 중이면 입질 기다리기)
+  updateFishing(dt);
   G.target = findTarget();
   G.actionCd -= dt;
   if (keyAction || touchAction) tryAction();
   if (keyDig || touchDig) tryDig();
 
-  // 자원 재생
+  // 자원 재생, 밀 자라기
   updateRegrow(dt);
+  updateCrops(dt);
 
   // 나무 흔들림
   for (const k in G.shakes) { G.shakes[k] -= dt; if (G.shakes[k] <= 0) delete G.shakes[k]; }
