@@ -361,10 +361,11 @@ const CONFIG = {
     lookStart: -12,          // 처음 1인칭으로 바꿀 때 위아래 각도 (도, 0 = 정면, 음수 = 아래)
     lookMin: -89, lookMax: 89,   // 내려다보고 올려다볼 수 있는 가장 큰 각도 (도, 90 = 바로 위·아래)
     dragSpeed: 0.3,          // 화면 오른쪽을 끌 때 1픽셀마다 도는 각도 (도)
-    fogNear: 12,             // 눈에서 이 거리부터 안개 (칸, 3인칭처럼 보이는 곳은 안개 없이 맑게)
-    fogFar: 24,              // 이 거리면 안개뿐이에요 (VIEW_RADIUS 밖의 그리지 않는 물건이 안 보이게)
-    focusSharp: 15,          // 흐림: 눈에서 이만큼(칸)까지는 또렷하고 (도트가 뭉개지지 않게 넉넉히)
-    focusRange: 8,           //  거기서 이만큼(칸) 더 멀어지면 가장 흐려요
+    fogNear: 14,             // 눈에서 이 거리부터 안개 (칸). 멀수록 하늘 색에 녹아서 먼 산·숲이 옅게 보여요 (먼 풍경은 아래 FAR)
+    fogFar: 95,              // 이 거리면 안개뿐이에요
+    focusSharp: 24,          // 흐림: 눈에서 이만큼(칸)까지는 또렷하고 (도트가 뭉개지지 않게 넉넉히)
+    focusRange: 40,          //  거기서 이만큼(칸) 더 멀어지면 가장 흐려요
+    blur: 2.2,               //  가장 흐릴 때 번지는 점 수 (3인칭 POST.blur보다 적게: 먼 풍경이 뭉개지지 않게)
     shadowAhead: 9,          // 그림자를 그리는 네모를 바라보는 쪽으로 이만큼(칸) 옮겨요 (앞쪽 그림자가 멀리까지)
     aimCone: 0.5,            // 행동 대상 고르기: 바라보는 방향에서 이 각도(라디안, 약 30도) 안은 그대로
     aimWeight: 3,            //  그 밖은 벗어난 각도 1라디안마다 이만큼(칸) 멀리 있는 것처럼 쳐요
@@ -373,6 +374,14 @@ const CONFIG = {
     arm: [0.17, -0.21, -0.42], // 화면에 보이는 오른손 자리 (눈 기준 오른쪽, 위, 앞; 칸)
     toolScale: 0.62,         // 화면에 보이는 손에 든 도구 크기 (3인칭 모형 크기에 곱해요)
     bob: 0.014,              // 걸을 때 손이 출렁이는 정도 (칸)
+    bobSpeed: 6,             //  출렁이는 빠르기 (1초에 도는 각도, 라디안)
+    bobEase: 8,              //  걷기 시작·멈출 때 출렁임이 커지고 줄어드는 빠르기
+    breath: 0.003,           // 가만히 있을 때 숨 쉬듯 손이 오르내리는 정도 (칸)
+    breathSpeed: 1.7,        //  그 빠르기
+    sway: 0.012,             // 고개를 돌릴 때 손이 늦게 따라오는 정도 (돌리는 빠르기에 곱해요)
+    swayMax: 0.03,           //  가장 많이 밀리는 거리 (칸)
+    swayEase: 10,            //  밀렸다가 제자리로 돌아오는 빠르기
+    rainClear: 1.2,          // 1인칭에서 눈 둘레 이 거리(칸) 안의 빗줄기는 안 그려요 (눈앞을 가리는 흰 막대가 되지 않게)
   },
   // '뒤에서' 시점: 땅 위에서도 땅속에서도 시점 버튼으로 골라요 (3인칭 → 뒤에서 → 1인칭)
   //  캐릭터 등 뒤 비스듬히 위에서 내려다봐요. 조작은 1인칭과 같아요: 화면 오른쪽을 끌어 둘러보고, 몸은 늘 보는 쪽을 봐요
@@ -398,6 +407,15 @@ const CONFIG = {
   JUNGLE_TREE: { height: 2.3, clumps: 12, vines: 3 },   // 밀림 나무: 줄기 높이(나무 크기에 곱해요), 잎 덩어리 수, 늘어진 덩굴 수
   TREE_CLUMPS: 10,           // 활엽수 한 그루의 잎 덩어리 수 (많을수록 풍성하지만 휴대폰이 힘들어요)
   VIEW_RADIUS: 22,           // 플레이어 둘레 이만큼(칸)만 나무와 물건을 그려요 (멀리는 안개라 안 보여요)
+  // 먼 풍경: VIEW_RADIUS 밖의 나무·바위·선인장은 단순한 모양(뿔 3개, 잎 덩어리 3개…)으로 맵 전체에 한 번에 그리고,
+  //  땅 조각을 만들지 않은 먼 땅은 맵 전체를 한 장으로 덮은 낮은 해상도 땅으로 그려요 (1인칭에서 먼 산과 숲이 보여요)
+  FAR: {
+    step: 1,                 // 먼 땅 그물 칸 크기 (칸)
+    skirt: 28,               // 맵 바깥으로 땅을 이만큼(칸) 더 이어 그려요 (맵 끝이 허공으로 안 보이게)
+    band: 2,                 // 1인칭·뒤에서: 진짜 물건이 단순한 모양으로 바뀌는 거리 폭 (칸, 점무늬로 서서히 바뀌어요)
+    edge: 1.5,               //  VIEW_RADIUS보다 이만큼(칸) 안쪽에서 다 바뀌어요 (나무 잎이 옆 칸으로 삐져나와도 구멍이 안 나게)
+    camFar: 180,             // 카메라가 그리는 가장 먼 거리 (칸)
+  },
   GRASS_RADIUS: 16,          // 플레이어 둘레 이만큼(칸)에만 흔들리는 풀을 심어요
   FLOWER_CHANCE: 0.06,       // 풀 포기 하나에 들꽃이 필 확률
 
@@ -470,11 +488,27 @@ const CONFIG = {
   START_TIME: 40,            // 새 게임은 아침 이 시각에 시작해요
   // 하늘빛: 해(sun)·하늘빛(sky, ground)·안개(fog) 색과 세기. 시간과 날씨에 따라 이 사이를 부드럽게 오가요
   SKY: {
-    day:   { sun: '#ffd9a0', sunI: 2.6,  sky: '#fff0d0', ground: '#5a4a6a', skyI: 1.3,  fog: '#c8bcd8' },
-    dusk:  { sun: '#ff8a50', sunI: 1.6,  sky: '#ffb890', ground: '#4a3050', skyI: 0.9,  fog: '#d8988a' },
-    night: { sun: '#7a90d0', sunI: 0.85, sky: '#5a6aa0', ground: '#26264a', skyI: 1.0,  fog: '#1a1e34' },
-    rain:  { sun: '#c8ccd8', sunI: 0.9,  sky: '#b8c0d0', ground: '#3a3a48', skyI: 0.9,  fog: '#8a8e9c' },
-    storm: { sun: '#8a90a8', sunI: 0.4,  sky: '#7a8098', ground: '#22222e', skyI: 0.6,  fog: '#4a4e5e' },
+    //  zenith = 머리 위 하늘 색 (하늘 아래쪽 지평선은 안개 색 fog와 같아서 먼 땅이 하늘에 자연스럽게 녹아요)
+    day:   { sun: '#ffd9a0', sunI: 2.6,  sky: '#fff0d0', ground: '#5a4a6a', skyI: 1.3,  fog: '#c8bcd8', zenith: '#7ea4d4' },
+    dusk:  { sun: '#ff8a50', sunI: 1.6,  sky: '#ffb890', ground: '#4a3050', skyI: 0.9,  fog: '#d8988a', zenith: '#5a5c9e' },
+    night: { sun: '#7a90d0', sunI: 0.85, sky: '#5a6aa0', ground: '#26264a', skyI: 1.0,  fog: '#1a1e34', zenith: '#070a18' },
+    rain:  { sun: '#c8ccd8', sunI: 0.9,  sky: '#b8c0d0', ground: '#3a3a48', skyI: 0.9,  fog: '#8a8e9c', zenith: '#6c7282' },
+    storm: { sun: '#8a90a8', sunI: 0.4,  sky: '#7a8098', ground: '#22222e', skyI: 0.6,  fog: '#4a4e5e', zenith: '#2c303c' },
+  },
+  // 하늘 (1인칭·뒤에서·올려다보기에서 잘 보여요): 지평선(안개 색) → 머리 위(zenith) 색으로 바뀌는 둥근 하늘에 해·달·별·구름을 그려요
+  SKY_DOME: {
+    curve: 0.55,             // 하늘 색이 지평선에서 머리 위로 바뀌는 빠르기 (작을수록 금방 파래져요)
+    sunSize: 3.6,            // 해 크기 (도)
+    moonSize: 3.0,           // 달 크기 (도)
+    halo: 0.35,              // 해 둘레 빛무리 밝기
+    glow: 0.5,               // 아침·저녁에 해 쪽 지평선이 붉게 물드는 정도
+    stars: 0.012,            // 밤하늘 별이 있는 칸의 비율
+    starCell: 0.45,          // 별 칸 크기 (도, 작을수록 별이 작고 많아요)
+    cloudScale: 0.05,        // 구름 크기 (작을수록 큰 구름)
+    cloudCover: 0.42,        // 맑은 날 구름 양 (0 ~ 1)
+    rainCover: 0.85,         // 비 오는 날 구름 양
+    cloudSpeed: 0.9,         // 구름이 흘러가는 빠르기 (칸/초)
+    cloudHeight: 0.04,       // 이보다 낮은 하늘(지평선 가까이)에는 구름이 점점 옅어져요
   },
 
   // 플레이어
@@ -4321,7 +4355,7 @@ const TIME = { value: 0 };
 //  - sway: 모형의 위쪽 끝을 바람에 흔들어요 (풀)
 //  - wind: 모형을 통째로 바람에 살랑살랑 움직여요 (나뭇잎)
 // 나뭇잎이 플레이어를 가리지 않게: 플레이어 가슴에서 카메라까지 이은 막대 둘레의 잎은 점점이 비쳐요
-const SEE_PLAYER = { value: new THREE.Vector3(0, -999, 0) };
+const SEE_PLAYER = { value: new THREE.Vector4(0, 0, 0, 0) };   // xyz = 플레이어 발, w = 1이면 켜요 (0이면 꺼요)
 // 도트 무늬 크기 맞추기: 3인칭에서는 잎·줄기·땅의 오돌토돌한 무늬 한 칸이 화면에서 2~4점쯤이에요.
 //  1인칭은 가까운 것과 먼 것의 거리가 크게 달라서, 무늬를 세상 크기 그대로 두면 가까이는 밋밋한 큰 면,
 //  멀리는 1점짜리 잡티가 돼요. 그래서 1인칭에서는 눈에서 먼 만큼 무늬 칸을 2배씩 키우고 줄여서
@@ -4332,9 +4366,20 @@ const DOT_GLSL = `uniform vec3 uDot;
   // 무작위 값: sin을 쓰는 예전 식은 아주 잘게 나눈 칸(큰 수)에서 줄무늬가 생겨서, 1인칭에서는 이 식을 써요
   float dotHash(vec3 q) { vec3 p = fract(q * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
   float dotScale(vec3 wp) { return exp2(uDot.z * clamp(floor(log2(length(wp - cameraPosition) * uDot.x / uDot.y) + 0.5), -6.0, 3.0)); }`;
+// 가까운 진짜 물건 ↔ 먼 단순한 모양 바꾸기 (먼 풍경, CONFIG.FAR): 플레이어 칸에서 잰 네모 거리(가로·세로 중 큰 쪽)가
+//  uFade.z - uFade.w 에서 uFade.z 사이면 화면 점마다 4×4 무늬로 섞어요. 진짜 물건은 그 점을 버리고(1 → 0), 먼 모양은 남겨요(0 → 1)
+//  같은 점 무늬를 반대로 쓰니까 두 가지가 겹치거나 구멍이 나지 않고 서서히 바뀌어요
+const FADE = { value: new THREE.Vector4(0, 0, 1e5, 1) };
+// 잎 사이로 비치는 햇빛 (1인칭·뒤에서): 잎은 얇아서 아래에서 올려다보거나 해를 등지고 보면 햇빛이 비쳐 밝게 빛나요
+//  (큰 게임들이 나무를 그릴 때 쓰는 '잎 투과광'. 3인칭은 위에서 내려다봐서 그대로 둬요)
+const LEAF = { uLeafSun: { value: new THREE.Color(0, 0, 0) }, uLeafDir: { value: new THREE.Vector3(0, 1, 0) } };
+const FADE_GLSL = `uniform vec4 uFade;
+  float fadeB2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
+  float fadeDither() { vec2 p = gl_FragCoord.xy; return fadeB2(0.5 * p) * 0.25 + fadeB2(p) + 0.03125; }
+  float farK(vec3 wp) { vec2 d = abs(wp.xz - uFade.xy); return clamp((max(d.x, d.y) - (uFade.z - uFade.w)) / uFade.w, 0.0, 1.0); }`;
 function stylize(mat, o) {
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = TIME; sh.uniforms.uSeePlayer = SEE_PLAYER; sh.uniforms.uDot = DOT; useXray(sh);
+    sh.uniforms.uTime = TIME; sh.uniforms.uSeePlayer = SEE_PLAYER; sh.uniforms.uDot = DOT; sh.uniforms.uFade = FADE; Object.assign(sh.uniforms, LEAF); useXray(sh);
     sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wp0 = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
@@ -4355,18 +4400,32 @@ function stylize(mat, o) {
       mvPosition = viewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`);
     const ST = C.SEE_THROUGH;
-    sh.fragmentShader = 'uniform vec3 uSeePlayer;\nvarying vec3 vWP;\n' + DOT_GLSL + '\n' + XRAY_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    if (o.glow) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { float back = max(dot(normalize(vWP - cameraPosition), uLeafDir), 0.0);
+        totalEmissiveRadiance += diffuseColor.rgb * uLeafSun * ${o.glow.toFixed(3)} * uDot.z * (0.3 + 0.7 * back * back); }`);
+    sh.fragmentShader = 'uniform vec4 uSeePlayer;\nuniform vec3 uLeafSun, uLeafDir;\nvarying vec3 vWP;\n' + DOT_GLSL + '\n' + FADE_GLSL + '\n' + XRAY_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       xrayCut(vWP, true);
-      ${o.seeThrough ? `{ vec3 a = uSeePlayer + vec3(0.0, 0.7, 0.0), d = cameraPosition - a;
+      ${o.fade ? `if ((fadeDither() < farK(vWP)) == ${o.fade > 0}) discard;` : ''}
+      ${o.seeThrough ? `if (uSeePlayer.w > 0.5) { vec3 a = uSeePlayer.xyz + vec3(0.0, 0.7, 0.0), d = cameraPosition - a;
         float t = clamp(dot(vWP - a, d) / dot(d, d), 0.0, 1.0);
         float k = (1.0 - smoothstep(${ST.r0.toFixed(2)}, ${ST.r1.toFixed(2)}, length(vWP - a - d * t))) * step(0.001, t);
         float px = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
         if (px < k * ${ST.amount.toFixed(2)}) discard; }` : ''}
-      { vec3 q = floor(vWP / (${o.cell.toFixed(3)} * dotScale(vWP)));
+      { vec3 q = floor(vWP / (${o.cell.toFixed(3)} * dotScale(vWP)${o.needle ? ' * vec3(1.0, uDot.z > 0.5 ? 2.4 : 1.0, 1.0)' : ''}));   // 바늘잎: 1인칭에서는 세로로 긴 점 (잎이 촘촘히 난 결)
         float h = uDot.z > 0.5 ? dotHash(q) : fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         diffuseColor.rgb *= 1.0 + (h - 0.5) * ${o.amount.toFixed(3)};
+        ${o.bark ? `{ // 나무껍질: 옆면에 세로로 긴 결 (면 방향을 따라 가로로 나누고, 칸마다 세로로 길게)
+          vec3 fn = normalize(cross(dFdx(vWP), dFdy(vWP)));
+          if (abs(fn.y) < 0.6) {
+            float c = ${o.cell.toFixed(3)} * dotScale(vWP), u = dot(vWP.xz, normalize(vec2(-fn.z, fn.x) + 1e-4)) / c;
+            float cu = floor(u), b = dotHash(vec3(cu, floor(vWP.y / (c * 3.5) + dotHash(vec3(cu, 3.0, 7.0)) * 3.0), 11.0));
+            diffuseColor.rgb *= b < 0.22 ? 0.72 : b > 0.88 ? 1.16 : 1.0;
+          } }` : ''}
         ${o.ragged ? `float facing = abs(dot(normalize(cross(dFdx(vWP), dFdy(vWP))), normalize(cameraPosition - vWP)));
-        if (facing < ${o.ragged.toFixed(3)} && h > facing / ${o.ragged.toFixed(3)} * 0.9) discard;` : ''} }`);
+        // 잎 가장자리 들쭉날쭉: 1인칭은 잎 덩어리가 화면에 크게 보여서, 더 굵은 점으로 조금만 (잔 구멍이 잡티처럼 보이지 않게)
+        float hr = uDot.z > 0.5 ? dotHash(floor(vWP / (${(o.cell * 2.4).toFixed(3)} * dotScale(vWP))) + 7.0) : h;
+        float rg = uDot.z > 0.5 ? ${(o.ragged * 0.7).toFixed(3)} : ${o.ragged.toFixed(3)};
+        if (facing < rg && hr > facing / rg * 0.9) discard;` : ''} }`);
   };
   mat.customProgramCacheKey = () => 'stylize' + JSON.stringify(o);
   return mat;
@@ -5167,6 +5226,13 @@ function makeViewModel() {
   const arm = new THREE.Group(); hand.add(arm); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), VM_ARM);
   const sleeve = [part(arm, tube(0.05, 0.058, 0.4), SHIRT, 0, 0.24, 0), part(arm, tube(0.054, 0.054, 0.05), SHIRT, 0, 0.05, 0)];   // 소매 + 소맷부리
   part(hand, ball(0.045, 7, 5), SKIN, 0, 0, 0, 1, 1.15, 1.1);              // 손
+  { // 주먹 모양: 앞쪽(팔 반대쪽)에 손가락 마디 넷, 안쪽(왼쪽)에 엄지
+    const A = VM_ARM, up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(A, up).normalize();
+    if (side.x > 0) side.negate();                                         // side: 왼쪽(엄지 쪽)
+    const at = (a, s, u) => new THREE.Vector3().addScaledVector(A, a).addScaledVector(side, s).addScaledVector(up, u);
+    for (const s of [-1.5, -0.5, 0.5, 1.5]) { const q = at(-0.04, s * 0.019 - 0.004, 0.012 - Math.abs(s) * 0.004); part(hand, ball(0.016, 5, 4), SKIN, q.x, q.y, q.z, 1, 1.1, 1); }
+    const th = at(-0.018, 0.04, 0.012); part(hand, ball(0.017, 5, 4), SKIN, th.x, th.y, th.z, 1.1, 1, 1.5);
+  }
   const grip = pivotAt(hand, 0, 0, 0);
   // 도구 방향: 손잡이(+Y)는 위·앞·조금 왼쪽, 도구 머리(+Z)는 왼쪽 앞을 봐요
   const Y = new THREE.Vector3(-0.14, 0.88, -0.45).normalize(), Z = new THREE.Vector3(-0.8, 0, -0.6), X = new THREE.Vector3();
@@ -5174,7 +5240,7 @@ function makeViewModel() {
   grip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
   grip.scale.setScalar(C.FP.toolScale);
   root.visible = false;
-  return { scene, hemi, sun, glow, root, elbow, hand, sleeve, grip, tool: null, heldId: undefined, shirt: SHIRT };
+  return { scene, hemi, sun, glow, root, elbow, hand, sleeve, grip, tool: null, heldId: undefined, shirt: SHIRT, walkK: 0, ph: 0, sx: 0, sy: 0, fwd: null, lastT: null };
 }
 // 낚싯줄: 손 → 낚싯대 끝 → (축 처진 줄) → 찌
 //  3인칭은 주인공 모형의 낚싯대 끝에서, 1인칭은 화면에 보이는 손의 낚싯대 끝에서 줄이 나가요
@@ -5198,6 +5264,7 @@ function aimFishLine(t) {
   la.needsUpdate = true;
 }
 // 1인칭 손 움직이기: 눈을 따라가고, 걸으면 출렁, 휘두르면 팔꿈치를 축으로 앞으로 내리쳐요
+const _vmF = new THREE.Vector3(), _vmO = new THREE.Vector3(), _vmQ = new THREE.Quaternion();
 function placeViewModel(t, camera) {
   const V = R3.vm, p = G.player;
   V.root.visible = cam.fp && G.sleepT <= 0;
@@ -5212,8 +5279,25 @@ function placeViewModel(t, camera) {
     if (V.tool) V.grip.add(V.tool);
     V.heldId = hid;
   }
-  const walk = p.moving && p.vz === 0 ? 1 : 0, b = C.FP.bob * walk;
-  V.root.translateX(Math.sin(t * 6) * b); V.root.translateY(-Math.abs(Math.cos(t * 6)) * b);
+  // 걸을 때 출렁: 걷기 시작·멈출 때 갑자기 튀지 않게 세기(walkK)를 부드럽게 올리고 내려요. 손은 8자를 그리며 흔들려요
+  //  가만히 있으면 숨 쉬듯 아주 살짝 오르내려요
+  const dt = Math.min(0.05, Math.max(0, t - (V.lastT ?? t))); V.lastT = t;
+  const walk = p.moving && p.vz === 0 ? 1 : 0, F = C.FP;
+  V.walkK += (walk - V.walkK) * (1 - Math.exp(-dt * F.bobEase));
+  V.ph += dt * F.bobSpeed * Math.max(V.walkK, 0.15);
+  const b = F.bob * V.walkK;
+  V.root.translateX(Math.sin(V.ph) * b); V.root.translateY(-0.5 * (1 - Math.cos(2 * V.ph)) * b * 1.4 + Math.sin(t * F.breathSpeed) * F.breath * (1 - V.walkK));
+  // 고개를 돌리면 손이 살짝 늦게 따라와요(흔들림 sway): 바로 전 화면의 정면이 지금 화면에서 어디에 있는지 보고 그쪽으로 끌려요
+  const fwd = _vmF.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  let tx = 0, ty = 0;
+  if (V.fwd && dt > 0) {
+    _vmQ.copy(camera.quaternion).invert(); const o = _vmO.copy(V.fwd).applyQuaternion(_vmQ);
+    tx = clamp(o.x / dt * F.sway, -F.swayMax, F.swayMax); ty = clamp(o.y / dt * F.sway, -F.swayMax, F.swayMax);
+  }
+  (V.fwd || (V.fwd = new THREE.Vector3())).copy(fwd);
+  const sk = 1 - Math.exp(-dt * F.swayEase);
+  V.sx += (tx - V.sx) * sk; V.sy += (ty - V.sy) * sk;
+  V.root.translateX(V.sx); V.root.translateY(V.sy); V.root.rotateZ(V.sx * 3);
   let e = 0;
   if (G.swingT > 0) { const k = 1 - G.swingT / C.SWING_TIME; e = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65; }   // 빠르게 내리쳤다가 천천히 돌아와요
   const fishing = G.fish && hid === 'fishingRod' ? 1 : 0;
@@ -5268,7 +5352,7 @@ function initScene() {
   const fogColor = '#c8bcd8';                         // 옅은 보랏빛 안개
   scene.background = new THREE.Color(fogColor);
   scene.fog = new THREE.Fog(fogColor, C.FOG_NEAR, C.FOG_FAR);
-  const camera = new THREE.PerspectiveCamera(C.CAMERA_FOV, 1, 0.5, 120);
+  const camera = new THREE.PerspectiveCamera(C.CAMERA_FOV, 1, 0.5, C.FAR.camFar);
 
   const hemi = new THREE.HemisphereLight('#fff0d0', '#5a4a6a', C.SKY_INTENSITY);   // 하늘빛 (시간과 날씨에 따라 바뀌어요)
   scene.add(hemi);
@@ -5298,9 +5382,11 @@ function initScene() {
   // 물결: 시간에 따라 흘러가는 밝은 줄무늬 + 물가는 얕은 물빛
   R3.waterMat.onBeforeCompile = sh => {
     sh.uniforms.uTime = TIME;
-    sh.vertexShader = 'attribute float shore;\nvarying float vShore;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n vShore = shore; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uTime;\nvarying float vShore;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.uniforms.uFarBox = R3.farBox;
+    sh.vertexShader = 'attribute float shore, farW;\nvarying float vShore, vFarW;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vShore = shore; vFarW = farW; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uTime;\nuniform vec4 uFarBox;\nvarying float vShore, vFarW;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if (vFarW > 0.5 && vWP.x > uFarBox.x && vWP.x < uFarBox.z && vWP.z > uFarBox.y && vWP.z < uFarBox.w) discard;   // 먼 물 면은 가까운 땅 조각 안에서는 버려요
       {
         vec2 q = floor(vWP.xz / 0.06) * 0.06;   // 도트 크기로 끊어서 물결도 도트처럼
         float w1 = sin(q.x * 2.6 + sin(q.y * 1.7 + uTime * 0.7) * 1.8 + uTime * 1.1);
@@ -5329,24 +5415,30 @@ function initScene() {
 
   const geoLeaf = new THREE.IcosahedronGeometry(0.5, 0), geoCone = new THREE.ConeGeometry(0.5, 0.8, 7);
   const n = (C.VIEW_RADIUS * 2 + 1) ** 2;   // 한 번에 그리는 칸 수
-  R3.trunk = makeMany(new THREE.BoxGeometry(0.2, 1, 0.2), stylize(lambert('#5e3c22'), { cell: 0.06, amount: 0.3, seeThrough: true }), n, false);
-  R3.leaf = makeMany(geoLeaf, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.08, amount: 0.55, wind: 0.035, ragged: 0.8, seeThrough: true }), 26000, true);
-  R3.cone = makeMany(geoCone, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.07, amount: 0.35, wind: 0.02, ragged: 0.4, seeThrough: true }), n * 4, true);
-  R3.branch = makeMany(new THREE.BoxGeometry(0.07, 1, 0.07), lambert('#4a3020'), n * 3, false);
-  R3.vine = makeMany(new THREE.BoxGeometry(0.045, 1, 0.045), stylize(lambert('#2e5a22'), { cell: 0.05, amount: 0.3, wind: 0.02, seeThrough: true }), n * 3, false);   // 밀림 덩굴
+  R3.trunk = makeMany(new THREE.BoxGeometry(0.2, 1, 0.2), stylize(lambert('#5e3c22'), { cell: 0.06, amount: 0.3, seeThrough: true, fade: 1, bark: true }), n, false);
+  R3.leaf = makeMany(geoLeaf, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.08, amount: 0.55, wind: 0.035, ragged: 0.8, seeThrough: true, fade: 1, glow: 0.5 }), 26000, true);
+  R3.cone = makeMany(geoCone, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.07, amount: 0.35, wind: 0.02, ragged: 0.4, seeThrough: true, fade: 1, glow: 0.3, needle: true }), n * 4, true);
+  R3.branch = makeMany(new THREE.BoxGeometry(0.07, 1, 0.07), stylize(lambert('#4a3020'), { cell: 0.04, amount: 0, fade: 1, bark: true }), n * 3, false);
+  R3.vine = makeMany(new THREE.BoxGeometry(0.045, 1, 0.045), stylize(lambert('#2e5a22'), { cell: 0.05, amount: 0.3, wind: 0.02, seeThrough: true, fade: 1 }), n * 3, false);   // 밀림 덩굴
   // 풀 포기: 가는 잎 4장 (뿌리 쪽은 어둡고 끝은 밝아요). 바람에 흔들려요
   R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.2, sway: 0.25, seeThrough: true }), 16000, true);
   R3.grass.castShadow = false;
   // 들꽃: 풀 포기의 가장 긴 잎 끝에 붙은 작은 꽃 (풀과 똑같이 흔들려요)
-  R3.flower = makeMany(new THREE.BoxGeometry(0.07, 0.06, 0.07).translate(0.12, 0.47, 0), stylize(lambert('#ffffff'), { cell: 0.05, amount: 0.1, sway: 0.25 }), 3000, true);
+  // 꽃: 납작한 꽃잎 두 장을 열십자로 겹치고 가운데에 어두운 꽃술 (가까이서 봐도 네모 덩어리가 아니라 꽃 모양)
+  const petal = new THREE.BoxGeometry(1, 1, 1), white = () => [1, 1, 1];
+  const flowerGeo = mergeParts([
+    [petal, partAt(0, 0, 0, 0.12, 0.018, 0.04), white], [petal, partAt(0, 0, 0, 0.04, 0.018, 0.12), white],
+    [petal, partAt(0, 0.016, 0, 0.038, 0.022, 0.038), () => [0.55, 0.42, 0.22]],
+  ]).translate(0.12, 0.47, 0);
+  R3.flower = makeMany(flowerGeo, stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.1, sway: 0.25 }), 3000, true);
   R3.flower.castShadow = false;
   R3.stump = makeMany(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 8), lambert('#8a5a32'), n, false);
   R3.stick = makeMany(new THREE.BoxGeometry(0.55, 0.05, 0.06), lambert('#9a6a3a'), n, false);
   R3.stone = makeMany(new THREE.DodecahedronGeometry(0.12), lambert('#a0a0aa', { flatShading: true }), n, false);
-  R3.rock = makeMany(new THREE.DodecahedronGeometry(0.42), lambert('#8a8a94', { flatShading: true }), n, false);
-  R3.coalRock = makeMany(new THREE.DodecahedronGeometry(0.42), lambert('#6e6e78', { flatShading: true }), n, false);   // 석탄 바위
-  R3.coalBit = makeMany(new THREE.IcosahedronGeometry(0.115), lambert('#1a1a1e', { flatShading: true }), n * 4, false);   // 바위에 박힌 석탄 덩어리
-  R3.bush = makeMany(new THREE.IcosahedronGeometry(0.36, 0), stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.06, amount: 0.45, wind: 0.02, ragged: 0.7, seeThrough: true }), n * 3, true);
+  R3.rock = makeMany(new THREE.DodecahedronGeometry(0.42), stylize(lambert('#8a8a94', { flatShading: true }), { cell: 0.06, amount: 0, fade: 1 }), n, false);
+  R3.coalRock = makeMany(new THREE.DodecahedronGeometry(0.42), stylize(lambert('#6e6e78', { flatShading: true }), { cell: 0.06, amount: 0, fade: 1 }), n, false);   // 석탄 바위
+  R3.coalBit = makeMany(new THREE.IcosahedronGeometry(0.115), stylize(lambert('#1a1a1e', { flatShading: true }), { cell: 0.06, amount: 0, fade: 1 }), n * 4, false);   // 바위에 박힌 석탄 덩어리
+  R3.bush = makeMany(new THREE.IcosahedronGeometry(0.36, 0), stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.06, amount: 0.45, wind: 0.02, ragged: 0.7, seeThrough: true, glow: 0.4 }), n * 3, true);
   R3.berry = makeMany(new THREE.BoxGeometry(0.09, 0.09, 0.09), lambert('#e04a4a'), n * 4, false);
   R3.log = makeMany(new THREE.BoxGeometry(0.66, 0.12, 0.12), lambert('#5e3c22'), n * 2, false);
   R3.flame = makeMany(new THREE.ConeGeometry(0.24, 0.7, 5), new THREE.MeshBasicMaterial({ color: '#ffa63a' }), n * 2, true);
@@ -5360,7 +5452,7 @@ function initScene() {
   R3.furnace = makeMany(new THREE.BoxGeometry(0.78, 0.78, 0.78), lambert('#8a8a94', { flatShading: true }), n, false);
   R3.furnaceMouth = makeMany(new THREE.BoxGeometry(0.4, 0.24, 0.04), lambert('#1e1a1a'), n, false);
   R3.furnaceEmber = makeMany(new THREE.BoxGeometry(0.3, 0.06, 0.03), new THREE.MeshBasicMaterial({ color: '#ff8a2a' }), n, false);
-  R3.cactus = makeMany(new THREE.BoxGeometry(0.34, 1, 0.34), lambert('#4f8a3a'), n * 3, false);
+  R3.cactus = makeMany(new THREE.BoxGeometry(0.34, 1, 0.34), stylize(lambert('#4f8a3a'), { cell: 0.06, amount: 0, fade: 1 }), n * 3, false);
   R3.powder = makeMany(new THREE.BoxGeometry(1, 0.12, 1), lambert('#d4e4ff'), n, false);
   R3.powder.castShadow = false;
   R3.torchStick = makeMany(new THREE.BoxGeometry(0.07, 0.5, 0.07), lambert('#8a5a32'), 256, false);
@@ -5411,7 +5503,9 @@ function initScene() {
   // 낚시: 낚싯대(갈색 줄)와 낚싯줄(밝은 줄, 축 처져요), 빨강·하양 찌
   const lineOf = (n, hex) => { const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.LineBasicMaterial({ color: hex })); l.frustumCulled = false; l.visible = false; scene.add(l); return l; };
   R3.rodLine = lineOf(2, '#b08050'); R3.fishLine = lineOf(10, '#e8e4d8');
+  makeFarMeshes();
   R3.post = makePost();
+  R3.skyDome = makeSky(); scene.add(R3.skyDome);
   R3.vm = makeViewModel();
   // 세상의 물건(나무, 풀, 물, 용암, 불꽃…)은 땅속에서 잘라 내는 면을 따라요 (플레이어·동물 모형은 빼고)
   for (const k in R3) { const o = R3[k]; if (o && o.isMesh) { o.material.clippingPlanes = R3.cutPlanes; o.material.clipIntersection = true; } }
@@ -5438,6 +5532,7 @@ function makePost() {
       uVig: { value: P.vignette }, uLevels: { value: P.levels },
       uFocus: { value: C.CAMERA_DIST }, uSharp: { value: P.focusSharp }, uRange: { value: P.focusRange }, uBlur: { value: P.blur },
       ...SLAB, uCapOn: { value: 0 }, uCutY: CUT_Y, uCamPos: { value: new THREE.Vector3() }, uInvVP: { value: new THREE.Matrix4() },
+      uFogN: { value: 20 }, uFogF: { value: 50 },
       uRayDir: { value: new THREE.Vector2(-0.7, 0.7) }, uRays: { value: 0 }, uRayColor: { value: new THREE.Color('#ffe0a0') }, uTime: TIME,
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -5449,6 +5544,7 @@ function makePost() {
       uniform vec3 uShadow, uLight, uRayColor;
       uniform vec2 uRayDir; uniform float uRays, uTime, uFocus, uSharp, uRange, uBlur;
       uniform float uCapOn, uCutY; uniform vec3 uCamPos; uniform mat4 uInvVP;
+      uniform float uFogN, uFogF;
       ${CAP_GRAIN_GLSL}
       ${SLAB_GLSL}
       float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
@@ -5460,7 +5556,7 @@ function makePost() {
       void main() {
         vec2 px = 1.0 / uRes; float d = depthAt(vUv), edge = 0.0;
         // 미니어처 흐림: 플레이어(초점)에서 앞뒤로 멀수록 둘레 점 12개를 섞어 흐리게
-        float coc = smoothstep(0.0, uRange, abs(d - uFocus) - uSharp);
+        float coc = smoothstep(0.0, uRange, abs(d - uFocus) - uSharp) * (uCapOn < 0.5 && texture2D(tDepth, vUv).x > 0.9999 ? 0.0 : 1.0);   // 하늘은 흐리지 않아요 (별·구름이 또렷하게)
         vec3 c = texture2D(tColor, vUv).rgb;
         if (coc > 0.02) {
           vec3 sum = c; float n = 1.0;
@@ -5485,7 +5581,7 @@ function makePost() {
           vec2 o = i == 0 ? vec2(px.x, 0.0) : i == 1 ? vec2(-px.x, 0.0) : i == 2 ? vec2(0.0, px.y) : vec2(0.0, -px.y);
           edge = max(edge, step(0.45 + d * 0.03, depthAt(vUv + o) - d));
         }
-        edge *= 1.0 - coc;
+        edge *= (1.0 - coc) * (1.0 - smoothstep(uFogN, uFogF, d));   // 안개 속 먼 것은 테두리도 안개에 묻혀요
         c *= 1.0 - edge * uOutline;
         // 햇빛 줄기: 해가 있는 쪽에서 비스듬히 들어오는 밝은 띠
         if (uRays > 0.0) {
@@ -5514,6 +5610,252 @@ function makePost() {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   quad.frustumCulled = false; scene.add(quad);
   return { rt, mat, scene, cam };
+}
+
+// =====================================================================
+//  하늘: 카메라를 둘러싼 커다란 공 안쪽에 하늘을 그려요 (세상의 다른 것보다 먼저, 깊이 없이)
+//   지평선 = 안개 색, 위로 갈수록 머리 위(zenith) 색. 해·달·별·구름도 여기서 그려요
+//   깊이를 안 남겨서 색 보정(makePost)에서는 "아무것도 없는 곳"으로 보여요 (땅속 단면 칠하기도 그대로)
+// =====================================================================
+function makeSky() {
+  const D = C.SKY_DOME, rad = a => a * Math.PI / 180;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uTw: { value: 0 }, uWet: { value: 0 }, uUnder: { value: 0 },
+      uCover: { value: D.cloudCover }, uTime: TIME,
+    },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform vec3 uZenith, uHorizon, uSunCol, uSunDir;
+      uniform float uDay, uTw, uWet, uUnder, uCover, uTime;
+      float sh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(sh(i), sh(i + vec2(1, 0)), f.x), mix(sh(i + vec2(0, 1)), sh(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { v += vn(p) * a; p = p * 2.03 + 17.1; a *= 0.5; } return v / 0.875; }
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = d.y, up = clamp(h, 0.0, 1.0);
+        vec3 col = mix(uHorizon, uZenith, pow(up, ${D.curve.toFixed(3)}));
+        float sd = dot(d, uSunDir);
+        // 아침·저녁: 해가 있는 쪽 지평선이 붉게 물들어요
+        vec2 hd = normalize(d.xz + 1e-5), hs = normalize(uSunDir.xz + 1e-5);
+        float side = pow(max(dot(hd, hs) * 0.5 + 0.5, 0.0), 3.0);
+        col = mix(col, uSunCol, ${D.glow.toFixed(3)} * uTw * side * (1.0 - smoothstep(0.0, 0.45, abs(h))) * (1.0 - uWet));
+        // 해 둘레 빛무리 (낮)
+        col += uSunCol * ${D.halo.toFixed(3)} * (pow(max(sd, 0.0), 48.0) + pow(max(sd, 0.0), 6.0) * 0.25) * uDay * (1.0 - uWet * 0.8);
+        // 밤하늘 별: 하늘을 작은 칸으로 나눠서 몇 칸에만 반짝이는 점
+        float night = 1.0 - smoothstep(0.08, 0.45, uDay);
+        if (night > 0.02 && h > 0.0) {
+          vec3 cell = floor(d * ${(1 / rad(D.starCell)).toFixed(2)});   // 하늘을 고르게 작은 칸으로 나눠요 (머리 위에 몰리지 않게)
+          float r = sh(cell.xz + cell.y * 31.7);
+          if (r < ${D.stars.toFixed(4)}) {
+            float tw = 0.55 + 0.45 * sin(uTime * (1.5 + r * 400.0) + r * 3000.0);
+            col += vec3(0.85, 0.88, 1.0) * tw * night * smoothstep(0.0, 0.25, h) * (1.0 - uWet) * (0.35 + r / ${D.stars.toFixed(4)} * 0.65);
+          }
+        }
+        // 해(낮)와 달(밤): 테두리가 또렷한 동그라미
+        float sunR = cos(${rad(D.sunSize / 2).toFixed(5)}), moonR = cos(${rad(D.moonSize / 2).toFixed(5)});
+        if (uDay > 0.5 && sd > sunR) col = mix(col, mix(uSunCol, vec3(1.0, 0.98, 0.9), 0.65) * 1.6, 1.0 - uWet * 0.85);
+        if (uDay <= 0.5 && sd > moonR) {
+          vec3 side2 = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)) + 1e-5);
+          float dark = step(moonR + (1.0 - moonR) * 0.25, dot(d, normalize(uSunDir + side2 * 0.012)));   // 초승달처럼 한쪽이 어두워요
+          vec3 mc = vec3(0.92, 0.9, 0.82) * (0.85 + 0.15 * sh(floor(d.xz * 900.0)));
+          col = mix(col, mix(mc, col * 1.2, dark * 0.85), 1.0 - uWet * 0.85);
+        }
+        // 구름: 하늘 높이에 평평한 판이 있다고 치고 그 위 무늬를 바람 따라 흘려요. 해 쪽 위는 밝고, 아래는 그늘져요
+        if (h > 0.0) {
+          vec2 q = d.xz / (h + 0.08) * ${D.cloudScale.toFixed(4)} * 20.0 + vec2(uTime, uTime * 0.4) * ${(D.cloudSpeed * 0.01).toFixed(4)};
+          float n = fbm(q), cov = 1.0 - uCover;
+          // 도트 그림 구름: 테두리는 또렷하게(step), 색은 세 단계(햇빛 받는 윗면 · 가운데 · 그늘진 아랫면)
+          float a = step(cov, n) * smoothstep(0.0, ${(D.cloudHeight * 4).toFixed(3)}, h);
+          if (a > 0.0) {
+            float n2 = fbm(q + vec2(0.0, 0.0) - hs * 0.12 - vec2(0.0, 0.06));   // 해 쪽(과 위쪽)으로 조금 옮긴 곳
+            float lit = step(n2, n - 0.015);                    // 해 쪽이 구름 가장자리면 햇빛 받는 면
+            float edge = 1.0 - step(cov + 0.035, n);           // 구름 가장자리 한 줄
+            vec3 bright = mix(vec3(1.0, 0.99, 0.96), uSunCol, 0.3) * (0.3 + 0.7 * uDay) + uZenith * 0.08;
+            vec3 mid = mix(bright, mix(uHorizon, uZenith, 0.5), 0.32);
+            vec3 shade = mix(uHorizon, uZenith, 0.55) * 0.82 + uSunCol * 0.04;
+            vec3 cc = lit > 0.5 ? (edge > 0.5 ? bright * 1.04 : bright) : (edge > 0.5 ? shade : mid);
+            cc = mix(cc, mix(uHorizon, uZenith, 0.25) * 0.88, uWet * 0.65);
+            cc = mix(uZenith * 1.7 + vec3(0.02, 0.025, 0.04) * (0.5 + lit), cc, smoothstep(0.05, 0.5, uDay));   // 밤 구름은 하늘보다 조금 밝은 그림자처럼
+            col = mix(col, cc, a * 0.92 * (1.0 - smoothstep(0.55, 0.0, h) * 0.35));
+          }
+        }
+        // 지평선 아래와 깊은 땅속은 안개 색만
+        col = mix(col, uHorizon, max(uUnder, 1.0 - smoothstep(-0.02, 0.02, h)));
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), mat);
+  mesh.renderOrder = -1000; mesh.frustumCulled = false;
+  return mesh;
+}
+
+// =====================================================================
+//  먼 풍경 (CONFIG.FAR): 1인칭으로 멀리 보면 땅과 숲이 24칸에서 끊기지 않고 먼 산·숲·호수까지 보여요
+//   - 먼 땅: 맵 전체(+ 바깥 둘레)를 1칸 그물 한 장으로. 색은 칸마다 한 점짜리 그림(맵 그림)이에요.
+//     땅 조각(가까운 땅)을 다 만든 네모 안은 버려서 겹치지 않아요
+//   - 먼 나무·바위·선인장: 맵 전체의 것을 단순한 모양으로 한 번에 놓고, 가까운 곳은 점 무늬로 버려요(FADE)
+// =====================================================================
+// 여러 도형을 한 모양으로 합쳐요: [도형, 자리·크기 행렬, 높이 → 색(또는 밝기) 함수]
+function mergeParts(parts) {
+  const pos = [], colr = [];
+  for (const [geo, m, shade] of parts) {
+    const g = geo.toNonIndexed(); g.applyMatrix4(m);
+    const a = g.attributes.position;
+    for (let i = 0; i < a.count; i++) { const y = a.getY(i); pos.push(a.getX(i), y, a.getZ(i)); const c = shade(y); colr.push(c[0], c[1], c[2]); }
+    g.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const _fm = new THREE.Matrix4();
+const partAt = (x, y, z, sx, sy, sz, rx = 0, rz = 0) => {   // rx, rz: 덩어리를 비스듬히 돌려서 면이 가로줄로 나란히 서지 않게
+  const sc = new THREE.Matrix4().makeScale(sx, sy, sz), rot = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz));
+  return new THREE.Matrix4().makeTranslation(x, y, z).multiply(sc).multiply(rot);
+};
+const greyShade = (lo, hi, y0, y1) => y => { const v = lo + (hi - lo) * clamp((y - y0) / (y1 - y0), 0, 1); return [v, v, v]; };
+const linRGB = hex => { const c = col(hex); return [c.r, c.g, c.b]; };
+function makeFarMeshes() {
+  const cone = new THREE.ConeGeometry(0.5, 0.8, 7, 1, true), ico = new THREE.IcosahedronGeometry(0.5, 0);
+  // 바늘잎 나무: 뿔 3층 (진짜 나무의 5층을 줄였어요). 색은 층마다 아래(어두움) → 위(밝음)
+  const pineGeo = cols => mergeParts([[cone, partAt(0, 0.82, 0, 1.12, 0.9, 1.12), () => linRGB(cols[0])], [cone, partAt(0, 1.32, 0, 0.86, 0.85, 0.86), () => linRGB(cols[1])], [cone, partAt(0, 1.85, 0, 0.55, 0.75, 0.55), () => linRGB(cols[2])]]);
+  // 넓은잎 나무 잎: 큰 덩어리 셋 (아래는 어둡고 위는 밝게, 색은 나무마다 따로)
+  const sh = greyShade(0.7, 1.25, 1.0, 2.3);
+  const crownGeo = mergeParts([[ico, partAt(0.05, 1.78, 0, 1.55, 1.3, 1.55, 0.5, 0.3), sh], [ico, partAt(0.45, 1.4, 0.25, 1.2, 1.05, 1.2, 1.1, 0.2), sh],
+    [ico, partAt(-0.42, 1.45, -0.28, 1.25, 1.05, 1.25, 0.3, 1.2), sh], [ico, partAt(-0.15, 1.3, 0.48, 1.0, 0.9, 1.0, 0.8, 0.7), sh]]);
+  // 밀림 나무 잎: 줄기 꼭대기에 납작하게 넓은 우산 둘
+  const jungleGeo = mergeParts([[ico, partAt(0, 0.05, 0, 2.2, 1.0, 2.2, 0.4, 0.2), greyShade(0.62, 1.0, -0.4, 0.5)], [ico, partAt(0.35, 0.4, 0.15, 1.5, 0.95, 1.5, 1.0, 0.5), greyShade(0.85, 1.3, 0.0, 0.9)], [ico, partAt(-0.4, 0.3, -0.25, 1.3, 0.9, 1.3, 0.2, 1.1), greyShade(0.85, 1.25, 0.0, 0.9)]]);
+  const n = 7000, F = (geo, mat, cap, withColor) => { const m = makeMany(geo, mat, cap, withColor); m.castShadow = m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.StaticDrawUsage); return m; };
+  R3.farTrunk = F(new THREE.BoxGeometry(0.2, 1, 0.2).translate(0, 0.5, 0), stylize(lambert('#5e3c22'), { cell: 0.06, amount: 0.3, fade: -1, bark: true }), n, false);
+  R3.farPine = F(pineGeo(TREE_COLORS.pine), stylize(lambert('#ffffff', { flatShading: true, vertexColors: true }), { cell: 0.07, amount: 0.35, fade: -1, glow: 0.3 }), n, true);
+  R3.farSnowPine = F(pineGeo(TREE_COLORS.snowPine), stylize(lambert('#ffffff', { flatShading: true, vertexColors: true }), { cell: 0.07, amount: 0.35, fade: -1 }), n, true);
+  R3.farCrown = F(crownGeo, stylize(lambert('#ffffff', { flatShading: true, vertexColors: true }), { cell: 0.08, amount: 0.5, fade: -1, glow: 0.5 }), n, true);
+  R3.farJungle = F(jungleGeo, stylize(lambert('#ffffff', { flatShading: true, vertexColors: true }), { cell: 0.08, amount: 0.5, fade: -1, glow: 0.5 }), n, true);
+  R3.farRock = F(new THREE.DodecahedronGeometry(0.42), stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.06, amount: 0, fade: -1 }), 2000, true);
+  R3.farCactus = F(new THREE.BoxGeometry(0.34, 1, 0.34).translate(0, 0.5, 0), stylize(lambert('#4f8a3a'), { cell: 0.06, amount: 0, fade: -1 }), 1000, false);
+  // 먼 땅: 그림은 새 게임마다 만들어요 (buildFarGround)
+  const mat = lambert('#ffffff');
+  R3.farBox = { value: new THREE.Vector4(0, 0, 0, 0) };
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uFarBox = R3.farBox;
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform vec4 uFarBox;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+      '#include <clipping_planes_fragment>\n if (vWP.x > uFarBox.x && vWP.x < uFarBox.z && vWP.z > uFarBox.y && vWP.z < uFarBox.w) discard;   // 가까운 땅 조각이 있는 곳');
+  };
+  mat.customProgramCacheKey = () => 'far-ground';
+  R3.farGround = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  R3.farGround.frustumCulled = false;
+  R3.scene.add(R3.farGround);
+}
+// 먼 땅 그물과 맵 그림 (칸마다 한 점: 땅 종류 색, 물은 물빛)
+function buildFarGround() {
+  const F = C.FAR, st = F.step, lo = -F.skirt, nx = Math.round((MAP_W + 2 * F.skirt) / st) + 1, ny = Math.round((MAP_H + 2 * F.skirt) / st) + 1;
+  const pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = lo + i * st, y = lo + j * st, cx = clamp(x, 0, MAP_W), cy = clamp(y, 0, MAP_H);
+    let h = surfaceH(cx, cy);
+    h -= 0.12;   // 가까운 땅 조각과 만나는 곳에서 먼 땅이 위로 튀어나오지 않게 조금 낮춰요 (물 밑 바닥도 진짜 깊이 그대로)
+    const k = j * nx + i;
+    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = y;
+    uv[k * 2] = cx / MAP_W; uv[k * 2 + 1] = cy / MAP_H;
+    if (i < nx - 1 && j < ny - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const data = new Uint8Array(MAP_W * MAP_H * 4);
+  for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
+    const ch = WORLD.tiles[ty][tx], v = hash(tx, ty, 777), pal = GROUND_PAL[WORLD.ground[ty * MAP_W + tx]];
+    const c = ch === 'W' || ch === '~' ? GROUND_PAL[GROUND.bed][1] : ch === 'n' ? GROUND_PAL[GROUND.snow][2] : pal[v < 0.25 ? 0 : v < 0.7 ? 1 : 2];
+    data.set([c[0], c[1], c[2], 255], (ty * MAP_W + tx) * 4);
+  }
+  const tex = new THREE.DataTexture(data, MAP_W, MAP_H);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  // 먼 물 면: 가까운 땅 조각의 물 면과 같은 모양·같은 재질 (물가 한 칸까지)
+  const wet = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && (WORLD.tiles[y][x] === '~' || WORLD.tiles[y][x] === 'W');
+  const wp = [], ws = [];
+  for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
+    let near = false;
+    for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (wet(tx + dx, ty + dy)) { near = true; break; }
+    if (!near) continue;
+    const Y = C.WATER_Y, sh = (qx, qy) => (wet(qx - 1, qy - 1) && wet(qx, qy - 1) && wet(qx - 1, qy) && wet(qx, qy)) ? 0 : 1;
+    wp.push(tx, Y, ty, tx, Y, ty + 1, tx + 1, Y, ty + 1, tx, Y, ty, tx + 1, Y, ty + 1, tx + 1, Y, ty);
+    const A = sh(tx, ty), B = sh(tx, ty + 1), Cq = sh(tx + 1, ty + 1), D = sh(tx + 1, ty);
+    ws.push(A, B, Cq, A, Cq, D);
+  }
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
+  wg.setAttribute('normal', new THREE.Float32BufferAttribute(wp.map((v, i) => i % 3 === 1 ? 1 : 0), 3));
+  wg.setAttribute('shore', new THREE.Float32BufferAttribute(ws, 1));
+  wg.setAttribute('farW', new THREE.Float32BufferAttribute(ws.map(() => 1), 1));
+  if (!R3.farWater) { R3.farWater = new THREE.Mesh(wg, R3.waterMat); R3.farWater.renderOrder = 2; R3.farWater.frustumCulled = false; R3.scene.add(R3.farWater); }
+  else { R3.farWater.geometry.dispose(); R3.farWater.geometry = wg; }
+  const m = R3.farGround;
+  m.geometry.dispose(); m.geometry = g;
+  if (m.material.map) m.material.map.dispose();
+  m.material.map = tex; m.material.needsUpdate = true;
+}
+// 먼 나무·바위·선인장 놓기: 맵 전체. 맵이 바뀌었을 때(나무를 베었을 때 등)만 다시 놓아요
+function placeFar() {
+  const T = G.tiles; let sig = 7;
+  for (let y = 0; y < MAP_H; y++) { const row = T[y]; for (let x = 0; x < MAP_W; x++) { const ch = row[x]; if (ch === 'T' || ch === 'R' || ch === 'C' || ch === 'c') sig = (sig * 31 + y * MAP_W + x + ch.charCodeAt(0)) % 1000000007; } }
+  if (R3.farSig === sig && R3.farGame === G) return;
+  R3.farSig = sig; R3.farGame = G;
+  const list = ['farTrunk', 'farPine', 'farSnowPine', 'farCrown', 'farJungle', 'farRock', 'farCactus'];
+  for (const k of list) R3[k].count = 0;
+  for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
+    const ch = T[ty][tx];
+    if (ch !== 'T' && ch !== 'R' && ch !== 'C' && ch !== 'c') continue;
+    const x = tx + 0.5, z = ty + 0.5, r = hash(tx, ty, 11) * Math.PI * 2;
+    const gy = G.objZ[tx + ',' + ty] !== undefined ? objGround(tx, ty) : surfaceH(x, z);
+    if (ch === 'T') {
+      const kind = treeKind(tx, ty), cols = TREE_COLORS[kind], s = C.TREE_SCALE * (0.85 + hash(tx, ty, 12) * 0.3), tint = 0.9 + hash(tx, ty, 14) * 0.2;
+      if (kind === 'pine' || kind === 'snowPine') {
+        put(R3.farTrunk, x, gy, z, 0, s, 0.6 * s, s);
+        put(kind === 'pine' ? R3.farPine : R3.farSnowPine, x, gy, z, r, s, s, s, _tc.setRGB(tint, tint, tint));
+      } else if (kind === 'jungle') {
+        const H = C.JUNGLE_TREE.height * (0.85 + hash(tx, ty, 13) * 0.3) * s;
+        put(R3.farTrunk, x, gy, z, r, 2.2 * s, H, 2.2 * s);   // 멀리서도 줄기가 보이게 조금 굵게
+        put(R3.farJungle, x, gy + H, z, r, s, s, s, _tc.copy(col(cols[1])).multiplyScalar(tint));
+      } else {
+        put(R3.farTrunk, x, gy, z, r, 1.1 * s, 1.1 * s, 1.1 * s);
+        put(R3.farCrown, x, gy, z, r, s, s, s, _tc.copy(col(cols[1])).multiplyScalar(tint));
+      }
+    } else if (ch === 'c') put(R3.farCactus, x, gy, z, -r, 1, 0.8 + hash(tx, ty, 15) * 0.5, 1);
+    else put(R3.farRock, x, gy + 0.18, z, r, 1, 0.7, 1, col(ch === 'C' ? '#6e6e78' : '#8a8a94'));
+  }
+  for (const k of list) flush(R3[k]);
+}
+// 매 프레임: 가까운 땅 조각이 다 만들어진 네모(그 안은 먼 땅을 버려요), 진짜 ↔ 먼 모양 바꾸는 거리, 보일지
+function updateFar(close) {
+  if (R3.farGroundOf !== G) { buildFarGround(); R3.farGroundOf = G; }
+  const p = G.player, pcx = Math.floor(p.x / COL_TILES), pcy = Math.floor(p.y / COL_TILES), have = new Set();
+  for (const g of R3.chunks.values()) if (g.visible) have.add(g.userData.cx * 1000 + g.userData.cy);
+  let r = -1;
+  for (let rr = 2; rr >= 0 && r < 0; rr--) {
+    let all = true;
+    for (let cy = pcy - rr; cy <= pcy + rr && all; cy++) for (let cx = pcx - rr; cx <= pcx + rr; cx++)
+      if (cx >= 0 && cy >= 0 && cx < NCX && cy < NCY && !have.has(cx * 1000 + cy)) { all = false; break; }
+    if (all) r = rr;
+  }
+  if (r < 0) R3.farBox.value.set(0, 0, 0, 0);
+  else R3.farBox.value.set((pcx - r) * COL_TILES, (pcy - r) * COL_TILES, (pcx + r + 1) * COL_TILES, (pcy + r + 1) * COL_TILES);
+  // 1인칭·뒤에서·올려다보기는 VIEW_RADIUS 안쪽에서 서서히 바꾸고, 3인칭은 VIEW_RADIUS 밖에서만 먼 모양
+  const F = C.FAR, VR = C.VIEW_RADIUS;
+  if (close) FADE.value.set(R3.statX ?? p.x, R3.statY ?? p.y, VR - F.edge, F.band);
+  else FADE.value.set(R3.statX ?? p.x, R3.statY ?? p.y, VR + 1.2, 0.001);
+  const show = (R3.sky.wide || 0) < 0.9;
+  for (const k of ['farGround', 'farWater', 'farTrunk', 'farPine', 'farSnowPine', 'farCrown', 'farJungle', 'farRock', 'farCactus']) R3[k].visible = show;
 }
 
 // =====================================================================
@@ -5657,6 +5999,7 @@ function placeStatic(t) {
   for (const k of STATIC_KINDS) R3[k].count = 0;
   const spots = [], P = G.player, VR = C.VIEW_RADIUS;
   const px = Math.floor(P.x), py = Math.floor(P.y);
+  R3.statX = px + 0.5; R3.statY = py + 0.5;   // 먼 풍경과 바꾸는 거리를 이 칸에서 재요
   // 물건 하나 놓기 (ch = 칸 글자, gy = 바닥 높이)
   const one = (ch, tx, ty, gy) => {
     if (gy === -Infinity || cutHides(tx + 0.5, ty + 0.5, gy)) return;   // 땅속에서는 잘라 낸 창 안의 위쪽 물건은 안 그려요
@@ -5759,6 +6102,7 @@ function placeStatic(t) {
   }
   for (const k of STATIC_KINDS) flush(R3[k]);
   R3.fireSpots = spots;
+  placeFar();
 }
 function placeObjects(t) {
   const P = G.player, VR = C.VIEW_RADIUS, px = Math.floor(P.x), py = Math.floor(P.y);
@@ -5903,7 +6247,7 @@ function placeAtmosphere(t, dt, fires) {
   flush(mi);
   // 햇빛 줄기: 맑은 낮에만, 아침·저녁에 더 진하게
   const pu = R3.post.mat.uniforms;
-  pu.uRays.value = (1 - (R3.sky.cave || 0)) * C.LIGHT_RAYS * d * (1 + tw * 1.5) * (1 - wet) * (here === 'clear' ? 1 : 0);
+  pu.uRays.value = (aimView() ? 0 : 1 - (R3.lowK || 0)) * (1 - (R3.sky.cave || 0)) * C.LIGHT_RAYS * d * (1 + tw * 1.5) * (1 - wet) * (here === 'clear' ? 1 : 0);
   const sd = sunDirection(), v = _sv.set(sd.x, sd.y, sd.z).transformDirection(R3.camera.matrixWorldInverse);
   pu.uRayDir.value.set(v.x, v.y).normalize();
   pu.uRayColor.value.copy(R3.sun.color);
@@ -5922,7 +6266,7 @@ function updateSky(dt) {
   const k = Math.min(1, dt / C.WEATHER_FADE);
   S.weather += (wTarget - S.weather) * k * 4; S.storm += (sTarget - S.storm) * k * 4;
   const out = {};
-  for (const key of ['fog', 'sun', 'sky', 'ground']) {
+  for (const key of ['fog', 'sun', 'sky', 'ground', 'zenith']) {
     const c = mixSky(key, 'night', 'day', d).clone();
     if (tw > 0) c.lerp(_c2.set(C.SKY.dusk[key]), tw * 0.7);
     // 비·뇌우: 낮에는 회색으로, 밤에는 조금 더 어둡게
@@ -5982,10 +6326,18 @@ function updateSky(dt) {
   //  (1인칭은 잘라 내지 않으니 하늘과 땅속 안개 색 그대로예요: 파 내려온 구멍으로 하늘이 보여요)
   if (G.under && !cam.fp) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);   // 뒤에서 시점도 잘라 낸 바위 속이 보여요
   // 1인칭으로 물속에 잠기면 물빛 안개가 끼어요 (3인칭은 물 면 너머로 물속을 내려다봐요)
-  if (cam.fp && R3.eyeZ != null && R3.eyeZ < C.WATER_Y && waterUnder(p)) {
+  const underwater = cam.fp && R3.eyeZ != null && R3.eyeZ < C.WATER_Y && waterUnder(p);
+  if (underwater) {
     fog.color.set(C.FP.waterFog).multiplyScalar(0.35 + 0.65 * d); fog.near = 0.3; fog.far = C.FP.waterFar;
     R3.scene.background.copy(fog.color);
   }
+  // 하늘: 지평선은 지금 안개 색, 머리 위는 zenith 색. 땅속 깊이(S.wide)나 물속이면 안개 색만
+  const U = R3.skyDome.material.uniforms, sd = sunDirection();
+  U.uHorizon.value.copy(fog.color); U.uZenith.value.copy(out.zenith); U.uSunCol.value.copy(out.sun);
+  U.uSunDir.value.set(sd.x, sd.y, sd.z).normalize();
+  U.uDay.value = d; U.uTw.value = tw; U.uWet.value = S.weather;
+  U.uUnder.value = underwater ? 1 : k2;
+  U.uCover.value = C.SKY_DOME.cloudCover + (C.SKY_DOME.rainCover - C.SKY_DOME.cloudCover) * S.weather;
 }
 
 // 굴 지도 만들기: 플레이어 둘레 32칸을 0.5칸마다, 발 높이 둘레(below~above)에 땅에 덮인 빈 곳이 있는지
@@ -6090,13 +6442,14 @@ function placeWeather(t, dt) {
   if (here !== 'clear' && amount > 0.05) {
     const n = Math.floor(C.RAIN_DROPS * Math.min(1, amount));
     const snow = here === 'snow';
+    const cp = R3.camera.position, near2 = (x, y, z) => x * x + z * z < C.FP.rainClear * C.FP.rainClear && Math.abs(y) < 1.5;
     for (let i = 0; i < n; i++) {
       const d = R.drops[i];
       d[1] -= (snow ? 1.6 : 14) * dt;
       if (snow) { d[0] += Math.sin(t * 1.3 + d[3] * 9) * 0.4 * dt; d[2] += Math.cos(t + d[3] * 7) * 0.3 * dt; }
       if (d[1] < -2) { d[1] += 12; d[0] = Math.random() * 24 - 12; d[2] = Math.random() * 24 - 12; }
       if (snow) put(R.snow, p.x + d[0], cy + d[1], p.y + d[2], d[3] * 6, 1, 1, 1);
-      else put(R.rain, p.x + d[0], cy + d[1], p.y + d[2], 0, 1, 1, 1);
+      else if (!(cam.fp && near2(p.x + d[0] - cp.x, cy + d[1] - cp.y, p.y + d[2] - cp.z))) put(R.rain, p.x + d[0], cy + d[1], p.y + d[2], 0, 1, 1, 1);   // 1인칭: 눈앞 빗줄기는 커다란 흰 막대로 보여서 빼요
     }
   }
   flush(R.rain); flush(R.snow);
@@ -6234,6 +6587,7 @@ function draw(now) {
     pu.uNear.value = camera.near; pu.uFar.value = camera.far;
     // 흐림: 3인칭은 플레이어 둘레만 또렷한 미니어처, 1인칭은 가까운 곳이 또렷하고 먼 곳이 흐려요
     pu.uSharp.value = close ? C.FP.focusSharp : C.POST.focusSharp; pu.uRange.value = close ? C.FP.focusRange : C.POST.focusRange;
+    pu.uBlur.value = close ? C.FP.blur : C.POST.blur;
     R3.objSig = null; R3.grassKey = null; R3.cutY = null;   // 땅속 창(3인칭만)이 바뀌니 물건과 풀도 다시 놓아요
   }
 
@@ -6248,6 +6602,7 @@ function draw(now) {
   placeGrass(t);
   placeCharacters(t);
   updateSky(dt);
+  updateFar(close || (R3.lowK || 0) > 0.3);
   placeWeather(t, dt);
 
   // 카메라: 플레이어를 비스듬한 대각선 위에서 내려다봐요
@@ -6303,7 +6658,9 @@ function draw(now) {
   sun.position.set(sx + sd.x, cy + sd.y, sy + sd.z);
   sun.target.position.set(sx, cy, sy);
   R3.glow.position.set(p.x, p.z + 1.3, p.y);
-  SEE_PLAYER.value.set(p.x, fp || (close && G.under) ? -999 : p.z, p.y);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 3인칭과 땅 위 뒤에서 시점
+  LEAF.uLeafDir.value.set(sd.x, sd.y, sd.z).normalize();
+  LEAF.uLeafSun.value.copy(sun.color).multiplyScalar(sun.intensity / C.SKY.day.sunI * (1 - (R3.sky.weather || 0) * 0.6));
+  SEE_PLAYER.value.set(p.x, p.z, p.y, fp || (close && G.under) ? 0 : 1);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 3인칭과 땅 위 뒤에서 시점만 (1인칭에서 발밑 풀·머리 위 잎이 점점이 비치지 않게 꺼요)
   // 땅속: 땅을 잘라 내지 않고, 플레이어 높이의 굴 위쪽 땅만 점점이 비쳐 보여요 (updateAirMap)
   //  (어두운 둥근 단면이 생기지 않아요. 판 굴 모양 그대로 보여서 어디까지 팠는지 알 수 있어요)
   sun.castShadow = (R3.sky.wide || 0) < 0.9;   // 들어온 구멍으로만 햇빛이 들게 그림자는 거의 캄캄해질 때까지 켜 둬요
@@ -6323,6 +6680,7 @@ function draw(now) {
   CUT_Y.value = G.under && !fp ? p.z + TR.cutHeight : 1e6;   // (뒤에서 시점도 잘라 낸 단면에 이 무늬를 써요)   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
   const pu = R3.post.mat.uniforms;
   pu.uCapOn.value = G.under && !fp ? 1 : 0; pu.uCamPos.value.copy(camera.position);
+  pu.uFogN.value = scene.fog.near; pu.uFogF.value = scene.fog.far;
   // 잘라 낸 단면: '뒤에서' 시점은 카메라 앞 near 거리, 아주 깊은 3인칭은 높이 CUT_Y의 평평한 면
   const SB = C.SLAB, slabMode = !G.under || fp ? 0 : view === 'back' ? 2 : deep ? 1 : 0;
   SLAB.uSlab.value.set(slabMode, camera.near, SB.light, SB.lamp * (R3.sky.cave || 0));
@@ -6356,6 +6714,7 @@ function draw(now) {
   }
 
   // 3D 세상은 그림판에 먼저 그리고, 색 보정을 입혀서 화면에 옮겨요
+  R3.skyDome.position.copy(camera.position);
   renderer.setRenderTarget(R3.post.rt);
   renderer.render(scene, camera);
   // 1인칭 손은 세상 위에 덧그려요: 깊이를 맨 앞 아주 좁은 칸에만 적어서 벽에 파묻히지 않고,
