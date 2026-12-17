@@ -794,20 +794,18 @@ const CONFIG = {
   //  (옆으로는 좁고 몸이 들어갈 만큼 높아요. 한 번에 약 0.55칸 내려가는 비탈길이라 걸어서 다시 올라올 수 있어요)
   //  (천장은 발에서 nearH + r + up = 2.25칸: 굴 속에서도 점프할 수 있어요)
   DIG_DOWN: { near: 0.3, nearH: 0.25, far: 1.1, farH: -0.3, up: 1.55, r: 0.45 },
-  // 위로 팔 때: 1인칭이나 '뒤에서' 시점으로 look도 넘게 올려다보고 파면, 발 앞에서 앞쪽 위로 비스듬한 오르막을 파요
-  //  바닥은 발 높이에서 시작해 한 번에 약 0.6칸 올라가요 (걸어서나 점프로 올라가요). 천장은 발에서 2.1칸 넘게 높아요
-  DIG_UP: { look: 20, near: 0.2, nearH: 0.45, far: 1.0, farH: 1.05, up: 1.2, r: 0.45 },
-  // 똑바로 파기: 1인칭이나 '뒤에서' 시점으로 look도 넘게 내려다보거나 올려다보고 파면 수직굴을 파요
+  // 똑바로 파기 (수직굴): 1인칭이나 '뒤에서' 시점으로 lookUp도 넘게 올려다보고 파면 위로, lookDown도 넘게 내려다보고 파면 아래로 파요
+  //  (그 사이는 보통 파기: 걸으면 앞으로, 서 있으면 비스듬히 아래로. 처음 '뒤에서' 시점은 35도 내려다봐서 보통 파기예요)
   //  아래로: 발밑을 depth칸 깊이로 둥글게 파서 그대로 떨어져 내려가요
   //  위로: 손이 닿는 머리 위 천장(발에서 reach칸 안)을 rise칸 더 높여요. 올라갈 때는 굴 벽을 타요 (아래 CLIMB)
   //  r = 굴 굵기 (반지름, 칸). 몸(0.32)보다 넉넉해야 벽에 안 걸려요
-  DIG_SHAFT: { look: 55, depth: 1.0, rise: 1.0, reach: 2.8, r: 0.55 },
-  // 굴 벽 타기: 사방이 막힌 좁은 수직굴에서 점프 버튼을 누르고 있으면 speed(칸/초)로 기어올라가요
-  //  몸 둘레 8방향 reach칸 떨어진 곳 중 sides곳이 땅이면 수직굴이에요 (옆으로 뚫린 보통 굴에서는 그냥 점프)
-  //  꼭대기에 다다라 벽이 끝나면 한 번 점프해서 올라서요
-  //  버튼을 놓으면 slide(칸/초)로 천천히 미끄러져 내려와요 (떨어져 다치지 않아요)
+  DIG_SHAFT: { lookUp: 15, lookDown: 55, depth: 1.0, rise: 1.0, reach: 2.8, r: 0.55 },
+  // 굴 벽 타기: 사방이 막힌 좁은 수직굴에서는 점프 버튼이 "오르기"가 돼요. 누르고 있으면 speed(칸/초)로 기어올라가요
+  //  손을 떼면 그 자리에 매달려 있어요 (그동안 위로 팔 수 있어요). 조이스틱을 아래로 당기면 slide(칸/초)로 천천히 미끄러져 내려와요 (다치지 않아요)
+  //  몸 둘레 8방향 모두 reach칸 안에 벽이 있으면 수직굴이에요 (옆으로 뚫린 보통 굴에서는 그냥 점프)
   //  heights = 수직굴인지 보는 높이 (발에서, 칸). 머리 위(3칸)까지 봐서 굴 천장에 뚫은 수직굴에도 손을 뻗어 매달려요
-  CLIMB: { speed: 2.4, slide: 3, reach: 0.75, sides: 8, heights: [1.0, 1.8, 2.6, 3.0] },
+  //  꼭대기에 다다라 벽이 끝나면 한 번 점프해서 올라서요
+  CLIMB: { speed: 2.4, slide: 3, reach: 1.0, nudge: 0.04, heights: [1.0, 1.8, 2.6, 3.0] },   // nudge = 벽에 걸릴 때 굴 가운데 쪽으로 비켜 가는 거리 (한 번에, 칸)
   // 흙·돌 쌓기: 빠른 슬롯이나 가방에서 흙·돌을 쓰면 발밑에 둥그스름하게 깔려서 1개마다 rise칸 올라서요
   //  r = 깔리는 더미의 둥근 굵기 (클수록 넓고 낮게 퍼져요), spread = 더미를 옆으로 늘이는 길이 (반쯤, 방향은 무작위)
   PILE: { rise: 0.4, r: 0.75, spread: 0.2 },
@@ -2972,16 +2970,20 @@ function groundUnder(e) {
   return e === G.player ? Math.max(g, objectTopUnder(e.x, e.y, e.z)) : g;
 }
 
-// 사방이 막힌 좁은 수직굴 속인지: 발에서 heights만큼 위 중 한 곳이라도 가운데는 비어 있고 몸 둘레 8방향 중 sides곳이 땅이면
-//  (머리 위 높이도 봐서, 굴 천장에 뚫어 놓은 수직굴에 손을 뻗어 매달릴 수 있어요)
+// 사방이 막힌 좁은 수직굴 속인지: 발에서 heights만큼 위 중 한 곳이라도, 가운데는 비어 있고 몸 둘레 8방향 모두 reach칸 안에 벽이 있으면
+//  (굴 속 어디에 붙어 있어도 돼요. 머리 위 높이도 봐서, 굴 천장에 뚫어 놓은 수직굴에 손을 뻗어 매달릴 수 있어요)
 const SHAFT_DIRS = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
 function inShaft(p) {
   const K = C.CLIMB;
   for (const h of K.heights) {
     if (solidAt(p.x, p.y, p.z + h)) continue;
-    let n = 0;
-    for (const [dx, dy] of SHAFT_DIRS) if (solidAt(p.x + dx * K.reach, p.y + dy * K.reach, p.z + h)) n++;
-    if (n >= K.sides) return true;
+    let all = true;
+    for (const [dx, dy] of SHAFT_DIRS) {
+      let wall = false;
+      for (let d = 0.4; d <= K.reach + 1e-6; d += 0.2) if (solidAt(p.x + dx * d, p.y + dy * d, p.z + h)) { wall = true; break; }
+      if (!wall) { all = false; break; }
+    }
+    if (all) return true;
   }
   return false;
 }
@@ -2989,7 +2991,7 @@ function inShaft(p) {
 // =====================================================================
 //  플레이어 높이: 점프, 중력, 떨어짐 피해
 // =====================================================================
-function updatePlayerHeight(dt, wantJump, sprinting) {
+function updatePlayerHeight(dt, wantJump, sprinting, wantDown) {
   const p = G.player, ground = groundUnder(p), water = waterUnder(p);
   p.inWater = !!water;
   // 깊은 물: 점프를 누르고 있으면 떠오르고, 놓으면 가라앉아요
@@ -3000,17 +3002,31 @@ function updatePlayerHeight(dt, wantJump, sprinting) {
     if (p.z <= ground) p.vz = 0;
     return;
   }
-  // 좁은 수직굴: 점프 버튼을 누르고 있으면 벽을 타고 올라가고, 놓으면 천천히 미끄러져 내려와요
+  // 좁은 수직굴: 오르기(점프) 버튼을 누르고 있으면 벽을 타고 올라가요. 떼면 그 자리에 매달려 있고,
+  //  조이스틱을 아래로 당기면(또는 매달린 적 없이 떨어지면) 천천히 미끄러져 내려와요
   const shaft = water !== 'deep' && inShaft(p), wasClimbing = p.climbing;
+  p.inShaft = shaft;
   p.climbing = false;
+  if (!shaft || wantDown || p.z <= ground + 0.001) p.cling = false;
   if (!shaft && wasClimbing && wantJump) { p.vz = C.JUMP_SPEED; p.peakZ = null; }   // 꼭대기: 한 번 점프해서 올라서요
   if (shaft && wantJump && !buried(p)) {
     const r = C.PLAYER_RADIUS, pen0 = terrainPen(p.x, p.y, p.z, r), nz = p.z + C.CLIMB.speed * dt;
-    if (terrainPen(p.x, p.y, nz, r) <= Math.max(pen0, C.PEN_SLACK) + 1e-4) p.z = nz;   // 머리가 천장에 닿으면 멈춰요
-    p.vz = 0; p.peakZ = null; p.climbing = true;
+    const ok = (x, y) => terrainPen(x, y, nz, r) <= Math.max(pen0, C.PEN_SLACK) + 1e-4;
+    if (ok(p.x, p.y)) p.z = nz;
+    else {
+      // 벽에 걸리면 덜 걸리는 쪽(굴 가운데 쪽)으로 살짝 비켜 올라가요. 그래도 막히면 머리가 천장에 닿은 거예요
+      let best = null, bp = Infinity;
+      for (const [dx, dy] of SHAFT_DIRS) {
+        const x = p.x + dx * C.CLIMB.nudge, y = p.y + dy * C.CLIMB.nudge, pen = terrainPen(x, y, nz, r);
+        if (pen < bp) { bp = pen; best = [x, y]; }
+      }
+      if (best && ok(best[0], best[1])) { p.x = best[0]; p.y = best[1]; p.z = nz; }
+    }
+    p.vz = 0; p.peakZ = null; p.climbing = true; p.cling = true;
     exhaust(C.EXHAUST.work * dt);
     return;
   }
+  if (shaft && p.cling) { p.vz = 0; p.peakZ = null; return; }   // 벽에 매달려 있어요
   if (shaft && p.z > ground) { p.peakZ = null; p.vz = Math.max(p.vz, -C.CLIMB.slide); }
   // 걷다가 비탈을 내려가면 땅에 붙어서 내려가요 (통통 튀지 않게)
   if (p.vz === 0 && p.z > ground && p.z - ground < 0.35 && !wantJump) p.z = ground;
@@ -4159,27 +4175,30 @@ function nearFire() { return nearTile('F', C.CAMPFIRE_RADIUS); }
 //   - 단단한 재료는 여러 번 쳐야 하고, 칠 때마다 구멍이 조금씩 커져요
 //   - 다 파면 그 안에 있던 돌·광물이 나와요
 // =====================================================================
+// 파는 쪽: 'up' 똑바로 위 · 'down' 똑바로 아래 · '' 보통 (걸으면 앞, 서 있으면 비스듬히 아래). 파기 버튼에 화살표로 보여요
+function digDir() {
+  if (!aimView()) return '';
+  const V = C.DIG_SHAFT;
+  return cam.look > V.lookUp ? 'up' : cam.look < -V.lookDown ? 'down' : '';
+}
 function digShape() {
   const p = G.player, R = C.DIG_RADIUS, fx = p.fx, fy = p.fy;
   const at = (d, h) => [p.x + fx * d, p.y + fy * d, p.z + h];
   if (buried(p)) return { a: [p.x, p.y, p.z + 0.45], b: [p.x, p.y, p.z + 1.0], r: 0.5, self: true };   // 파묻혔으면 내 둘레를
-  // 위로: 1인칭·'뒤에서' 시점으로 올려다보고 파면 앞쪽 위로 비스듬한 오르막 (걷거나 점프해서 올라가요)
-  // 똑바로 위·아래 (수직굴): 많이 올려다보거나 내려다보면 몸이 있는 자리 그대로 위·아래로 파요
-  const V = C.DIG_SHAFT;
-  if (aimView() && cam.look < -V.look) {
+  // 똑바로 위·아래 (수직굴): 1인칭·'뒤에서' 시점으로 조금이라도 올려다보면 위로, 많이 내려다보면 아래로, 몸이 있는 자리 그대로 파요
+  const V = C.DIG_SHAFT, dir = digDir();
+  if (dir === 'down') {
     // 아래: 바닥이 발보다 depth칸 낮고, 위는 지금 서 있는 굴과 이어져요
     const zc = p.z - V.depth + V.r;
     return { a: [p.x, p.y, zc], b: [p.x, p.y, zc], r: V.r, h: Math.max(0, p.z + 0.4 - V.r - zc), shaft: 'down' };
   }
-  if (aimView() && cam.look > V.look) {
-    // 위: 머리 위 천장(손이 닿는 reach칸 안)을 rise칸 더 높여요. 올라갈 때는 점프 버튼을 누르고 있으면 벽을 타요
+  if (dir === 'up') {
+    // 위: 머리 위 천장(손이 닿는 reach칸 안)을 rise칸 더 높여요. 올라갈 때는 오르기(점프) 버튼을 누르고 있으면 벽을 타요
     let ceil = p.z + V.reach;
     for (let z = p.z + C.BODY_HEIGHT; z < p.z + V.reach; z += 0.1) if (solidAt(p.x, p.y, z)) { ceil = z; break; }
     const top = ceil + V.rise, zc = Math.max(p.z + 0.05, ceil - 1.2) + V.r;
     return { a: [p.x, p.y, zc], b: [p.x, p.y, zc], r: V.r, h: Math.max(0, top - V.r - zc), shaft: 'up' };
   }
-  const U = C.DIG_UP;
-  if (aimView() && cam.look > U.look) return { a: at(U.near, U.nearH), b: at(U.far, U.farH), r: U.r, h: U.up };
   // 앞으로: 몸 앞에 서 있는 기둥 (발보다 조금 아래부터 점프해도 머리가 안 닿는 높이까지)
   const fwd = { a: at(C.DIG_REACH, -0.25 + R), b: at(C.DIG_REACH, C.DIG_HEADROOM - R), r: R };
   if (p.moving && countShape(fwd).solid >= 3) return fwd;
@@ -4205,7 +4224,7 @@ function doDig() {
   let spot = G.digSpot;
   if (!spot || spot.key !== key) {
     const counts = countShape(s);
-    if (counts.solid < 2 && s.shaft === 'up') { toast('위쪽 땅이 손에 안 닿아요. 점프 버튼을 누르고 있으면 굴 벽을 타고 올라가요'); return; }
+    if (counts.solid < 2 && s.shaft === 'up') { toast(inShaft(p) ? '위쪽 땅이 손에 안 닿아요. 오르기 버튼을 누르고 있으면 굴 벽을 타고 올라가요' : '위쪽에 팔 땅이 없어요'); return; }
     if (counts.solid < 2) { toast(s.down ? '다 팠어요. 조금 앞으로 걸어간 뒤 다시 파 보세요' : '여기에는 팔 땅이 없어요'); return; }
     if (counts.solid - (counts.bedrock || 0) < 2) { toast('단단한 바닥 암반이라 더는 팔 수 없어요'); return; }
     spot = G.digSpot = { key, counts, hits: 0 };
@@ -4237,7 +4256,7 @@ function doDig() {
     got.push(`${ITEMS[d.gives].name} +${n}`);
   }
   if (s.self) toast('파내고 빠져나왔어요' + broke);
-  else if (got.length) toast(got.join(', ') + broke);
+  else if (got.length) toast(got.join(', ') + broke + (s.shaft === 'up' ? ' · 오르기 버튼을 누르고 있으면 올라가요' : ''));
   else if (broke) toast(broke.slice(3));
   // 자갈: 파낸 자리 위의 자갈이 무너져 내려서 나를 덮칠 수 있어요 (파묻힌 나를 파낼 때는 안 무너져요)
   if ((spot.counts.gravel || 0) >= 3 && !s.self && Math.random() < C.TERRAIN.gravelFall) {
@@ -6608,7 +6627,10 @@ function updateHUD() {
   const bubbles = p.air < C.AIR_MAX ? Math.ceil(p.air / C.AIR_MAX * 10) : 0;
   const bEl = $('bubbles'), bHtml = `<img src="${SPR.bubble.url}" alt="">`.repeat(bubbles);
   if (bEl.dataset.html !== bHtml) { bEl.innerHTML = bHtml; bEl.dataset.html = bHtml; }
-  jumpBtn.textContent = waterUnder(p) === 'deep' ? '헤엄' : '점프';
+  jumpBtn.textContent = waterUnder(p) === 'deep' ? '헤엄' : p.inShaft ? '오르기' : '점프';
+  // 파기 버튼: 똑바로 위·아래로 팔 때는 화살표가 붙어요
+  const dd = digDir(), dl = dd === 'up' ? '파기↑' : dd === 'down' ? '파기↓' : '파기';
+  if (digBtn.textContent !== dl) digBtn.textContent = dl;
   // 잘 때 화면이 까매졌다가 밝아져요
   $('sleepFade').style.opacity = G.sleepT > 0 ? (1 - G.sleepT / C.SLEEP_FADE).toFixed(2) : 0;
   $('frost').style.opacity = (p.freeze / C.FREEZE_TIME).toFixed(2);              // 얼수록 화면 가장자리가 하얘져요
@@ -6929,7 +6951,7 @@ function update(dt) {
   if (aimView() && G.sleepT <= 0) { const yaw = cam.yaw * Math.PI / 180; p.fx = -Math.sin(yaw); p.fy = -Math.cos(yaw); }
 
   // 점프와 떨어지기 (높이 계산은 js/world.js)
-  updatePlayerHeight(dt, jumpHeld(), sprinting);
+  updatePlayerHeight(dt, jumpHeld(), sprinting, m.y > 0.5);   // 조이스틱을 아래로 당기면 수직굴 벽에서 손을 놓아요
 
   // 땅속에 있는지 (처음 땅 높이보다 깊으면). 드나들 때 깜빡이지 않게 조금 여유를 둬요
   const below = depthBelowSurface(p);
