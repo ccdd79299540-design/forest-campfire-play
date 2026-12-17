@@ -337,8 +337,8 @@ const CONFIG = {
     lookStart: -12,          // 처음 1인칭으로 바꿀 때 위아래 각도 (도, 0 = 정면, 음수 = 아래)
     lookMin: -85, lookMax: 85,   // 내려다보고 올려다볼 수 있는 가장 큰 각도 (도)
     dragSpeed: 0.3,          // 화면 오른쪽을 끌 때 1픽셀마다 도는 각도 (도)
-    fogNear: 5,              // 눈에서 이 거리부터 안개 (칸)
-    fogFar: 22,              // 이 거리면 안개뿐이에요 (VIEW_RADIUS 밖의 그리지 않는 물건이 안 보이게)
+    fogNear: 12,             // 눈에서 이 거리부터 안개 (칸, 3인칭처럼 보이는 곳은 안개 없이 맑게)
+    fogFar: 24,              // 이 거리면 안개뿐이에요 (VIEW_RADIUS 밖의 그리지 않는 물건이 안 보이게)
     focusSharp: 15,          // 흐림: 눈에서 이만큼(칸)까지는 또렷하고 (도트가 뭉개지지 않게 넉넉히)
     focusRange: 8,           //  거기서 이만큼(칸) 더 멀어지면 가장 흐려요
     shadowAhead: 9,          // 그림자를 그리는 네모를 바라보는 쪽으로 이만큼(칸) 옮겨요 (앞쪽 그림자가 멀리까지)
@@ -4005,9 +4005,19 @@ const TIME = { value: 0 };
 //  - wind: 모형을 통째로 바람에 살랑살랑 움직여요 (나뭇잎)
 // 나뭇잎이 플레이어를 가리지 않게: 플레이어 가슴에서 카메라까지 이은 막대 둘레의 잎은 점점이 비쳐요
 const SEE_PLAYER = { value: new THREE.Vector3(0, -999, 0) };
+// 도트 무늬 크기 맞추기: 3인칭에서는 잎·줄기·땅의 오돌토돌한 무늬 한 칸이 화면에서 2~4점쯤이에요.
+//  1인칭은 가까운 것과 먼 것의 거리가 크게 달라서, 무늬를 세상 크기 그대로 두면 가까이는 밋밋한 큰 면,
+//  멀리는 1점짜리 잡티가 돼요. 그래서 1인칭에서는 눈에서 먼 만큼 무늬 칸을 2배씩 키우고 줄여서
+//  어디서나 3인칭에서 플레이어 둘레를 볼 때와 같은 점 크기가 되게 해요 (3인칭은 그대로)
+//  x = 거리 1에서 화면 한 점의 세상 크기, y = 3인칭에서 플레이어 자리 한 점의 세상 크기, z = 1인칭이면 1
+const DOT = { value: new THREE.Vector3(1, 1, 0) };
+const DOT_GLSL = `uniform vec3 uDot;
+  // 무작위 값: sin을 쓰는 예전 식은 아주 잘게 나눈 칸(큰 수)에서 줄무늬가 생겨서, 1인칭에서는 이 식을 써요
+  float dotHash(vec3 q) { vec3 p = fract(q * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+  float dotScale(vec3 wp) { return exp2(uDot.z * clamp(floor(log2(length(wp - cameraPosition) * uDot.x / uDot.y) + 0.5), -6.0, 3.0)); }`;
 function stylize(mat, o) {
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = TIME; sh.uniforms.uSeePlayer = SEE_PLAYER;
+    sh.uniforms.uTime = TIME; sh.uniforms.uSeePlayer = SEE_PLAYER; sh.uniforms.uDot = DOT;
     sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wp0 = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
@@ -4028,14 +4038,14 @@ function stylize(mat, o) {
       mvPosition = viewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`);
     const ST = C.SEE_THROUGH;
-    sh.fragmentShader = 'uniform vec3 uSeePlayer;\nvarying vec3 vWP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'uniform vec3 uSeePlayer;\nvarying vec3 vWP;\n' + DOT_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       ${o.seeThrough ? `{ vec3 a = uSeePlayer + vec3(0.0, 0.7, 0.0), d = cameraPosition - a;
         float t = clamp(dot(vWP - a, d) / dot(d, d), 0.0, 1.0);
         float k = (1.0 - smoothstep(${ST.r0.toFixed(2)}, ${ST.r1.toFixed(2)}, length(vWP - a - d * t))) * step(0.001, t);
         float px = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
         if (px < k * ${ST.amount.toFixed(2)}) discard; }` : ''}
-      { vec3 q = floor(vWP / ${o.cell.toFixed(3)});
-        float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      { vec3 q = floor(vWP / (${o.cell.toFixed(3)} * dotScale(vWP)));
+        float h = uDot.z > 0.5 ? dotHash(q) : fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         diffuseColor.rgb *= 1.0 + (h - 0.5) * ${o.amount.toFixed(3)};
         ${o.ragged ? `float facing = abs(dot(normalize(cross(dFdx(vWP), dFdy(vWP))), normalize(cameraPosition - vWP)));
         if (facing < ${o.ragged.toFixed(3)} && h > facing / ${o.ragged.toFixed(3)} * 0.9) discard;` : ''} }`);
@@ -4198,17 +4208,26 @@ function paintColumnTexture(cx, cy) {
   }
   const tex = new THREE.DataTexture(px, size, size);   // 배열의 첫 줄이 그림의 아래쪽(v=0)이에요
   tex.needsUpdate = true;
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+  setGroundFilter(tex);
   return tex;
+}
+// 땅 그림을 줄여서 볼 때: 3인칭은 그대로(그림 점 ≈ 화면 점), 1인칭은 먼 곳에서 줄인 그림(밉맵)
+function setGroundFilter(tex) {
+  const mip = !!cam.fp;
+  if (tex.generateMipmaps === mip && tex.userData.set) return;
+  tex.userData.set = true;
+  tex.generateMipmaps = mip; tex.minFilter = mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
+  tex.needsUpdate = true;
 }
 // 땅 재질: 땅 겉(평평한 곳)은 도트 그림, 나머지는 점마다 칠한 색. 땅속에서 잘라 낸 단면은 캄캄하게
 function makeTerrainMat(tex) {
   const m = lambert('#ffffff', { map: tex, vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uCut = { value: CUT_COLOR }; sh.uniforms.uCapColor = CAP_COLOR; sh.uniforms.uCaveAmb = CAVE_AMB; sh.uniforms.uCutY = CUT_Y;
+    sh.uniforms.uCut = { value: CUT_COLOR }; sh.uniforms.uCapColor = CAP_COLOR; sh.uniforms.uCaveAmb = CAVE_AMB; sh.uniforms.uCutY = CUT_Y; sh.uniforms.uDot = DOT;
     sh.vertexShader = 'attribute float top;\nattribute float sky;\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vTop = top; vSky = sky; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uCut;\nuniform vec3 uCapColor;\nuniform vec3 uCaveAmb;\nuniform float uCutY;\n' + CAP_GRAIN_GLSL + '\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec3 uCut;\nuniform vec3 uCapColor;\nuniform vec3 uCaveAmb;\nuniform float uCutY;\n' + CAP_GRAIN_GLSL + '\n' + DOT_GLSL + '\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.fragmentShader
       // 햇빛은 하늘빛만큼만, 하늘빛(반구 빛)은 땅속 빛과 섞어요
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
         .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vSky;')
@@ -4216,9 +4235,15 @@ function makeTerrainMat(tex) {
       .replace('#include <map_fragment>', `
         vec4 texelColor = texture2D(map, vMapUv);
         // 도트 크기로 끊은 무작위 값으로 그림과 색 사이를 섞어요 (경계가 점점이 흩어져요)
-        vec3 cell = floor(vWP * 16.0);
-        float dth = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-        diffuseColor.rgb = vTop > dth ? texelColor.rgb : vColor;`)
+        vec3 cell = floor(vWP * 16.0 / dotScale(vWP));
+        float dth = uDot.z > 0.5 ? dotHash(cell) : fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        diffuseColor.rgb = vTop > dth ? texelColor.rgb : vColor;
+        // 1인칭: 눈 가까이에서 땅 그림 한 점이 화면 여러 점으로 커지면, 그 안에 3인칭 크기의 잔 점무늬를 더해요
+        float ds = dotScale(vWP);
+        if (uDot.z > 0.5 && ds < 0.75) {
+          float g = dotHash(floor(vWP * 32.0 / ds) + 0.5);
+          diffuseColor.rgb *= 1.0 + (g - 0.5) * 0.16;
+        }`)
       .replace('#include <color_fragment>', '')
       // 잘라 낸 단면(땅속에서 머리 위를 잘라 낸 곳): 그 자리 흙·돌 색을 깊이에 맞는 밝기로 칠해요 (깊을수록 캄캄)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
@@ -5511,10 +5536,18 @@ function draw(now) {
   if (R3.fp !== fp) {
     R3.fp = fp;
     camera.aspect = RW / RH;
-    const fov = fp ? C.FP.fov : C.CAMERA_FOV, deg = a => a * 360 / Math.PI;
-    let v = camera.aspect < 1 ? deg(Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect)) : fov;
-    if (fp) v = Math.min(v, camera.aspect < 1 ? C.FP.fovMax : deg(Math.atan(Math.tan(C.FP.fovMax * Math.PI / 360) / camera.aspect)));
-    camera.fov = v;
+    const deg = a => a * 360 / Math.PI, vfov = isFp => {
+      const fov = isFp ? C.FP.fov : C.CAMERA_FOV;
+      let v = camera.aspect < 1 ? deg(Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect)) : fov;
+      if (isFp) v = Math.min(v, camera.aspect < 1 ? C.FP.fovMax : deg(Math.atan(Math.tan(C.FP.fovMax * Math.PI / 360) / camera.aspect)));
+      return v;
+    };
+    camera.fov = vfov(fp);
+    // 도트 무늬 크기 맞추기 (DOT 설명 참고): 화면 한 점의 세상 크기 = 거리 × 2·tan(세로 화각/2) ÷ 세로 점 수
+    const foot = v => 2 * Math.tan(v * Math.PI / 360) / RH;
+    DOT.value.set(foot(camera.fov), C.CAMERA_DIST * foot(vfov(false)), fp ? 1 : 0);
+    // 땅 그림: 1인칭은 먼 땅의 그림 점이 화면 점보다 작아져서 반짝이는 잡티가 되지 않게, 줄인 그림(밉맵)을 써요
+    for (const m of R3.colMats.values()) setGroundFilter(m.map);
     camera.near = fp ? C.FP.near : 0.5;   // 1인칭은 눈앞 가까운 것까지 그려요
     camera.updateProjectionMatrix();
     const pu = R3.post.mat.uniforms;
