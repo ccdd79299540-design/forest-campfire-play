@@ -52,6 +52,17 @@ button { font-family: inherit; cursor: pointer; }
   background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 18px;
 }
 #musicBtn.off { opacity: .45; text-decoration: line-through; }
+/* 시점 버튼(1인칭/3인칭)과 1인칭 가운데 조준점 */
+#viewBtn {
+  position: absolute; top: calc(env(safe-area-inset-top) + 98px); right: 10px;
+  width: 52px; height: 32px; border-radius: 10px; pointer-events: auto;
+  background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 13px; font-weight: bold;
+}
+#cross {
+  position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.45); display: none; pointer-events: none;
+}
+#hud.fp #cross { display: block; }
 #toast {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 74px); transform: translateX(-50%);
   background: rgba(0,0,0,.75); padding: 8px 16px; border-radius: 20px; font-size: 14px;
@@ -225,6 +236,8 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   </div>
   <div id="timer">00:00</div>
   <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
+  <button id="viewBtn" aria-label="시점 바꾸기 (1인칭/3인칭)">3인칭</button>
+  <div id="cross"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
   <button id="bagBtn">가방</button>
   <button id="equipBtn">장비</button>
@@ -248,7 +261,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <h1>숲속 모닥불</h1>
     <div class="deco" id="deco"></div>
     <p><b>목표</b> 숲에서 재료를 모아 도구를 만들고, 사냥해 구워 먹으며 최대한 오래 살아남으세요.</p>
-    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, I 가방, 1~4 빠른 슬롯, M 배경 음악 켜기/끄기).</p>
+    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)으로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 1인칭/3인칭, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
     <div class="diffPick" id="diffPick">
       <button data-d="easy">쉬움</button><button data-d="normal" class="on">보통</button><button data-d="hard">어려움</button>
     </div>
@@ -315,6 +328,28 @@ const CONFIG = {
   CAMERA_KEY_SPEED: 100,     // Q·R 키를 누르고 있을 때 1초에 도는 각도 (도)
   CAMERA_PITCH_MIN: 30,      // 카메라를 가장 낮게 내릴 수 있는 각도 (도)
   CAMERA_PITCH_MAX: 80,      // 카메라를 가장 높이 올릴 수 있는 각도 (도, 90이면 바로 위)
+  // 1인칭 시점 (V 키나 화면 오른쪽 위 시점 버튼으로 바꿔요). 그림 크기(VIEW_PIXELS)와 색 보정은 3인칭과 똑같아요
+  FP: {
+    eye: 1.0,                // 눈 높이 (발에서 위로, 칸)
+    fov: 70,                 // 짧은 쪽 화각 (도)
+    fovMax: 100,             // 긴 쪽 화각이 이보다 넓어지지 않게 (세로 화면에서 너무 휘어 보이지 않게)
+    near: 0.05,              // 이보다 가까운 것은 안 그려요 (3인칭은 0.5, 1인칭은 눈앞까지 보여야 해요)
+    lookStart: -12,          // 처음 1인칭으로 바꿀 때 위아래 각도 (도, 0 = 정면, 음수 = 아래)
+    lookMin: -85, lookMax: 85,   // 내려다보고 올려다볼 수 있는 가장 큰 각도 (도)
+    dragSpeed: 0.3,          // 화면 오른쪽을 끌 때 1픽셀마다 도는 각도 (도)
+    fogNear: 5,              // 눈에서 이 거리부터 안개 (칸)
+    fogFar: 22,              // 이 거리면 안개뿐이에요 (VIEW_RADIUS 밖의 그리지 않는 물건이 안 보이게)
+    focusSharp: 15,          // 흐림: 눈에서 이만큼(칸)까지는 또렷하고 (도트가 뭉개지지 않게 넉넉히)
+    focusRange: 8,           //  거기서 이만큼(칸) 더 멀어지면 가장 흐려요
+    shadowAhead: 9,          // 그림자를 그리는 네모를 바라보는 쪽으로 이만큼(칸) 옮겨요 (앞쪽 그림자가 멀리까지)
+    aimCone: 0.5,            // 행동 대상 고르기: 바라보는 방향에서 이 각도(라디안, 약 30도) 안은 그대로
+    aimWeight: 3,            //  그 밖은 벗어난 각도 1라디안마다 이만큼(칸) 멀리 있는 것처럼 쳐요
+    waterFog: '#244a72',     // 눈이 물속에 잠기면 이 물빛 안개로 덮여요
+    waterFar: 9,             //  물속에서 보이는 거리 (칸)
+    arm: [0.17, -0.21, -0.42], // 화면에 보이는 오른손 자리 (눈 기준 오른쪽, 위, 앞; 칸)
+    toolScale: 0.62,         // 화면에 보이는 손에 든 도구 크기 (3인칭 모형 크기에 곱해요)
+    bob: 0.014,              // 걸을 때 손이 출렁이는 정도 (칸)
+  },
   WATER_Y: -0.08,            // 물 면의 높이 (땅 윗면보다 조금 아래)
   TREE_SCALE: 1.3,           // 나무 크기 (1 = 기본)
   TREE_CLUMPS: 10,           // 활엽수 한 그루의 잎 덩어리 수 (많을수록 풍성하지만 휴대폰이 힘들어요)
@@ -1866,7 +1901,8 @@ resize();
 //  게임 상태
 // =====================================================================
 // 카메라 방향: 화면 오른쪽을 끌어서 돌려요 (yaw = 둘레 방향, pitch = 내려다보는 각도, 단위: 도)
-const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH };
+//  fp = 1인칭인지, look = 1인칭에서 위아래로 보는 각도 (0 = 정면, 음수 = 아래). 바라보는 옆 방향은 3인칭과 같은 yaw를 써요
+const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart };
 let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'result'
 let G = null;         // 지금 플레이 중인 게임의 모든 데이터
 
@@ -1943,7 +1979,7 @@ function saveGame() {
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
     animals: G.animals.map(a => Object.assign({ type: a.type, x: a.x, y: a.y, hp: a.hp }, a.baby > 0 && { baby: Math.round(a.baby) }, a.breedCd > 0 && { breedCd: Math.round(a.breedCd) })),
     difficulty: G.difficulty, drops: G.drops, spawn: G.spawn, lastDeath: G.lastDeath,
-    cam: { yaw: cam.yaw, pitch: cam.pitch },
+    cam: { yaw: cam.yaw, pitch: cam.pitch, fp: cam.fp, look: Math.round(cam.look) },
     dayTime: G.dayTime, day: G.day, weather: G.weather,
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {}
@@ -1974,7 +2010,7 @@ function loadSave() {
     g.time = data.time || 0;
     if (data.dayTime !== undefined) { g.dayTime = data.dayTime; g.day = data.day || 1; }   // 예전 저장은 1일째 아침부터
     if (data.weather) g.weather = data.weather;
-    if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; }   // 예전 저장에는 없어서 기본 방향 그대로
+    if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
     g.crops = data.crops || {};
@@ -3667,6 +3703,11 @@ function findTarget() {
     else cands.push({ kind: 'hunt', animal: a, d, ok: !a.baby && bestTool('spear') >= 0, label: '사냥', msg: a.baby ? '새끼는 다 자랄 때까지 기다려 주세요' : '사냥하려면 창이 필요해요' });
   }
   if (!cands.length) return null;
+  // 1인칭: 화면에 보이는 것(바라보는 쪽)을 먼저 골라요. 바라보는 방향에서 벗어난 만큼 멀리 있는 것처럼 쳐요
+  if (cam.fp) for (const c of cands) {
+    const o = c.animal || c.drop || c.spot, dx = (o ? o.x : c.tx + 0.5) - p.x, dy = (o ? o.y : c.ty + 0.5) - p.y, l = Math.hypot(dx, dy);
+    if (l > 0.45) c.d += Math.max(0, Math.acos(clamp((dx * p.fx + dy * p.fy) / l, -1, 1)) - C.FP.aimCone) * C.FP.aimWeight;
+  }
   cands.sort((a, b) => (b.ok - a.ok) || (a.d - b.d)); // 할 수 있는 것 중 가까운 것 먼저
   return cands[0];
 }
@@ -4373,7 +4414,7 @@ function wantedChunks() {
     if (cx < 0 || cy < 0 || cx >= NCX || cy >= NCY) continue;
     const near = Math.abs(cx - pcx) <= 1 && Math.abs(cy - pcy) <= 1;
     let lo = Infinity, hi = -Infinity;
-    if (near) { lo = kz(p.z - 9); hi = kz(p.z + (under ? TR.cutHeight + 0.5 : 4)); }
+    if (near) { lo = kz(p.z - 9); hi = kz(p.z + (cam.fp ? 8 : under ? TR.cutHeight + 0.5 : 4)); }   // 1인칭은 머리 위 천장도 보여요
     if (!deepView) { const [a, b] = colRange(cx, cy); lo = Math.min(lo, kz(a - 1.5)); hi = Math.max(hi, kz(b + 0.5)); }
     if (C.WATER_Y > p.z - 9) { lo = Math.min(lo, kz(C.WATER_Y)); hi = Math.max(hi, kz(C.WATER_Y)); }
     for (let cz = Math.max(0, lo); cz <= Math.min(NCZ - 1, hi); cz++)
@@ -4559,6 +4600,80 @@ function makeToolModel(id) {
   g.scale.setScalar(C.TOOL_SCALE);
   return g;
 }
+// 1인칭 손: 화면 오른쪽 아래에 보이는 오른팔(소매 + 손) + 손에 든 도구
+//  세상과 따로(나중에) 그려서 벽이나 나무에 바짝 붙어도 손이 파묻히지 않아요. 빛은 세상 빛을 따라 해요
+const VM_ARM = new THREE.Vector3(0.42, -0.62, 0.66).normalize();   // 손에서 팔꿈치 쪽 (오른쪽 아래 뒤)
+function makeViewModel() {
+  const scene = new THREE.Scene();
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), glow = new THREE.PointLight('#ffe2b8', 0, 1, 1.6);
+  scene.add(hemi, sun, sun.target, glow);
+  const root = new THREE.Group(); scene.add(root);                         // 눈 자리와 방향을 따라가요
+  const elbow = pivotAt(root, ...C.FP.arm.map((v, i) => v + VM_ARM.getComponent(i) * 0.32));   // 휘두를 때 팔꿈치를 축으로 돌아요
+  const hand = pivotAt(elbow, ...[0, 1, 2].map(i => -VM_ARM.getComponent(i) * 0.32));
+  const arm = new THREE.Group(); hand.add(arm); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), VM_ARM);
+  const sleeve = [part(arm, tube(0.05, 0.058, 0.4), SHIRT, 0, 0.24, 0), part(arm, tube(0.054, 0.054, 0.05), SHIRT, 0, 0.05, 0)];   // 소매 + 소맷부리
+  part(hand, ball(0.045, 7, 5), SKIN, 0, 0, 0, 1, 1.15, 1.1);              // 손
+  const grip = pivotAt(hand, 0, 0, 0);
+  // 도구 방향: 손잡이(+Y)는 위·앞·조금 왼쪽, 도구 머리(+Z)는 왼쪽 앞을 봐요
+  const Y = new THREE.Vector3(-0.14, 0.88, -0.45).normalize(), Z = new THREE.Vector3(-0.8, 0, -0.6), X = new THREE.Vector3();
+  Z.addScaledVector(Y, -Z.dot(Y)).normalize(); X.crossVectors(Y, Z);
+  grip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  grip.scale.setScalar(C.FP.toolScale);
+  root.visible = false;
+  return { scene, hemi, sun, glow, root, elbow, hand, sleeve, grip, tool: null, heldId: undefined, shirt: SHIRT };
+}
+// 낚싯줄: 손 → 낚싯대 끝 → (축 처진 줄) → 찌
+//  3인칭은 주인공 모형의 낚싯대 끝에서, 1인칭은 화면에 보이는 손의 낚싯대 끝에서 줄이 나가요
+function aimFishLine(t) {
+  const P = G.player, F = G.fish, wy = R3.fishWy;
+  let hx = P.x + P.fx * 0.25, hy = P.z + 0.75, hz = P.y + P.fy * 0.25;
+  let tx = P.x + P.fx * 1.1, ty = P.z + 1.55, tz = P.y + P.fy * 1.1;
+  const V = R3.vm, fpTool = V.root.visible && V.tool;
+  const pm = R3.models.get('player'), tool = fpTool ? V.tool : pm && pm.userData.parts.tool;
+  const rodHeld = tool && (fpTool ? V.heldId : pm.userData.parts.heldId) === 'fishingRod';
+  if (V.root.visible) { V.hand.getWorldPosition(_sv); hx = _sv.x; hy = _sv.y; hz = _sv.z; }   // 1인칭: 낚싯대를 안 들었으면 보이는 손에서
+  R3.rodLine.visible = !rodHeld;
+  if (rodHeld) { tool.userData.tip.getWorldPosition(_sv); tx = _sv.x; ty = _sv.y; tz = _sv.z; }
+  R3.rodLine.geometry.attributes.position.array.set([hx, hy, hz, tx, ty, tz]);
+  R3.rodLine.geometry.attributes.position.needsUpdate = true;
+  const la = R3.fishLine.geometry.attributes.position, n = la.count;
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1), sag = Math.sin(k * Math.PI) * 0.25 * (F.bite > 0 ? 0.3 : 1);
+    la.setXYZ(i, tx + (F.x - tx) * k, ty + (wy + 0.1 - ty) * k - sag, tz + (F.y - tz) * k);
+  }
+  la.needsUpdate = true;
+}
+// 1인칭 손 움직이기: 눈을 따라가고, 걸으면 출렁, 휘두르면 팔꿈치를 축으로 앞으로 내리쳐요
+function placeViewModel(t, camera) {
+  const V = R3.vm, p = G.player;
+  V.root.visible = cam.fp && G.sleepT <= 0;
+  if (!V.root.visible) return;
+  V.root.position.copy(camera.position); V.root.quaternion.copy(camera.quaternion);
+  const shirt = count('coat') > 0 ? COAT_SHIRT : SHIRT;
+  if (V.shirt !== shirt) { V.shirt = shirt; V.sleeve.forEach(m => m.material.color.set(shirt)); }
+  const held = G.bag[G.hand], hid = held ? held.id : null;
+  if (V.heldId !== hid) {
+    if (V.tool) V.grip.remove(V.tool);
+    V.tool = hid ? makeToolModel(hid) : null;
+    if (V.tool) V.grip.add(V.tool);
+    V.heldId = hid;
+  }
+  const walk = p.moving && p.vz === 0 ? 1 : 0, b = C.FP.bob * walk;
+  V.root.translateX(Math.sin(t * 6) * b); V.root.translateY(-Math.abs(Math.cos(t * 6)) * b);
+  let e = 0;
+  if (G.swingT > 0) { const k = 1 - G.swingT / C.SWING_TIME; e = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65; }   // 빠르게 내리쳤다가 천천히 돌아와요
+  const fishing = G.fish && hid === 'fishingRod' ? 1 : 0;
+  V.elbow.rotation.set(-e * 1.1 + fishing * 0.35, e * 0.25, e * 0.35);
+  // 빛: 세상의 하늘빛·햇빛을 따르되 땅속 깊이 들어갈수록 어두워져요 (+ 땅속 플레이어 둘레 희미한 빛)
+  const sky = skyLight(p.x, p.y, camera.position.y), sd = sunDirection();
+  V.hemi.color.copy(R3.hemi.color); V.hemi.groundColor.copy(R3.hemi.groundColor);
+  V.hemi.intensity = R3.hemi.intensity * (0.3 + 0.7 * sky);
+  V.sun.color.copy(R3.sun.color); V.sun.intensity = R3.sun.intensity * sky * 0.8;
+  V.sun.position.copy(camera.position).add(_sv.set(sd.x, sd.y, sd.z)); V.sun.target.position.copy(camera.position);
+  V.glow.color.copy(R3.glow.color); V.glow.intensity = R3.glow.intensity; V.glow.distance = R3.glow.distance;
+  V.glow.position.copy(R3.glow.position);
+  V.scene.updateMatrixWorld();
+}
 const HEART_Y = { rabbit: 0.6, deer: 1.45, chicken: 0.62 };   // 동물 머리 위 하트 높이
 const ANIMAL_MODEL = { rabbit: makeRabbitModel, deer: makeDeerModel, chicken: makeChickenModel };
 function makeDeerModel() {
@@ -4740,6 +4855,7 @@ function initScene() {
   const lineOf = (n, hex) => { const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.LineBasicMaterial({ color: hex })); l.frustumCulled = false; l.visible = false; scene.add(l); return l; };
   R3.rodLine = lineOf(2, '#b08050'); R3.fishLine = lineOf(10, '#e8e4d8');
   R3.post = makePost();
+  R3.vm = makeViewModel();
   // 세상의 물건(나무, 풀, 물, 용암, 불꽃…)은 땅속에서 잘라 내는 면을 따라요 (플레이어·동물 모형은 빼고)
   for (const k in R3) { const o = R3[k]; if (o && o.isMesh) { o.material.clippingPlanes = R3.cutPlanes; o.material.clipIntersection = true; } }
   for (const m of [R3.waterMat, R3.lavaMat, R3.lineMat, R3.mistMat]) { m.clippingPlanes = R3.cutPlanes; m.clipIntersection = true; }
@@ -5074,22 +5190,8 @@ function placeObjects(t) {
   if (G.fish) {
     const F = G.fish, wy = C.WATER_Y + 0.03 + (F.bite > 0 ? -0.09 + Math.sin(t * 30) * 0.04 : Math.sin(t * 2.5) * 0.015);
     put(R3.bobber, F.x, wy + 0.06, F.y, 0, 1, 0.8, 1); put(R3.bobberW, F.x, wy, F.y, 0, 1, 0.6, 1);
-    // 손 → 낚싯대 끝 → (축 처진 줄) → 찌
-    const hx = P.x + P.fx * 0.25, hy = P.z + 0.75, hz = P.y + P.fy * 0.25;
-    let tx = P.x + P.fx * 1.1, ty = P.z + 1.55, tz = P.y + P.fy * 1.1;
-    // 낚싯대를 손에 들고 있으면 그 낚싯대 끝에서 줄이 나가요
-    const pm = R3.models.get('player'), tool = pm && pm.userData.parts.tool;
-    const rodHeld = tool && pm.userData.parts.heldId === 'fishingRod';
-    R3.rodLine.visible = !rodHeld;
-    if (rodHeld) { tool.userData.tip.getWorldPosition(_sv); tx = _sv.x; ty = _sv.y; tz = _sv.z; }
-    R3.rodLine.geometry.attributes.position.array.set([hx, hy, hz, tx, ty, tz]);
-    R3.rodLine.geometry.attributes.position.needsUpdate = true;
-    const la = R3.fishLine.geometry.attributes.position, n = la.count;
-    for (let i = 0; i < n; i++) {
-      const k = i / (n - 1), sag = Math.sin(k * Math.PI) * 0.25 * (F.bite > 0 ? 0.3 : 1);
-      la.setXYZ(i, tx + (F.x - tx) * k, ty + (wy + 0.1 - ty) * k - sag, tz + (F.y - tz) * k);
-    }
-    la.needsUpdate = true;
+    R3.fishWy = wy;
+    aimFishLine(t);
   }
   for (const k of MOVING_KINDS) flush(R3[k]);
   // 플레이어와 가까운 모닥불·횃불·용암에 불빛 놓기
@@ -5245,11 +5347,19 @@ function updateSky(dt) {
   R3.sun.intensity *= 1 - k2;
   R3.hemi.color.lerp(S.clight, k2); R3.hemi.groundColor.lerp(_c2.set('#2a2630'), k2);
   R3.hemi.intensity += (L.sky - R3.hemi.intensity) * k2;
-  fog.near = C.FOG_NEAR + (C.CAMERA_DIST + L.fog[0] - C.FOG_NEAR) * k2;   // 카메라에서 잰 거리라서 카메라 거리를 더해요
-  fog.far = C.FOG_FAR + (C.CAMERA_DIST + L.fog[1] - C.FOG_FAR) * k2;
+  // 안개 거리는 카메라에서 재요: 3인칭은 땅속 안개 거리에 카메라 거리를 더하고, 1인칭은 눈이 곧 카메라예요
+  const fn = cam.fp ? C.FP.fogNear : C.FOG_NEAR, ff = cam.fp ? C.FP.fogFar : C.FOG_FAR, cd = cam.fp ? 0 : C.CAMERA_DIST;
+  fog.near = fn + (cd + L.fog[0] - fn) * k2;
+  fog.far = ff + (cd + L.fog[1] - ff) * k2;
   R3.scene.background.copy(fog.color);
   // 땅속에서는 잘라 낸 바위 속(그릴 면이 없는 곳)으로 배경이 보여서, 배경도 단면 색으로 칠해요
-  if (G.under) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);
+  //  (1인칭은 잘라 내지 않으니 하늘과 땅속 안개 색 그대로예요: 파 내려온 구멍으로 하늘이 보여요)
+  if (G.under && !cam.fp) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);
+  // 1인칭으로 물속에 잠기면 물빛 안개가 끼어요 (3인칭은 물 면 너머로 물속을 내려다봐요)
+  if (cam.fp && R3.eyeZ != null && R3.eyeZ < C.WATER_Y && waterUnder(p)) {
+    fog.color.set(C.FP.waterFog).multiplyScalar(0.35 + 0.65 * d); fog.near = 0.3; fog.far = C.FP.waterFar;
+    R3.scene.background.copy(fog.color);
+  }
 }
 
 // 땅속 창으로 잘려 나가는 자리인지 (그 자리 물건·풀·동물은 안 그려요)
@@ -5342,6 +5452,12 @@ function placeCharacters(t) {
     if (pp.tool) { pp.tool.rotation.x = C.HOLD_TILT; pp.grip.add(pp.tool); }
     pp.heldId = hid;
   }
+  // 1인칭: 내 몸은 안 보이지만 그림자는 그대로 땅에 져요 (색과 깊이를 안 쓰고 그림자만 그려요)
+  const ghostKey = cam.fp + ':' + hid;
+  if (pp.ghostKey !== ghostKey) {
+    pp.ghostKey = ghostKey;
+    pm.traverse(o => { if (o.isMesh) { o.material.colorWrite = !cam.fp; o.material.depthWrite = !cam.fp; } });
+  }
   // 오른팔 자세: 휘두르는 중이면 위에서 앞으로 내리치고, 평소에는 팔을 내린 채 걷는 대로 흔들어요 (낚시 중에는 낚싯대를 조금 들어요)
   const arm = pp.arms[0], el = arm.userData.elbow;
   if (G.swingT > 0) {
@@ -5382,17 +5498,30 @@ function draw(now) {
   const { renderer, camera, sun, scene } = R3, t = now / 1000;
   const dt = Math.min(0.1, R3.lastT === undefined ? 0 : t - R3.lastT); R3.lastT = t;
 
-  // 화면 크기가 바뀌면 3D 그림 크기도 맞춰요 (짧은 쪽 화각을 CAMERA_FOV로 맞춰서 세로 화면에서도 넓게 보여요)
+  // 화면 크기가 바뀌면 3D 그림 크기도 맞춰요. 그림 크기(짧은 쪽 VIEW_PIXELS점)는 1인칭과 3인칭이 똑같아요
+  const fp = cam.fp;
   if (R3.rw !== RW || R3.rh !== RH) {
     R3.rw = RW; R3.rh = RH;
     renderer.setSize(RW, RH, false);
-    camera.aspect = RW / RH;
-    const half = Math.tan(C.CAMERA_FOV * Math.PI / 360);
-    camera.fov = camera.aspect < 1 ? Math.atan(half / camera.aspect) * 360 / Math.PI : C.CAMERA_FOV;
-    camera.updateProjectionMatrix();
     R3.post.rt.setSize(RW, RH);
     R3.post.mat.uniforms.uRes.value.set(RW, RH);
-    R3.post.mat.uniforms.uNear.value = camera.near; R3.post.mat.uniforms.uFar.value = camera.far;
+    R3.fp = null;   // 화각도 다시 맞춰요
+  }
+  // 화각: 짧은 쪽을 정해진 각도로 맞춰서 세로 화면에서도 넓게 보여요 (1인칭은 긴 쪽이 너무 넓어지지 않게)
+  if (R3.fp !== fp) {
+    R3.fp = fp;
+    camera.aspect = RW / RH;
+    const fov = fp ? C.FP.fov : C.CAMERA_FOV, deg = a => a * 360 / Math.PI;
+    let v = camera.aspect < 1 ? deg(Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect)) : fov;
+    if (fp) v = Math.min(v, camera.aspect < 1 ? C.FP.fovMax : deg(Math.atan(Math.tan(C.FP.fovMax * Math.PI / 360) / camera.aspect)));
+    camera.fov = v;
+    camera.near = fp ? C.FP.near : 0.5;   // 1인칭은 눈앞 가까운 것까지 그려요
+    camera.updateProjectionMatrix();
+    const pu = R3.post.mat.uniforms;
+    pu.uNear.value = camera.near; pu.uFar.value = camera.far;
+    // 흐림: 3인칭은 플레이어 둘레만 또렷한 미니어처, 1인칭은 가까운 곳이 또렷하고 먼 곳이 흐려요
+    pu.uSharp.value = fp ? C.FP.focusSharp : C.POST.focusSharp; pu.uRange.value = fp ? C.FP.focusRange : C.POST.focusRange;
+    R3.objSig = null; R3.grassKey = null; R3.cutY = null;   // 땅속 창(3인칭만)이 바뀌니 물건과 풀도 다시 놓아요
   }
 
   // 새 게임이 되면 땅 조각과 물건을 모두 새로 만들어요
@@ -5416,18 +5545,31 @@ function draw(now) {
   const gu = p.vz === 0 || p.inWater ? p.z : groundUnder(p), gz = Number.isFinite(gu) ? Math.max(gu, p.z - 8) : p.z;
   R3.camY = R3.camY === null ? gz : R3.camY + (gz - R3.camY) * 0.08;
   const cy = R3.camY;
-  camera.position.set(p.x + Math.sin(yaw) * hd, cy + Math.sin(pitch) * C.CAMERA_DIST, p.y + Math.cos(yaw) * hd);
-  camera.lookAt(p.x, cy + 0.4, p.y);
+  const fx = -Math.sin(yaw), fy = -Math.cos(yaw);   // 카메라가 바라보는 옆 방향 (맵 x, y)
+  if (fp) {
+    // 1인칭: 주인공 눈 자리에서 yaw 쪽을 보고, look만큼 올려다보거나 내려다봐요
+    //  눈 높이는 점프할 때는 그대로 따라가고, 턱을 오를 때는 부드럽게 따라가요 (가루눈에 파묻히면 낮아져요)
+    const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0, want = p.z - sink + C.FP.eye;
+    R3.eyeZ = R3.eyeZ == null || p.vz !== 0 || Math.abs(want - R3.eyeZ) > 2 ? want : R3.eyeZ + (want - R3.eyeZ) * Math.min(1, dt * 14);
+    const look = cam.look * Math.PI / 180;
+    camera.position.set(p.x, R3.eyeZ, p.y);
+    camera.lookAt(p.x + fx * Math.cos(look), R3.eyeZ + Math.sin(look), p.y + fy * Math.cos(look));
+  } else {
+    R3.eyeZ = null;
+    camera.position.set(p.x + Math.sin(yaw) * hd, cy + Math.sin(pitch) * C.CAMERA_DIST, p.y + Math.cos(yaw) * hd);
+    camera.lookAt(p.x, cy + 0.4, p.y);
+  }
   // 해(밤에는 달): 세상에 고정이라 카메라를 돌리면 그림자도 같이 돌아 보여요. 하루 동안 하늘을 가로질러요
-  const sd = sunDirection();
-  sun.position.set(p.x + sd.x, cy + sd.y, p.y + sd.z);
-  sun.target.position.set(p.x, cy, p.y);
+  //  그림자는 플레이어 둘레 네모 안에만 그려요. 1인칭은 멀리 앞이 보이니 그 네모를 바라보는 쪽으로 옮겨요
+  const sd = sunDirection(), ahead = fp ? C.FP.shadowAhead : 0, sx = p.x + fx * ahead, sy = p.y + fy * ahead;
+  sun.position.set(sx + sd.x, cy + sd.y, sy + sd.z);
+  sun.target.position.set(sx, cy, sy);
   R3.glow.position.set(p.x, p.z + 1.3, p.y);
-  SEE_PLAYER.value.set(p.x, p.z, p.y);
+  SEE_PLAYER.value.set(p.x, fp ? -999 : p.z, p.y);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 3인칭만
   // 땅속: 플레이어 둘레(둥근 창)의 발보다 cutHeight 위를 잘라 내요 (높이가 바뀌면 천천히 따라가요)
   //  얕을 때는 창이 작아서 둘레 땅 위 세상이 그대로 보이고, 깊을수록 창이 넓어져요
   sun.castShadow = (R3.sky.wide || 0) < 0.9;   // 들어온 구멍으로만 햇빛이 들게 그림자는 거의 캄캄해질 때까지 켜 둬요
-  if (G.under) {
+  if (G.under && !fp) {   // 1인칭은 눈이 땅속에 있어서 잘라 내지 않아요
     const want = p.z + TR.cutHeight;
     R3.cutY = R3.cutY === null ? want : R3.cutY + (want - R3.cutY) * Math.min(1, dt * 6);
     R3.cutPlane.constant = R3.cutY;
@@ -5439,9 +5581,11 @@ function draw(now) {
   camera.updateMatrixWorld();
   CUT_Y.value = R3.cutY ?? 1e6;
   const pu = R3.post.mat.uniforms;
-  pu.uCapOn.value = G.under ? 1 : 0; pu.uCamPos.value.copy(camera.position);
+  pu.uCapOn.value = G.under && !fp ? 1 : 0; pu.uCamPos.value.copy(camera.position);
   pu.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-  R3.post.mat.uniforms.uFocus.value = camera.position.distanceTo(_sv.set(p.x, p.z + 0.5, p.y));
+  pu.uFocus.value = fp ? 0 : camera.position.distanceTo(_sv.set(p.x, p.z + 0.5, p.y));   // 초점: 3인칭은 플레이어, 1인칭은 눈앞
+  placeViewModel(t, camera);
+  if (fp && G.fish) aimFishLine(t);
   placeAtmosphere(t, dt, fires);
 
   // 행동 대상 표시
@@ -5465,6 +5609,14 @@ function draw(now) {
   // 3D 세상은 그림판에 먼저 그리고, 색 보정을 입혀서 화면에 옮겨요
   renderer.setRenderTarget(R3.post.rt);
   renderer.render(scene, camera);
+  // 1인칭 손은 세상 위에 덧그려요: 깊이를 맨 앞 아주 좁은 칸에만 적어서 벽에 파묻히지 않고,
+  //  세상의 깊이는 그대로 남아서 테두리·흐림·색 보정을 3인칭과 똑같이 받아요
+  if (R3.vm.root.visible) {
+    const gl = renderer.getContext();
+    renderer.autoClear = false; gl.depthRange(0, 0.002);
+    renderer.render(R3.vm.scene, camera);
+    gl.depthRange(0, 1); renderer.autoClear = true;
+  }
   renderer.setRenderTarget(null);
   renderer.render(R3.post.scene, R3.post.cam);
 }
@@ -5680,9 +5832,24 @@ function updateHUD() {
   const h = G.bag[G.hand], eq = h ? iconHTML(h.id) + '장비' : '장비';
   if (equipBtn.dataset.html !== eq) { equipBtn.innerHTML = eq; equipBtn.dataset.html = eq; }
   if (mode !== 'play') equipPop.classList.remove('on');
+  // 시점 버튼 글자와 1인칭 조준점
+  const vl = cam.fp ? '1인칭' : '3인칭';
+  if (viewBtn.textContent !== vl) viewBtn.textContent = vl;
+  $('hud').classList.toggle('fp', cam.fp);
   const t = G.target;
   actionBtn.textContent = t ? t.label : '행동';
   actionBtn.classList.toggle('dim', !t || !t.ok);
+}
+
+// 시점 바꾸기: 3인칭(위에서 내려다보기) ↔ 1인칭(주인공 눈으로 보기). 바라보는 옆 방향(yaw)은 그대로 이어져요
+const viewBtn = $('viewBtn');
+function toggleView() {
+  if (mode !== 'play') return;
+  cam.fp = !cam.fp;
+  if (cam.fp) cam.look = C.FP.lookStart;   // 1인칭으로 들어갈 때는 살짝 아래를 봐요
+  endCamDrag();
+  toast(cam.fp ? '1인칭 시점' : '3인칭 시점');
+  updateHUD();
 }
 
 // 다쳤을 때 화면이 잠깐 빨개져요
@@ -5820,6 +5987,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && (k === 'i' || k === 'b' || k === 'tab')) openBag();
   if (!e.repeat && k >= '0' && k <= '9') useQuickSlot((Number(k) + 9) % 10);   // 1~9, 0 = 빠른 슬롯 1~10번
   if (!e.repeat && k === 't') cycleHand();                                     // 손에 들 도구 바꾸기
+  if (!e.repeat && k === 'v') toggleView();                                    // 1인칭 ↔ 3인칭
 });
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -5836,9 +6004,11 @@ window.addEventListener('blur', () => {
 // 카메라 돌리기: 화면 오른쪽(버튼 말고 빈 곳)을 끌면 돌아요
 //  옆으로 끌면 플레이어 둘레를 돌고, 위아래로 끌면 내려다보는 각도가 바뀌어요
 const camDrag = { id: null, x: 0, y: 0 };
+//  1인칭에서는 옆으로 끌면 고개를 돌리고, 위아래로 끌면 올려다보고 내려다봐요 (아래로 끌면 아래를 봐요: 3인칭과 같은 느낌)
 function turnCamera(dYaw, dPitch) {
   cam.yaw = ((cam.yaw + dYaw) % 360 + 360) % 360;
-  cam.pitch = clamp(cam.pitch + dPitch, C.CAMERA_PITCH_MIN, C.CAMERA_PITCH_MAX);
+  if (cam.fp) cam.look = clamp(cam.look - dPitch, C.FP.lookMin, C.FP.lookMax);
+  else cam.pitch = clamp(cam.pitch + dPitch, C.CAMERA_PITCH_MIN, C.CAMERA_PITCH_MAX);
 }
 function endCamDrag() { camDrag.id = null; }
 canvas.addEventListener('pointerdown', e => {
@@ -5850,7 +6020,8 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerId !== camDrag.id) return;
   const dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
   camDrag.x = e.clientX; camDrag.y = e.clientY;
-  turnCamera(-dx * C.CAMERA_DRAG_SPEED, dy * C.CAMERA_DRAG_SPEED);   // 오른쪽으로 끌면 세상이 오른쪽으로 돌아요
+  const sp = cam.fp ? C.FP.dragSpeed : C.CAMERA_DRAG_SPEED;
+  turnCamera(-dx * sp, dy * sp);   // 오른쪽으로 끌면 세상이 오른쪽으로 돌아요 (1인칭은 오른쪽을 봐요)
 });
 canvas.addEventListener('pointerup', e => { if (e.pointerId === camDrag.id) endCamDrag(); });
 canvas.addEventListener('pointercancel', e => { if (e.pointerId === camDrag.id) endCamDrag(); });
@@ -5914,6 +6085,7 @@ $('runBtn').addEventListener('click', () => {
 $('musicBtn').addEventListener('click', toggleMusic);
 $('bagBtn').addEventListener('click', () => { if (mode === 'play') openBag(); });
 $('equipBtn').addEventListener('click', toggleEquip);
+viewBtn.addEventListener('click', toggleView);
 $('closeBagBtn').addEventListener('click', closeBag);
 $('closeChestBtn').addEventListener('click', closeChest);
 $('newBtn').addEventListener('click', startNew);
@@ -5949,13 +6121,17 @@ function update(dt) {
     const yaw = cam.yaw * Math.PI / 180, cs = Math.cos(yaw), sn = Math.sin(yaw);
     const wx = m.x * cs + m.y * sn, wy = m.y * cs - m.x * sn;
     const speed = Math.min(1, len) * C.PLAYER_SPEED * (p.inWater ? C.WATER_SPEED_MULT : lavaAt(p.x, p.y, p.z) ? C.LAVA_SPEED_MULT : standingOn(p) === 'n' ? C.POWDER_SPEED_MULT : sprinting ? C.SPRINT_MULT : 1) * dt;
-    p.fx = wx / len; p.fy = wy / len;
+    const mx = wx / len, my = wy / len;
+    if (!cam.fp) { p.fx = mx; p.fy = my; }   // 3인칭: 가는 쪽을 봐요 (1인칭은 아래에서 보는 쪽으로)
     const ox = p.x, oy = p.y;
-    movePlayer(p, p.fx * speed, p.fy * speed);
+    movePlayer(p, mx * speed, my * speed);
     const moved = Math.hypot(p.x - ox, p.y - oy);
     if (p.inWater) exhaust(C.EXHAUST.swim * moved);
     else if (sprinting) exhaust(C.EXHAUST.sprint * moved);
   }
+
+  // 1인칭: 몸은 늘 눈이 보는 쪽을 봐요 (옆걸음질·뒷걸음질을 해도 앞에 있는 것을 줍고 파요)
+  if (cam.fp && G.sleepT <= 0) { const yaw = cam.yaw * Math.PI / 180; p.fx = -Math.sin(yaw); p.fy = -Math.cos(yaw); }
 
   // 점프와 떨어지기 (높이 계산은 js/world.js)
   updatePlayerHeight(dt, jumpHeld(), sprinting);
