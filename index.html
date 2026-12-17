@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>숲속 모닥불</title><meta name="robots" content="noindex, nofollow">
+<title>숲속 모닥불</title>
+<meta name="robots" content="noindex, nofollow">
 <meta name="claude:search" content="3D 세상을 도트 그림처럼 그린 쿼터뷰(비스듬한 대각선 위에서 내려다보는) 생존 게임이에요. 가을 숲에 해가 만드는 그림자와 옅은 보랏빛 안개가 깔려 있어요. 숲에서 나뭇가지와 돌을 모아 도구, 모닥불, 나무 상자, 가죽 옷을 만들고, 토끼와 사슴을 사냥해 구워 먹으며 배고픔과 체력을 관리해요. 베어 낸 나무와 딴 열매는 시간이 지나면 다시 자라요. 휴대폰 터치 조이스틱과 키보드로 플레이해요.">
 <meta name="theme-color" content="#1d2b1a">
 <style>
@@ -260,7 +261,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <h1>숲속 모닥불</h1>
     <div class="deco" id="deco"></div>
     <p><b>목표</b> 숲에서 재료를 모아 도구를 만들고, 사냥해 구워 먹으며 최대한 오래 살아남으세요.</p>
-    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)으로 바꿀 수 있고, 땅굴 속에서는 캐릭터 뒤에서 보기도 고를 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
+    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)으로 바꿀 수 있고, 땅굴 속에서는 캐릭터 뒤에서 보기도 고를 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
     <div class="diffPick" id="diffPick">
       <button data-d="easy">쉬움</button><button data-d="normal" class="on">보통</button><button data-d="hard">어려움</button>
     </div>
@@ -365,7 +366,7 @@ const CONFIG = {
   //  캐릭터 등 뒤 비스듬히 위에서 내려다봐요. 조작은 1인칭과 같아요: 화면 오른쪽을 끌어 둘러보고, 몸은 늘 보는 쪽을 봐요
   //  카메라와 캐릭터 사이의 땅은 캐릭터 조금 앞(cutAhead)까지 잘라 내고 그려요 (잘린 면은 캄캄한 바위 단면), 앞쪽 굴 위 땅은 점점이 비쳐요
   BACK: {
-    depthIn: 2, depthOut: 1.6,   // 처음 땅보다 depthIn칸 넘게 내려가면 고를 수 있고, depthOut칸보다 올라오면 원래 3인칭으로 돌아가요
+    depthIn: 2, depthOut: 0.6,   // 처음 땅보다 depthIn칸 넘게 내려가면 고를 수 있고, depthOut칸보다 올라오면 원래 3인칭으로 돌아가요 (위로 파서 나올 때 거의 땅 위까지 그대로)
     dist: 9,                 // 캐릭터 뒤 거리 (칸)
     pivot: 1.2,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
     lookStart: -35,          // 고를 때 내려다보는 각도 (도, 음수 = 아래)
@@ -733,8 +734,8 @@ const CONFIG = {
   //  hits = 다 파는 데 필요한 횟수, hand = 맨손으로도 파져요, tier = 필요한 곡괭이 등급 (0 나무, 1 돌, 2 구리, 3 철)
   //  gives = 나오는 것, per = 이만큼 파낼 때마다 1개 (한 번에 최대 3개), xp = 1개마다 경험치
   DIG: {
-    top:     { name: '흙',         hand: true, hits: 2 },
-    dirt:    { name: '흙',         hand: true, hits: 2 },
+    top:     { name: '흙',         hand: true, hits: 2, gives: 'dirt', per: 8 },
+    dirt:    { name: '흙',         hand: true, hits: 2, gives: 'dirt', per: 8 },
     sand:    { name: '모래',       hand: true, hits: 2 },
     gravel:  { name: '자갈',       hand: true, hits: 2 },
     stone:   { name: '돌',         tier: 0, hits: 3, gives: 'stone', per: 10 },
@@ -743,13 +744,23 @@ const CONFIG = {
     iron:    { name: '철 광석',    tier: 2, hits: 6, gives: 'ironOre',   per: 5, xp: 2 },
     diamond: { name: '다이아몬드', tier: 3, hits: 8, gives: 'diamond',   per: 5, xp: 4 },
     bedrock: { name: '바닥 암반',  never: true },
+    soil:    { name: '쌓은 흙',    hand: true, hits: 2, gives: 'dirt', per: 4 },    // 발밑에 쌓은 흙 (다시 파면 흙이 나와요)
+    rubble:  { name: '쌓은 돌',    hand: true, hits: 3, gives: 'stone', per: 4 },   // 발밑에 쌓은 돌 조각 (맨손으로도 파져요, 다시 파면 돌이 나와요)
   },
   // 파는 너비는 어깨 너비(약 0.46칸)의 2배쯤: 굵기(반지름) 0.45 → 너비 0.9칸
   DIG_REACH: 0.75,           // 앞으로 팔 때: 몸 앞 이만큼(칸) 떨어진 곳을 파요
   DIG_RADIUS: 0.45,          // 앞으로 팔 때: 다 파낸 굴의 굵기 (반지름, 칸)
+  DIG_HEADROOM: 2.25,        // 앞으로 팔 때: 굴 천장 높이 (발에서, 칸). 몸(1.3칸)보다 높아서 굴 속에서도 점프할 수 있어요
   // 아래로 팔 때: 몸 앞 near칸·높이 nearH 에서 far칸·높이 farH 까지 비스듬한 막대를 위로 up만큼 늘이고, 굵기 r로 감싸요
   //  (옆으로는 좁고 몸이 들어갈 만큼 높아요. 한 번에 약 0.55칸 내려가는 비탈길이라 걸어서 다시 올라올 수 있어요)
-  DIG_DOWN: { near: 0.3, nearH: 0.25, far: 1.1, farH: -0.3, up: 0.75, r: 0.45 },
+  //  (천장은 발에서 nearH + r + up = 2.25칸: 굴 속에서도 점프할 수 있어요)
+  DIG_DOWN: { near: 0.3, nearH: 0.25, far: 1.1, farH: -0.3, up: 1.55, r: 0.45 },
+  // 위로 팔 때: 1인칭이나 '뒤에서' 시점으로 look도 넘게 올려다보고 파면, 발 앞에서 앞쪽 위로 비스듬한 오르막을 파요
+  //  바닥은 발 높이에서 시작해 한 번에 약 0.6칸 올라가요 (걸어서나 점프로 올라가요). 천장은 발에서 2.1칸 넘게 높아요
+  DIG_UP: { look: 20, near: 0.2, nearH: 0.45, far: 1.0, farH: 1.05, up: 1.2, r: 0.45 },
+  // 흙·돌 쌓기: 빠른 슬롯이나 가방에서 흙·돌을 쓰면 발밑에 둥그스름하게 깔려서 1개마다 rise칸 올라서요
+  //  r = 깔리는 더미의 둥근 굵기 (클수록 넓고 낮게 퍼져요), spread = 더미를 옆으로 늘이는 길이 (반쯤, 방향은 무작위)
+  PILE: { rise: 0.4, r: 0.75, spread: 0.2 },
   DIG_START: 0.35,           // 첫 번에 파이는 크기 (다 팠을 때의 몇 배). 칠수록 다 판 크기까지 커져요
   // 가방
   BAG_SLOTS: 36,                 // 가방 칸 수
@@ -849,7 +860,8 @@ const MAP = [
 // 아이템 정보 (이름, 아이콘 그림 이름(js/sprites.js), 쓰임새)
 const ITEMS = {
   stick:      { name: '나뭇가지', icon: 'stick' },
-  stone:      { name: '돌',       icon: 'stone' },
+  stone:      { name: '돌',       icon: 'stone', pile: 'c' },   // pile = 쓰면 발밑에 쌓아요 (CONFIG.PILE), 'c'는 돌 조각
+  dirt:       { name: '흙',       icon: 'dirt', pile: 'e' },    // 'e'는 흙
   log:        { name: '통나무',   icon: 'log' },
   berry:      { name: '열매',     icon: 'berry', food: 'BERRY' },
   rawMeat:    { name: '날고기',   icon: 'meat', food: 'RAW_MEAT' },
@@ -1361,6 +1373,25 @@ const SPRITES = {
     '....sSSSSSSs....',
     '....ssSSSSss....',
     '.....ssssss.....',
+    '................',
+    '................',
+    '................',
+  ] },
+  // 흙 한 줌: 둥그스름한 흙더미 (돌 그림과 같은 크기)
+  dirt: { w: 16, h: 16, rows: [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '.......wxw......',
+    '.....wxyxxw.....',
+    '....wxyxxwxw....',
+    '...wxxxwxxxxw...',
+    '...wwxxxxwxxw...',
+    '....wwwwwwww....',
     '................',
     '................',
     '................',
@@ -2058,7 +2089,7 @@ function loadSave() {
     g.crops = data.crops || {};
     g.hand = data.hand ?? -1;
     g.strokes = (data.strokes || []).map(([t, ax, ay, az, bx, by, bz, r, h]) => h ? { t, a: [ax, ay, az], b: [bx, by, bz], r, h } : { t, a: [ax, ay, az], b: [bx, by, bz], r });
-    g.fillCount = g.strokes.filter(s => s.t === 'f').length;
+    g.fillCount = g.strokes.filter(s => FILL_MAT[s.t]).length;   // 채운 자리 수 (무너진 자갈·쌓은 흙·돌)
     if (data.v < 7) { g.player.z = null; leaveOldCaves(g, data); }   // 층으로 나뉜 지하가 있던 저장
     if (data.v >= 4) g.bag = data.bag.slice(0, C.BAG_SLOTS).concat(emptyBag()).slice(0, C.BAG_SLOTS);
     else upgradeToSlots(g, Object.assign(emptyInventory(), data.inv));   // 예전 저장: 칸 가방으로 바꿔요
@@ -2364,7 +2395,7 @@ const GK = Math.round((TR.zMax - TR.zMin) / VOX);                   // 높이 �
 const CW = 32, CH = 16;                                              // 땅 조각 하나의 격자 칸 수 (가로세로 16칸, 높이 8칸)
 const NCX = Math.ceil(GW / CW), NCY = Math.ceil(GH / CW), NCZ = Math.ceil(GK / CH);
 // 땅의 재료
-const MAT = { air: 0, top: 1, dirt: 2, sand: 3, stone: 4, gravel: 5, coal: 6, copper: 7, iron: 8, diamond: 9, bedrock: 10 };
+const MAT = { air: 0, top: 1, dirt: 2, sand: 3, stone: 4, gravel: 5, coal: 6, copper: 7, iron: 8, diamond: 9, bedrock: 10, soil: 11, rubble: 12 };
 const MAT_NAMES = Object.keys(MAT);
 
 // ---------- 3D 무작위 (같은 자리면 늘 같은 값) ----------
@@ -2465,9 +2496,11 @@ function baseDensity(i, j, k) {
 }
 
 // ---------- 파낸 자리 (G.strokes) ----------
-//  { t: 'd' 파냄 | 'f' 채움(자갈이 무너짐), a: [x, y, z], b: [x, y, z], r, h }
+//  { t: 'd' 파냄 | 'f' 채움(자갈이 무너짐) | 'e' 쌓은 흙 | 'c' 쌓은 돌 조각, a: [x, y, z], b: [x, y, z], r, h }
 //   a에서 b까지 이은 막대를 둥글게 감싼 모양(캡슐)이에요. 굵기 r. 비스듬하면 비탈길이 돼요
 //   h가 있으면 그 막대를 위로 h만큼 늘인 판을 감싸요 (옆으로는 좁고 위아래로 긴 굴: 몸이 들어갈 높이)
+// 채우는 기록의 종류 → 그 안의 땅 재료 이름 ('d'는 파내는 기록이라 없어요)
+const FILL_MAT = { f: 'gravel', e: 'soil', c: 'rubble' };
 function strokeSDF(s, x, y, z) {
   const [ax, ay, az] = s.a, [bx, by, bz] = s.b, ux = bx - ax, uy = by - ay, uz = bz - az, h = s.h || 0;
   const L = ux * ux + uy * uy + uz * uz, qx = x - ax, qy = y - ay, qz = z - az;
@@ -2487,7 +2520,7 @@ function strokeBox(s) {   // 영향을 받는 격자 범위 (한 칸 더 넉넉�
 function isBedrock(i, j, k) { return zOfK(k) < TR.bottom + 0.8 && pitField(i * VOX, j * VOX) >= 0; }
 function strokeValue(s, i, j, k, d) {
   const v = strokeSDF(s, i * VOX, j * VOX, zOfK(k));
-  if (s.t === 'f') return Math.max(d, -v);
+  if (FILL_MAT[s.t]) return Math.max(d, -v);
   if (isBedrock(i, j, k)) return d;   // 바닥 암반은 안 파져요
   return Math.min(d, v);
 }
@@ -2566,6 +2599,17 @@ function densityAt(x, y, z) {
   return L(L(c00, c10, ty), L(c01, c11, ty), tz);
 }
 function solidAt(x, y, z) { return densityAt(x, y, z) > 0; }
+// 채우는 기록 s를 더하면 (x, y, z)의 밀도가 얼마가 될지 미리 계산해요 (아직 더하지 않고)
+//  땅은 0.5칸 간격 점의 값을 섞어서 만들어서, 둥근 더미 꼭대기가 점 사이에 오면 조금 낮아져요. 그만큼 미리 맞추려고 써요
+function densityWith(s, x, y, z) {
+  const fx = x / VOX, fy = y / VOX, fz = (z - TR.zMin) / VOX;
+  const i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz), tx = fx - i, ty = fy - j, tz = fz - k;
+  const g = (a, b, c) => Math.max(densityGrid(a, b, c), -strokeSDF(s, a * VOX, b * VOX, zOfK(c)));
+  const L = (a, b, t) => a + (b - a) * t;
+  const c00 = L(g(i, j, k), g(i + 1, j, k), tx), c10 = L(g(i, j + 1, k), g(i + 1, j + 1, k), tx);
+  const c01 = L(g(i, j, k + 1), g(i + 1, j, k + 1), tx), c11 = L(g(i, j + 1, k + 1), g(i + 1, j + 1, k + 1), tx);
+  return L(L(c00, c10, ty), L(c01, c11, ty), tz);
+}
 // (x, y)에서 높이 z부터 아래로 내려가며 처음 만나는 땅 겉면 높이. 끝까지 없으면 -Infinity (바닥 없는 구덩이)
 function groundBelow(x, y, z) {
   let d0 = densityAt(x, y, z);
@@ -2585,7 +2629,10 @@ function surfaceTop(x, y) {
   const hit = TOP_CACHE.get(key);
   if (hit && hit[0] === terrainVer) return hit[1];
   if (TOP_CACHE.size > 50000) TOP_CACHE.clear();
-  const v = groundBelow(x, y, surfaceH(x, y) + 0.6);
+  // 발밑에 쌓은 흙·돌 더미가 높으면 그 꼭대기부터 찾아요
+  let z0 = surfaceH(x, y) + 0.6;
+  if (G && G.fillCount) for (let n = 0; n < 80 && densityAt(x, y, z0) > 0; n++) z0 += 0.5;
+  const v = groundBelow(x, y, z0);
   TOP_CACHE.set(key, [terrainVer, v]);
   return v;
 }
@@ -2597,17 +2644,23 @@ function subsoil(x, y) {   // 겉 바로 아래 흙 대신 무엇이 있는지 (
   const b = biomeAt(Math.floor(x), Math.floor(y));
   return b === 'desert' ? MAT.sand : b === 'mountain' && worldHeight(Math.floor(x), Math.floor(y)) > 1.5 ? MAT.stone : MAT.dirt;
 }
-function inFill(x, y, z) {   // 무너진 자갈 속인지
+// 채운 자리(무너진 자갈·쌓은 흙·쌓은 돌) 속이면 그 기록의 종류('f'·'e'·'c'), 아니면 null
+//  only를 주면 그 종류만 봐요 (예: inFill(x, y, z, 'f') = 무너진 자갈 속인지)
+function inFill(x, y, z, only) {
   for (let n = G.strokes.length - 1; n >= 0 && n >= G.strokes.length - 400; n--) {
     const s = G.strokes[n];
-    if (s.t === 'f' && strokeSDF(s, x, y, z) < 0.15) return true;
+    if (s.t === 'd' || (only && s.t !== only)) continue;
+    // 쌓은 흙·돌 더미는 둥근 덩어리의 윗부분만 쌓은 것이에요 (아랫부분은 원래 땅이라 원래 재료 그대로)
+    if (s.t !== 'f' && z < s.a[2] + s.r - C.PILE.rise - 0.15) continue;
+    if (strokeSDF(s, x, y, z) < 0.15) return s.t;
   }
-  return false;
+  return null;
 }
 function matAt(x, y, z) {
   if (z < TR.bottom + 0.8 && pitField(x, y) >= 0) return MAT.bedrock;
   const hs = surfaceH(x, y), depth = hs - z;
-  if (G && G.fillCount && inFill(x, y, z)) return MAT.gravel;
+  const fill = G && G.fillCount ? inFill(x, y, z) : null;
+  if (fill) return MAT[FILL_MAT[fill]];
   if (depth < TR.topDepth) return MAT.top;
   if (depth < TR.dirtDepth + (smoothNoise(x, y, 5, 320) - 0.5) * 1.2) return subsoil(x, y);
   if (z > TR.deep && noise3(x / 4, y / 4, z / 3, 330) > TR.gravel) return MAT.gravel;
@@ -2647,7 +2700,7 @@ function addStroke(s) {
   // 같은 자리를 더 크게 파면 앞의 기록을 바꿔요 (저장이 너무 커지지 않게)
   if (last && last.t === s.t && last.r <= s.r && (last.h || 0) <= (s.h || 0) && last.a.join() === s.a.join() && last.b.join() === s.b.join()) G.strokes[G.strokes.length - 1] = s;
   else G.strokes.push(s);
-  if (s.t === 'f') G.fillCount = (G.fillCount || 0) + 1;
+  if (FILL_MAT[s.t]) G.fillCount = (G.fillCount || 0) + 1;
   indexStroke(G.strokes.length - 1);
   const [i0, i1, j0, j1, k0, k1] = strokeBox(s);
   for (const r of REC.values()) {
@@ -2804,7 +2857,7 @@ function movePlayer(p, dx, dy) {
 //  둘레를 0.25칸씩 넓혀 가며, 같은 자리에서는 낮은 곳부터 찾아요. 찾으면 true
 let rescueWait = 0;   // 빈 곳을 못 찾았으면 잠시 뒤에 다시 찾아요 (매 프레임 찾으면 느려져요)
 function rescueFromGround(p) {
-  if (!buried(p) || (G.fillCount && inFill(p.x, p.y, p.z + 0.7))) return false;   // 무너진 자갈은 파내서 나와요
+  if (!buried(p) || (G.fillCount && inFill(p.x, p.y, p.z + 0.7, 'f'))) return false;   // 무너진 자갈은 파내서 나와요
   if (performance.now() < rescueWait) return false;
   const r = C.PLAYER_RADIUS, R = C.RESCUE_SEARCH;
   for (let d = 0; d <= R; d += 0.25) {
@@ -2822,12 +2875,6 @@ function rescueFromGround(p) {
     }
   }
   rescueWait = performance.now() + 1000;
-  return false;
-}
-// 머리 위가 막혔는지 (몸 둘레까지 봐요. 점프할 때 머리 가장자리가 천장에 박히지 않게)
-function headBlocked(x, y, h, r) {
-  if (solidAt(x, y, h)) return true;
-  for (const [dx, dy] of BODY_DIRS) if (solidAt(x + dx * r, y + dy * r, h)) return true;
   return false;
 }
 // 땅속에 파묻혔는지 (가슴 높이가 땅속)
@@ -2885,8 +2932,12 @@ function updatePlayerHeight(dt, wantJump, sprinting) {
   if (!onGround || p.vz > 0) {
     p.peakZ = Math.max(p.peakZ ?? p.z, p.z);
     p.vz -= C.GRAVITY * dt;
-    // 천장에 머리가 닿으면 더 못 올라가요
-    if (p.vz > 0 && headBlocked(p.x, p.y, p.z + C.BODY_HEIGHT + p.vz * dt, C.PLAYER_RADIUS)) p.vz = 0;
+    // 천장에 머리가 닿으면 더 못 올라가요: 걸을 때처럼 몸이 땅에 더 박히는 쪽으로는 못 올라가요
+    //  (굴 벽에 몸 둘레가 살짝 스치는 건 괜찮아요. 예전에는 둘레가 조금만 닿아도 점프가 멈췄어요)
+    if (p.vz > 0) {
+      const r = C.PLAYER_RADIUS, pen0 = terrainPen(p.x, p.y, p.z, r);
+      if (terrainPen(p.x, p.y, p.z + p.vz * dt, r) > Math.max(pen0, C.PEN_SLACK) + 1e-4) p.vz = 0;
+    }
     p.z += p.vz * dt;
     if (water === 'deep' && p.z <= C.SWIM_FLOAT_Z) { p.peakZ = null; p.vz = Math.max(p.vz, -3); }   // 물에 풍덩: 안 아파요
     if (p.z <= ground) {
@@ -3695,12 +3746,34 @@ function placeItem(id, slot) {
   toast(`${josa(ITEMS[id].name, '을', '를')} 놓았어요`);
 }
 
+// 흙·돌 쌓기: 발밑에 흙(돌 조각)을 둥그스름하게 깔아서 1개마다 PILE.rise칸 올라서요 (네모 블록이 아니라 낮은 더미예요)
+function pileUnder(id, slot) {
+  const p = G.player, P = C.PILE, r = C.PLAYER_RADIUS;
+  if (p.inWater) { toast('물에서는 쌓을 수 없어요'); return; }
+  if (buried(p)) { toast('파묻혀서 쌓을 수 없어요. 먼저 파내세요'); return; }
+  const top = groundUnder(p) + P.rise, z = Math.max(p.z, top);
+  // 올라선 자리에서 머리가 천장에 더 박히면 못 쌓아요
+  if (terrainPen(p.x, p.y, z, r) > Math.max(terrainPen(p.x, p.y, p.z, r), C.PEN_SLACK) + 1e-4) { toast('머리 위가 막혀서 더 쌓을 수 없어요'); return; }
+  // 둥근 덩어리의 꼭대기가 top에 오게 놓아요. 방향을 무작위로 조금 늘여서 더미마다 모양이 달라요
+  const ang = Math.random() * Math.PI * 2, ox = Math.cos(ang) * P.spread, oy = Math.sin(ang) * P.spread, cz = top - P.r;
+  const mound = dz => ({ t: ITEMS[id].pile, a: [p.x - ox, p.y - oy, cz + dz], b: [p.x + ox, p.y + oy, cz + dz], r: P.r });
+  // 땅 점 사이에서 꼭대기가 조금 낮아지는 만큼 살짝 올려서, 서는 높이가 꼭 rise칸 올라가게 맞춰요
+  let lo = 0, hi = 0.3;
+  for (let n = 0; n < 10; n++) { const m = (lo + hi) / 2; if (densityWith(mound(m), p.x, p.y, top - 0.005) > 0) hi = m; else lo = m; }
+  addStroke(mound(hi));
+  removeItem(id, 1, slot);
+  if (p.z < top) { p.z = Math.max(p.z, groundUnder(p)); p.vz = 0; p.peakZ = null; }
+  G.swingT = C.SWING_TIME;
+  G.target = findTarget();
+}
+
 // 아이템 쓰기 (slot = 가방의 몇 번 칸에서 쓰는지: 그 칸에서 먼저 빼요)
 function useItem(id, fromBag, slot) {
   const it = ITEMS[id];
   if (!count(id)) return;
   if (it.food) { eat(id, slot); if (fromBag) renderBag(); }
   else if (it.place) { if (fromBag) closeBag(); placeItem(id, slot); }
+  else if (it.pile) { pileUnder(id, slot); if (fromBag) renderBag(); }
   else if (it.tool) { holdSlot(G.hand === slot ? -1 : slot); if (fromBag) renderBag(); }
   else if (it.wear) toast('가지고만 있으면 자동으로 입어요 (덜 지쳐서 허기가 천천히 줄어요)');
   else toast('제작 재료예요');
@@ -3979,8 +4052,11 @@ function digShape() {
   const p = G.player, R = C.DIG_RADIUS, fx = p.fx, fy = p.fy;
   const at = (d, h) => [p.x + fx * d, p.y + fy * d, p.z + h];
   if (buried(p)) return { a: [p.x, p.y, p.z + 0.45], b: [p.x, p.y, p.z + 1.0], r: 0.5, self: true };   // 파묻혔으면 내 둘레를
-  // 앞으로: 몸 앞에 서 있는 기둥 (발보다 조금 아래부터 머리 위까지)
-  const fwd = { a: at(C.DIG_REACH, -0.25 + R), b: at(C.DIG_REACH, C.BODY_HEIGHT + 0.3 - R), r: R };
+  // 위로: 1인칭·'뒤에서' 시점으로 올려다보고 파면 앞쪽 위로 비스듬한 오르막 (걷거나 점프해서 올라가요)
+  const U = C.DIG_UP;
+  if (aimView() && cam.look > U.look) return { a: at(U.near, U.nearH), b: at(U.far, U.farH), r: U.r, h: U.up };
+  // 앞으로: 몸 앞에 서 있는 기둥 (발보다 조금 아래부터 점프해도 머리가 안 닿는 높이까지)
+  const fwd = { a: at(C.DIG_REACH, -0.25 + R), b: at(C.DIG_REACH, C.DIG_HEADROOM - R), r: R };
   if (p.moving && countShape(fwd).solid >= 3) return fwd;
   // 아래로: 발 앞에서 앞쪽 아래로 비스듬한 비탈길 (걸어서 다시 올라올 수 있는 기울기, 머리 위도 넉넉히)
   const D = C.DIG_DOWN;
@@ -4027,7 +4103,8 @@ function doDig() {
   for (const m in spot.counts) {
     const d = C.DIG[m];
     if (!d || !d.gives) continue;
-    const n = Math.min(3, m === 'stone' ? Math.round(spot.counts[m] / d.per) : Math.ceil(spot.counts[m] / d.per));
+    // 흙·돌은 반올림 (조금 섞인 건 안 나와요), 광물(xp가 있는 것)은 조금만 있어도 1개 나와요
+    const n = Math.min(3, d.xp ? Math.ceil(spot.counts[m] / d.per) : Math.round(spot.counts[m] / d.per));
     if (n <= 0) continue;
     addItem(d.gives, n);
     if (d.xp) addXP(d.xp * n);
@@ -4256,6 +4333,7 @@ const CAVE_PAL = {
 // 재료 색 (광물은 [진한 색, 밝은 색]을 섞어 박아요)
 const MAT_COL = {
   gravel: ['#8e8472', '#a89a84'], bedrock: ['#18161c', '#222028'],
+  soil: ['#6a4428', '#8c5e36'], rubble: ['#6a6a74', '#a2a2ac'],   // 발밑에 쌓은 흙, 쌓은 돌 조각 (알갱이처럼 섞여 보여요)
   coal: ['#18181c', '#34343a'], copper: ['#c0642a', '#e88a4a'], iron: ['#c8a888', '#ead2b8'], diamond: ['#3ad0d0', '#8af4ee'],
 };
 const CUT_COLOR = new THREE.Color('#0c0b0f');   // 땅속에서 잘라 낸 단면(위쪽 땅)의 가장 어두운 색
@@ -5963,7 +6041,7 @@ function durBar(s) {
 }
 function useLabel(id) {
   const it = ITEMS[id];
-  return it.food ? '먹기' : it.place ? '놓기' : '';
+  return it.food ? '먹기' : it.place ? '놓기' : it.pile ? '발밑에 쌓기' : '';
 }
 function renderBag() {
   const sel = G.bag[bagSel];
@@ -5972,7 +6050,7 @@ function renderBag() {
   let detail = `<p class="empty">칸을 누르면 먹기·놓기·버리기를 할 수 있어요 (${used}/${C.BAG_SLOTS}칸 사용 중)</p>`;
   if (sel) {
     const it = ITEMS[sel.id], use = it.tool ? (bagSel === G.hand ? '내려놓기' : '손에 들기') : useLabel(sel.id);
-    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요 (먼저 써요)' : ' (손에 들지 않아도 알맞은 도구를 자동으로 써요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : '제작 재료';
+    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요 (먼저 써요)' : ' (손에 들지 않아도 알맞은 도구를 자동으로 써요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : it.pile ? (C.RECIPES.some(r => r.need[sel.id]) ? '제작 재료 · ' : '') + `쓰면 발밑에 깔아서 ${C.PILE.rise}칸 올라서요` : '제작 재료';
     detail = `<div class="detail">${iconHTML(sel.id)}<div class="info">${it.name} ×${sel.n}<div class="need">${info}</div></div>` +
       (use ? `<button id="useSel">${use}</button>` : '') + `<button id="throwSel" class="sub">버리기</button></div>`;
   }
