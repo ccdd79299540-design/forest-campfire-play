@@ -383,7 +383,9 @@ const CONFIG = {
     pivot: 1.2,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
     lookStart: -35,          // 고를 때 내려다보는 각도 (도, 음수 = 아래)
     lookMin: -89, lookMax: 89,   // 내려다보고 올려다볼 수 있는 각도 (도, 90 = 바로 위·아래)
-    floorGap: 0.3,           // 올려다볼 때 카메라가 발밑 땅보다 이만큼(칸) 위에 있게 다가와요 (땅속으로 안 들어가게)
+    floorGap: 0.3,           // 올려다볼 때 카메라가 발밑 땅보다 이만큼(칸) 아래로는 안 내려가요 (땅속으로 안 들어가게). 그다음은 고개만 들어요
+    upDist: 3.5,             // 바로 위를 볼 때의 캐릭터 뒤 거리 (칸). 올려다볼수록 dist에서 이만큼까지 다가와요
+    upAim: 8,                // 올려다볼 때 카메라 고개는 캐릭터 쪽보다 이만큼(도)까지만 더 들어요 (캐릭터가 화면 아래로 안 나가게)
     ghostDist: 1.6,          // 카메라가 캐릭터에 이보다 가까워지면 캐릭터는 그림자만 그려요 (바로 위를 볼 때 캐릭터가 화면을 가리지 않게)
     xrayFade: [-5, 20],      // 굴 비쳐 보기: 이 각도(도)보다 아래를 볼 때부터 켜지기 시작해서 이만큼 더 내려다보면 다 켜져요 (올려다볼 때는 천장이 그대로 보여요)
     tilt: 6,                 // 카메라를 캐릭터 쪽보다 이만큼(도) 더 아래로 향해요 → 캐릭터가 화면에서 조금 위에 보여요 (아래쪽 버튼에 안 가리게)
@@ -710,6 +712,15 @@ const CONFIG = {
 
   // 땅 모양과 땅속: 땅은 칸(네모 블록)이 아니라 부드러운 3D 덩어리예요. 어디든 파서 내려갈 수 있어요
   //  높이(z)는 바다 높이 0이 기준이고, 아래로 갈수록 작아져요 (-12 = 땅속 12칸)
+  // 땅속 바위 도트 무늬: size = 돌덩이 크기(1칸에 몇 개, 클수록 잘아요), crack = 돌덩이 사이 틈 굵기,
+  //  layers = 가로 층 무늬 간격(1칸에 몇 층), ore = 광물이 박힌 곳에서 알갱이로 보이는 비율
+  ROCK: { size: 1.6, crack: 0.07, layers: 2.2, ore: 0.55 },
+  // 땅속에서 잘라 낸 바위 단면: light = 캐릭터 둘레 빛이 닿는 거리(칸), lamp = 그 빛 세기, ambient = 빛이 안 닿는 곳의 밝기
+  SLAB: { light: 6.5, lamp: 0.75, ambient: 0.05 },
+  // 동굴 꾸미기 (자연 동굴에만, 판 굴에는 없어요): floor·ceil = 바닥·천장 점마다 꾸밈이 생길 확률,
+  //  minCeil = 천장에 매달린 것은 바닥과 이보다(칸) 높은 천장에만, maxHang = 매달린 것의 가장 긴 길이, rootDepth = 나무뿌리는 땅 위에서 이 깊이(칸)까지
+  CAVE_DUST: { range: 12, height: 2.6, color: '#ffe2b8', opacity: 0.6 },   // 땅속 먼지: 캐릭터 둘레 range칸 안, 발에서 height칸까지 떠다녀요
+  CAVE_DECO: { floor: 0.06, ceil: 0.07, minCeil: 2.6, maxHang: 1.1, rootDepth: 9 },
   TERRAIN: {
     vox: 0.5,                // 땅을 이 간격(칸)의 점으로 기억해요 (작을수록 곱지만 휴대폰이 힘들어요)
     zMin: -40, zMax: 16,     // 땅을 그리는 가장 낮은 곳과 높은 곳
@@ -737,6 +748,7 @@ const CONFIG = {
     pit: 0.88,               // 바닥 없는 구덩이 (작을수록 많아요, 용암이 없는 깊은 곳에만)
     underIn: 1.0, underOut: 0.6,   // 처음 땅보다 underIn칸 넘게 내려가면 땅속 보기, underOut칸보다 올라오면 땅 위 보기 (드나들 때 깜빡이지 않게)
     lightStart: 0.6, lightFull: 7,   // 땅속 빛: 땅 위보다 lightStart칸 아래부터 어두워지기 시작해서 lightFull칸이면 완전히 땅속 빛이에요
+    ao: 1.6,                 // 땅속 구석 어둡기: 클수록 움푹한 곳은 어둡고 튀어나온 곳은 밝아요
     capLight: [0.4, 0.012],   // 잘라 낸 단면(머리 위 땅)의 밝기: [땅 위 가까이, 깊은 땅속]
     // 굴 비쳐 보기 (3인칭): 땅속에 들어가면 땅 위는 그대로 두고, 내 높이에 있는 굴·동굴 위쪽 땅만 점점이 비쳐서
     //  그 안의 굴과 플레이어가 보여요 (판 굴의 모양 그대로 보여서 어디까지 팠는지 알 수 있어요)
@@ -750,11 +762,11 @@ const CONFIG = {
     cutHeight: 1.05,         // 땅속 바위 단면 무늬를 발보다 이만큼 위 높이에 붙여요 (아주 깊어서 땅 위가 안 보일 때 보이는 캄캄한 바위)
     // 땅속 밝기: 깊을수록 어두워요 (sky = 은은한 빛, glow = 플레이어 둘레 희미한 빛, fog = 이 거리부터 캄캄)
     light: [
-      { sky: 0.4, glow: 4.2, fog: [7, 20] },    // 얕은 땅속
-      { sky: 0.32, glow: 3.8, fog: [6, 17] },    // 중간
-      { sky: 0.25, glow: 3.4, fog: [5, 15] },    // 깊은 땅속
+      { sky: 0.5, glow: 4.6, fog: [7, 20] },    // 얕은 땅속
+      { sky: 0.42, glow: 4.2, fog: [6, 17] },    // 중간
+      { sky: 0.36, glow: 3.9, fog: [5, 15] },    // 깊은 땅속
     ],
-    glowDist: 7,             // 플레이어 둘레 희미한 빛이 닿는 거리 (칸)
+    glowDist: 9,             // 플레이어 둘레 희미한 빛이 닿는 거리 (칸)
   },
   // 파기: 행동이 아니라 "파기" 버튼(G 키)으로 해요. 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파요
   //  work = 흙(dirt)·돌(stone)처럼 어떤 도구로든 파지고 횟수는 WORK_HITS 규칙을 따라요 (손에 든 것으로 정해져요)
@@ -785,6 +797,17 @@ const CONFIG = {
   // 위로 팔 때: 1인칭이나 '뒤에서' 시점으로 look도 넘게 올려다보고 파면, 발 앞에서 앞쪽 위로 비스듬한 오르막을 파요
   //  바닥은 발 높이에서 시작해 한 번에 약 0.6칸 올라가요 (걸어서나 점프로 올라가요). 천장은 발에서 2.1칸 넘게 높아요
   DIG_UP: { look: 20, near: 0.2, nearH: 0.45, far: 1.0, farH: 1.05, up: 1.2, r: 0.45 },
+  // 똑바로 파기: 1인칭이나 '뒤에서' 시점으로 look도 넘게 내려다보거나 올려다보고 파면 수직굴을 파요
+  //  아래로: 발밑을 depth칸 깊이로 둥글게 파서 그대로 떨어져 내려가요
+  //  위로: 손이 닿는 머리 위 천장(발에서 reach칸 안)을 rise칸 더 높여요. 올라갈 때는 굴 벽을 타요 (아래 CLIMB)
+  //  r = 굴 굵기 (반지름, 칸). 몸(0.32)보다 넉넉해야 벽에 안 걸려요
+  DIG_SHAFT: { look: 55, depth: 1.0, rise: 1.0, reach: 2.8, r: 0.55 },
+  // 굴 벽 타기: 사방이 막힌 좁은 수직굴에서 점프 버튼을 누르고 있으면 speed(칸/초)로 기어올라가요
+  //  몸 둘레 8방향 reach칸 떨어진 곳 중 sides곳이 땅이면 수직굴이에요 (옆으로 뚫린 보통 굴에서는 그냥 점프)
+  //  꼭대기에 다다라 벽이 끝나면 한 번 점프해서 올라서요
+  //  버튼을 놓으면 slide(칸/초)로 천천히 미끄러져 내려와요 (떨어져 다치지 않아요)
+  //  heights = 수직굴인지 보는 높이 (발에서, 칸). 머리 위(3칸)까지 봐서 굴 천장에 뚫은 수직굴에도 손을 뻗어 매달려요
+  CLIMB: { speed: 2.4, slide: 3, reach: 0.75, sides: 8, heights: [1.0, 1.8, 2.6, 3.0] },
   // 흙·돌 쌓기: 빠른 슬롯이나 가방에서 흙·돌을 쓰면 발밑에 둥그스름하게 깔려서 1개마다 rise칸 올라서요
   //  r = 깔리는 더미의 둥근 굵기 (클수록 넓고 낮게 퍼져요), spread = 더미를 옆으로 늘이는 길이 (반쯤, 방향은 무작위)
   PILE: { rise: 0.4, r: 0.75, spread: 0.2 },
@@ -2949,6 +2972,20 @@ function groundUnder(e) {
   return e === G.player ? Math.max(g, objectTopUnder(e.x, e.y, e.z)) : g;
 }
 
+// 사방이 막힌 좁은 수직굴 속인지: 발에서 heights만큼 위 중 한 곳이라도 가운데는 비어 있고 몸 둘레 8방향 중 sides곳이 땅이면
+//  (머리 위 높이도 봐서, 굴 천장에 뚫어 놓은 수직굴에 손을 뻗어 매달릴 수 있어요)
+const SHAFT_DIRS = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
+function inShaft(p) {
+  const K = C.CLIMB;
+  for (const h of K.heights) {
+    if (solidAt(p.x, p.y, p.z + h)) continue;
+    let n = 0;
+    for (const [dx, dy] of SHAFT_DIRS) if (solidAt(p.x + dx * K.reach, p.y + dy * K.reach, p.z + h)) n++;
+    if (n >= K.sides) return true;
+  }
+  return false;
+}
+
 // =====================================================================
 //  플레이어 높이: 점프, 중력, 떨어짐 피해
 // =====================================================================
@@ -2963,6 +3000,18 @@ function updatePlayerHeight(dt, wantJump, sprinting) {
     if (p.z <= ground) p.vz = 0;
     return;
   }
+  // 좁은 수직굴: 점프 버튼을 누르고 있으면 벽을 타고 올라가고, 놓으면 천천히 미끄러져 내려와요
+  const shaft = water !== 'deep' && inShaft(p), wasClimbing = p.climbing;
+  p.climbing = false;
+  if (!shaft && wasClimbing && wantJump) { p.vz = C.JUMP_SPEED; p.peakZ = null; }   // 꼭대기: 한 번 점프해서 올라서요
+  if (shaft && wantJump && !buried(p)) {
+    const r = C.PLAYER_RADIUS, pen0 = terrainPen(p.x, p.y, p.z, r), nz = p.z + C.CLIMB.speed * dt;
+    if (terrainPen(p.x, p.y, nz, r) <= Math.max(pen0, C.PEN_SLACK) + 1e-4) p.z = nz;   // 머리가 천장에 닿으면 멈춰요
+    p.vz = 0; p.peakZ = null; p.climbing = true;
+    exhaust(C.EXHAUST.work * dt);
+    return;
+  }
+  if (shaft && p.z > ground) { p.peakZ = null; p.vz = Math.max(p.vz, -C.CLIMB.slide); }
   // 걷다가 비탈을 내려가면 땅에 붙어서 내려가요 (통통 튀지 않게)
   if (p.vz === 0 && p.z > ground && p.z - ground < 0.35 && !wantJump) p.z = ground;
   const onGround = p.z <= ground + 0.001 && p.vz <= 0;
@@ -4115,6 +4164,20 @@ function digShape() {
   const at = (d, h) => [p.x + fx * d, p.y + fy * d, p.z + h];
   if (buried(p)) return { a: [p.x, p.y, p.z + 0.45], b: [p.x, p.y, p.z + 1.0], r: 0.5, self: true };   // 파묻혔으면 내 둘레를
   // 위로: 1인칭·'뒤에서' 시점으로 올려다보고 파면 앞쪽 위로 비스듬한 오르막 (걷거나 점프해서 올라가요)
+  // 똑바로 위·아래 (수직굴): 많이 올려다보거나 내려다보면 몸이 있는 자리 그대로 위·아래로 파요
+  const V = C.DIG_SHAFT;
+  if (aimView() && cam.look < -V.look) {
+    // 아래: 바닥이 발보다 depth칸 낮고, 위는 지금 서 있는 굴과 이어져요
+    const zc = p.z - V.depth + V.r;
+    return { a: [p.x, p.y, zc], b: [p.x, p.y, zc], r: V.r, h: Math.max(0, p.z + 0.4 - V.r - zc), shaft: 'down' };
+  }
+  if (aimView() && cam.look > V.look) {
+    // 위: 머리 위 천장(손이 닿는 reach칸 안)을 rise칸 더 높여요. 올라갈 때는 점프 버튼을 누르고 있으면 벽을 타요
+    let ceil = p.z + V.reach;
+    for (let z = p.z + C.BODY_HEIGHT; z < p.z + V.reach; z += 0.1) if (solidAt(p.x, p.y, z)) { ceil = z; break; }
+    const top = ceil + V.rise, zc = Math.max(p.z + 0.05, ceil - 1.2) + V.r;
+    return { a: [p.x, p.y, zc], b: [p.x, p.y, zc], r: V.r, h: Math.max(0, top - V.r - zc), shaft: 'up' };
+  }
   const U = C.DIG_UP;
   if (aimView() && cam.look > U.look) return { a: at(U.near, U.nearH), b: at(U.far, U.farH), r: U.r, h: U.up };
   // 앞으로: 몸 앞에 서 있는 기둥 (발보다 조금 아래부터 점프해도 머리가 안 닿는 높이까지)
@@ -4142,6 +4205,7 @@ function doDig() {
   let spot = G.digSpot;
   if (!spot || spot.key !== key) {
     const counts = countShape(s);
+    if (counts.solid < 2 && s.shaft === 'up') { toast('위쪽 땅이 손에 안 닿아요. 점프 버튼을 누르고 있으면 굴 벽을 타고 올라가요'); return; }
     if (counts.solid < 2) { toast(s.down ? '다 팠어요. 조금 앞으로 걸어간 뒤 다시 파 보세요' : '여기에는 팔 땅이 없어요'); return; }
     if (counts.solid - (counts.bedrock || 0) < 2) { toast('단단한 바닥 암반이라 더는 팔 수 없어요'); return; }
     spot = G.digSpot = { key, counts, hits: 0 };
@@ -4387,7 +4451,7 @@ const SIDE_COL = [                                     // 비탈 색 [겉 가장
 // 땅속 지역(동굴 바이옴)마다 바닥·벽·천장 색과 빛 (light = 그 지역의 은은한 빛 색, fog = 먼 곳 색)
 const CAVE_PAL = {
   earth:     { floor: '#5e4c3a', wall: '#6e5a48', ceil: '#4a3c30', light: '#d8bc98', fog: '#0a0806' },
-  moss:      { floor: '#3c6c30', wall: '#4c5e44', ceil: '#2e4a2a', light: '#b0e8a0', fog: '#050a06' },
+  moss:      { floor: '#47703a', wall: '#56604c', ceil: '#3e4a38', light: '#c8e4b4', fog: '#050a06' },
   sandstone: { floor: '#b89060', wall: '#c8a070', ceil: '#9a7448', light: '#f4cc94', fog: '#0c0906' },
   ice:       { floor: '#c8e0f4', wall: '#8cb2d8', ceil: '#a8cae8', light: '#b8dcff', fog: '#05080e' },
   stone:     { floor: '#5c5c66', wall: '#6c6c78', ceil: '#4c4c56', light: '#c0c4d8', fog: '#060608' },
@@ -4411,6 +4475,68 @@ const CAP_GRAIN_GLSL = `
   float capGrain(vec3 cam, vec3 dir, float cutY) {
     vec3 w = cam + dir * ((cutY - cam.y) / min(dir.y, -0.001));
     return 0.78 + capH(floor(w.xz * 6.0)) * 0.26 + capN(w.xz * 0.9) * 0.22;
+  }`;
+// 땅속 바위의 도트 무늬: 겉면 방향에 맞춰 평평하게 펼친 자리에 (숫자는 CONFIG.ROCK)
+//  도트 한 점마다 밝기 4단계 + 돌덩이(덩어리마다 밝기, 사이 틈은 어둡게) + 가로 층 무늬 + 광물 알갱이(가끔 반짝)
+const ROCK_GLSL = `
+  uniform vec4 uRock;   // x = 돌덩이 크기(1칸에 몇 개), y = 틈 굵기, z = 층 간격(1칸에 몇 층), w = 광물 알갱이 비율
+  varying vec3 vWN; varying vec4 vOre; varying float vAO;
+  vec2 rockHash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+  float rockN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(rockHash2(i).x, rockHash2(i + vec2(1.0, 0.0)).x, f.x), mix(rockHash2(i + vec2(0.0, 1.0)).x, rockHash2(i + vec2(1.0, 1.0)).x, f.x), f.y); }
+  vec2 rockCells(vec2 p) {
+    vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0; vec2 id1 = vec2(0.0);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y)), r = g + rockHash2(i + g) * 0.8 + 0.1 - f;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; id1 = i + g; } else if (d < d2) d2 = d;
+    }
+    return vec2(sqrt(d2) - sqrt(d1), rockHash2(id1 + 17.0).x);
+  }
+  vec3 rockColor(vec3 base, vec3 wp, vec3 wn, float ds, float amt) {
+    vec3 an = abs(wn);
+    bool flat0 = an.y > max(an.x, an.z);
+    vec2 uv = flat0 ? wp.xz : (an.x > an.z ? wp.zy : wp.xy);
+    float face = flat0 ? 0.0 : (an.x > an.z ? 1.0 : 2.0);
+    vec2 q = floor(uv * 16.0 / ds), uq = (q + 0.5) * ds / 16.0;   // 도트 한 점 (무늬가 점 단위로 끊겨요)
+    // 돌덩이 모양을 구불구불하게 비틀고, 틈은 군데군데만 보여요 (바닥 타일처럼 반듯하지 않게)
+    vec2 warp = (vec2(rockN(uq * 1.3), rockN(uq * 1.3 + 7.0)) - 0.5) * 0.9;
+    vec2 cell = rockCells(uq * uRock.x + warp);
+    float h = dotHash(vec3(q, face + 7.0));
+    float m = h < 0.12 ? 0.82 : h > 0.97 ? 1.18 : h > 0.86 ? 1.07 : 0.97;
+    m *= 0.88 + cell.y * 0.22;
+    m *= 0.9 + rockN(uq * 0.45 + 3.0) * 0.2;                               // 큰 얼룩
+    if (rockN(uq * 2.2 + 11.0) > 0.4) m *= cell.x < uRock.y ? 0.66 : cell.x < uRock.y * 2.0 ? 0.88 : 1.0;
+    float band = floor(wp.y * uRock.z + sin(wp.x * 0.7 + wp.z * 0.5) * 0.7);
+    m *= 0.93 + fract(sin(band * 91.7) * 4375.85) * 0.14;
+    vec3 c = base * mix(1.0, m, amt);
+    if (vOre.w > 0.02) {
+      float g = dotHash(vec3(floor(q / 2.0), face + 3.0));
+      if (g < vOre.w * uRock.w) c = vOre.rgb * (h > 0.9 ? 1.45 : h < 0.3 ? 0.72 : 1.0);
+    }
+    return c * mix(1.0, vAO, amt);
+  }`;
+const ROCK = { value: new THREE.Vector4(C.ROCK.size, C.ROCK.crack, C.ROCK.layers, C.ROCK.ore) };
+// 땅속에서 잘라 낸 단면(카메라와 캐릭터 사이 바위 속): 캄캄하게 두지 않고 바위 단면 무늬를 칠하고,
+//  캐릭터 둘레는 손에 든 불빛(땅속 빛)처럼 밝게 비춰요 (숫자는 CONFIG.SLAB)
+//  uSlab: x = 0 끔 · 1 높이 uCutY의 평평한 단면(아주 깊은 3인칭) · 2 카메라 앞 y칸의 단면('뒤에서' 시점), z = 빛이 닿는 거리, w = 빛 세기
+const SLAB = { uSlab: { value: new THREE.Vector4() }, uSlabFwd: { value: new THREE.Vector3() }, uSlabPlayer: { value: new THREE.Vector3() },
+  uSlabBase: { value: new THREE.Color() }, uSlabLamp: { value: new THREE.Color() }, uSlabAmb: { value: 0.1 } };
+const SLAB_GLSL = `
+  uniform vec4 uSlab; uniform vec3 uSlabFwd, uSlabPlayer, uSlabBase, uSlabLamp; uniform float uSlabAmb;
+  float slabH(vec3 q) { return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  vec3 slabColor(vec3 cam, vec3 dir, float cutY) {
+    vec3 w = uSlab.x > 1.5 ? cam + dir * (uSlab.y / max(dot(dir, uSlabFwd), 0.05)) : cam + dir * ((cutY - cam.y) / min(dir.y, -0.001));
+    float h = slabH(floor(w * 16.0));
+    float m = h < 0.12 ? 0.8 : h > 0.97 ? 1.22 : h > 0.86 ? 1.08 : 0.96;
+    m *= 0.84 + slabH(floor(w * vec3(1.7, 2.6, 1.7)) + 3.0) * 0.3;       // 돌덩이
+    m *= 0.92 + slabH(vec3(floor(w.y * 2.2), 5.0, 7.0)) * 0.16;          // 층
+    float lamp = clamp(1.0 - length(w - uSlabPlayer) / uSlab.z, 0.0, 1.0);
+    // 도트 그림처럼: 밝기 단계 사이를 4×4 점무늬로 섞어서 둥근 띠가 생기지 않게
+    vec2 a = floor(gl_FragCoord.xy); vec2 b = floor(a * 0.5);
+    float by = fract(b.x * 0.5 + b.y * b.y * 0.75) * 0.25 + fract(a.x * 0.5 + a.y * a.y * 0.75);
+    lamp = floor(lamp * lamp * 6.0 + by) / 6.0 * uSlab.w;
+    return uSlabBase * m * (vec3(uSlabAmb) + uSlabLamp * lamp);
   }`;
 const CAVE_AMB = { value: new THREE.Color() };   // 땅속 은은한 빛 (땅속 지역 빛깔 × 깊이별 밝기)
 const CAP_COLOR = { value: new THREE.Color() };  // 잘라 낸 단면의 색: 머리 위 흙·돌 색 × 밝기 (땅 위 가까이는 밝고 깊을수록 캄캄, updateSky에서 정해요)
@@ -4494,10 +4620,10 @@ function setGroundFilter(tex) {
 function makeTerrainMat(tex) {
   const m = lambert('#ffffff', { map: tex, vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = sh => {
-    sh.uniforms.uCut = { value: CUT_COLOR }; sh.uniforms.uCapColor = CAP_COLOR; sh.uniforms.uCaveAmb = CAVE_AMB; sh.uniforms.uCutY = CUT_Y; sh.uniforms.uDot = DOT; useXray(sh);
-    sh.vertexShader = 'attribute float top;\nattribute float sky;\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n vTop = top; vSky = sky; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uCut;\nuniform vec3 uCapColor;\nuniform vec3 uCaveAmb;\nuniform float uCutY;\n' + CAP_GRAIN_GLSL + '\n' + DOT_GLSL + '\n' + XRAY_GLSL + '\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.fragmentShader
+    sh.uniforms.uCut = { value: CUT_COLOR }; sh.uniforms.uCapColor = CAP_COLOR; sh.uniforms.uCaveAmb = CAVE_AMB; sh.uniforms.uCutY = CUT_Y; sh.uniforms.uDot = DOT; sh.uniforms.uRock = ROCK; Object.assign(sh.uniforms, SLAB); useXray(sh);
+    sh.vertexShader = 'attribute float top;\nattribute float sky;\nattribute vec4 ore;\nattribute float ao;\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec4 vOre;\nvarying float vAO;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vTop = top; vSky = sky; vOre = ore; vAO = ao; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform vec3 uCut;\nuniform vec3 uCapColor;\nuniform vec3 uCaveAmb;\nuniform float uCutY;\n' + CAP_GRAIN_GLSL + '\n' + DOT_GLSL + '\n' + ROCK_GLSL + '\n' + SLAB_GLSL + '\n' + XRAY_GLSL + '\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.fragmentShader
       // 햇빛은 하늘빛만큼만, 하늘빛(반구 빛)은 땅속 빛과 섞어요
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
         .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vSky;')
@@ -4508,9 +4634,10 @@ function makeTerrainMat(tex) {
         // 도트 크기로 끊은 무작위 값으로 그림과 색 사이를 섞어요 (경계가 점점이 흩어져요)
         vec3 cell = floor(vWP * 16.0 / dotScale(vWP));
         float dth = uDot.z > 0.5 ? dotHash(cell) : fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-        diffuseColor.rgb = vTop > dth ? texelColor.rgb : vColor;
-        // 1인칭: 눈 가까이에서 땅 그림 한 점이 화면 여러 점으로 커지면, 그 안에 3인칭 크기의 잔 점무늬를 더해요
         float ds = dotScale(vWP);
+        // 땅 그림이 아닌 곳(비탈·굴 벽·천장)은 바위 도트 무늬: 땅속일수록 또렷하게 (땅 위 비탈은 살짝만)
+        diffuseColor.rgb = vTop > dth ? texelColor.rgb : rockColor(vColor, vWP, vWN, ds, mix(0.35, 1.0, 1.0 - vSky));
+        // 1인칭: 눈 가까이에서 땅 그림 한 점이 화면 여러 점으로 커지면, 그 안에 3인칭 크기의 잔 점무늬를 더해요
         if (uDot.z > 0.5 && ds < 0.75) {
           float g = dotHash(floor(vWP * 32.0 / ds) + 0.5);
           diffuseColor.rgb *= 1.0 + (g - 0.5) * 0.16;
@@ -4519,7 +4646,8 @@ function makeTerrainMat(tex) {
       // 잘라 낸 단면(땅속에서 머리 위를 잘라 낸 곳): 그 자리 흙·돌 색을 깊이에 맞는 밝기로 칠해요 (깊을수록 캄캄)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         if (!gl_FrontFacing) {
-          gl_FragColor = vec4(uCut + uCapColor * capGrain(cameraPosition, normalize(vWP - cameraPosition), uCutY), 1.0);
+          vec3 dir = normalize(vWP - cameraPosition);
+          gl_FragColor = vec4(uSlab.x > 0.5 ? slabColor(cameraPosition, dir, uCutY) : uCut + uCapColor * capGrain(cameraPosition, dir, uCutY), 1.0);
         }`);
   };
   m.customProgramCacheKey = () => 'terrain';
@@ -4535,12 +4663,19 @@ function skyLight(x, y, z) {
   return 1 - t * t * (3 - 2 * t);
 }
 // ---------- 점마다 색 ----------
-const _vc = new THREE.Color();
-function vertexColor(x, y, z, nx, ny, nz, out) {
+const _vc = new THREE.Color(), _oc = new THREE.Color();
+const ORE_MATS = new Set(['coal', 'copper', 'iron', 'diamond']);
+function vertexColor(x, y, z, nx, ny, nz, out, oreOut) {
   const hs = surfaceH(x, y), depth = hs - z, spk = 0.9 + hash3(Math.round(x * 4), Math.round(y * 4), Math.round(z * 4), 9) * 0.2;
   let hex, top = 0;
   const m = matAt(x, y, z), name = MAT_NAMES[m];
-  if (MAT_COL[name]) hex = MAT_COL[name][hash3(Math.round(x * 6), Math.round(y * 6), Math.round(z * 6), 11) < 0.5 ? 0 : 1];
+  let ore = null;
+  if (ORE_MATS.has(name)) {
+    // 광물: 바탕은 둘레 바위 색, 광물은 알갱이로 박아요 (그림에서 점점이)
+    const P = CAVE_PAL[caveBiomeAt(x, y, z)];
+    hex = nz > 0.55 ? P.floor : nz < -0.55 ? P.ceil : P.wall;
+    ore = MAT_COL[name][1];
+  } else if (MAT_COL[name]) hex = MAT_COL[name][0];
   else if (depth < TR.topDepth + 0.3 && m !== MAT.stone) {
     // 땅 겉: 평평하면 도트 그림, 비탈이 가파를수록 흙(속) 색
     const gr = groundJ(x, y);
@@ -4553,6 +4688,7 @@ function vertexColor(x, y, z, nx, ny, nz, out) {
   }
   _vc.set(hex);
   out.push(_vc.r * spk, _vc.g * spk, _vc.b * spk);
+  if (ore) { _oc.set(ore); oreOut.push(_oc.r, _oc.g, _oc.b, 1); } else oreOut.push(0, 0, 0, 0);
   return top;
 }
 
@@ -4563,7 +4699,17 @@ function meshRecord(r) {
   const S = r.S, CX = RX - 1, CZ = RZ - 1;
   const at = (a, b, c) => S[(c * RX + b) * RX + a];
   const vid = new Int32Array(CX * CX * CZ).fill(-1), cellId = (a, b, c) => (c * CX + b) * CX + a;
-  const pos = [], nor = [], colr = [], top = [], sky = [], uv = [], index = [];
+  const pos = [], nor = [], colr = [], top = [], sky = [], uv = [], ore = [], ao = [], deco = [], index = [];
+  // 구석 어둡기용: 땅인 점의 개수를 미리 누적해 둬요 (상자 안 개수를 바로 구해요)
+  const SX = RX + 1, SAT = new Int32Array(SX * SX * (RZ + 1)), si = (a, b, c) => (c * SX + b) * SX + a;
+  for (let c = 1; c <= RZ; c++) for (let b = 1; b <= RX; b++) for (let a = 1; a <= RX; a++)
+    SAT[si(a, b, c)] = (S[((c - 1) * RX + b - 1) * RX + a - 1] > 0 ? 1 : 0) + SAT[si(a - 1, b, c)] + SAT[si(a, b - 1, c)] + SAT[si(a, b, c - 1)]
+      - SAT[si(a - 1, b - 1, c)] - SAT[si(a - 1, b, c - 1)] - SAT[si(a, b - 1, c - 1)] + SAT[si(a - 1, b - 1, c - 1)];
+  const boxSolid = (a0, a1, b0, b1, c0, c1) => {   // a0..a1 (끝 포함) 안의 땅 점 개수와 전체 점 개수
+    a0 = Math.max(0, a0); b0 = Math.max(0, b0); c0 = Math.max(0, c0); a1 = Math.min(RX - 1, a1) + 1; b1 = Math.min(RX - 1, b1) + 1; c1 = Math.min(RZ - 1, c1) + 1;
+    const n = SAT[si(a1, b1, c1)] - SAT[si(a0, b1, c1)] - SAT[si(a1, b0, c1)] - SAT[si(a1, b1, c0)] + SAT[si(a0, b0, c1)] + SAT[si(a0, b1, c0)] + SAT[si(a1, b0, c0)] - SAT[si(a0, b0, c0)];
+    return n / ((a1 - a0) * (b1 - b0) * (c1 - c0));
+  };
   const d = new Float32Array(8);
   const u0 = r.cx * COL_TILES, v0 = r.cy * COL_TILES;
   let nv = 0;
@@ -4585,8 +4731,18 @@ function meshRecord(r) {
     let gz = d[4] + d[5] + d[6] + d[7] - d[0] - d[1] - d[2] - d[3];
     const gl = Math.hypot(gx, gy, gz) || 1; gx = -gx / gl; gy = -gy / gl; gz = -gz / gl;
     pos.push(x, z, y); nor.push(gx, gz, gy);
-    top.push(vertexColor(x, y, z, gx, gy, gz, colr));
-    sky.push(skyLight(x, y, z));
+    top.push(vertexColor(x, y, z, gx, gy, gz, colr, ore));
+    const sk = skyLight(x, y, z);
+    sky.push(sk);
+    // 동굴 꾸미기 자리: 자연 동굴의 바닥·천장 (사람이 판 굴은 빼요: 빈 모서리 중 처음에 땅이던 곳이 있으면 판 곳)
+    const DC = C.CAVE_DECO;
+    if (Math.abs(gz) > 0.8 && sk < 0.5 && hash3(r.i0 + a, r.j0 + b, r.k0 + c, 71) < (gz > 0 ? DC.floor : DC.ceil)) {
+      let dug = false;
+      for (let n = 0; n < 8 && !dug; n++) { const q = CORNER[n]; if (d[n] <= 0 && baseDensity(r.i0 + a + q[0], r.j0 + b + q[1], r.k0 + c + q[2]) > 0) dug = true; }
+      if (!dug) deco.push([x, y, z, gz > 0 ? 1 : -1, hash3(r.i0 + a, r.j0 + b, r.k0 + c, 72), hash3(r.i0 + a, r.j0 + b, r.k0 + c, 73)]);
+    }
+    // 구석일수록 어둡게, 튀어나온 모서리는 밝게: 둘레 4×4×4 점 중 땅인 점의 비율로 (땅속만)
+    ao.push(clamp(1 - (boxSolid(a - 1, a + 2, b - 1, b + 2, c - 1, c + 2) - 0.5) * TR.ao, 0.5, 1.25));
     uv.push((x - u0) / COL_TILES, (y - v0) / COL_TILES);
     vid[cellId(a, b, c)] = nv++;
   }
@@ -4607,7 +4763,7 @@ function meshRecord(r) {
     if (s0 !== (at(a, b + 1, c) > 0)) { const e = s0 ? 1 : -1; quad(vid[cellId(a - 1, b, c - 1)], vid[cellId(a, b, c - 1)], vid[cellId(a, b, c)], vid[cellId(a - 1, b, c)], 0, e, 0); }
     if (s0 !== (at(a, b, c + 1) > 0)) { const e = s0 ? 1 : -1; quad(vid[cellId(a - 1, b - 1, c)], vid[cellId(a, b - 1, c)], vid[cellId(a, b, c)], vid[cellId(a - 1, b, c)], 0, 0, e); }
   }
-  return { pos, nor, colr, top, sky, uv, index };
+  return { pos, nor, colr, top, sky, uv, ore, ao, deco, index };
 }
 
 // ---------- 조각 만들기 ----------
@@ -4641,6 +4797,8 @@ function buildChunk(cx, cy, cz) {
     g.setAttribute('top', new THREE.Float32BufferAttribute(M.top, 1));
     g.setAttribute('sky', new THREE.Float32BufferAttribute(M.sky, 1));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(M.uv, 2));
+    g.setAttribute('ore', new THREE.Float32BufferAttribute(M.ore, 4));
+    g.setAttribute('ao', new THREE.Float32BufferAttribute(M.ao, 1));
     g.setIndex(M.index);
     const surface = zHi > hLo - 1 && zLo < hHi + 1;   // 땅 겉이 들어 있는 조각만 도트 그림을 써요
     const mesh = new THREE.Mesh(g, surface ? columnMat(cx, cy) : R3.caveMat);
@@ -4696,9 +4854,90 @@ function buildChunk(cx, cy, cz) {
       group.add(new THREE.Mesh(g, R3.lavaMat));
     }
   }
+  if (M.deco.length) buildCaveDeco(M.deco, group);
   group.userData = { cx, cy, cz, lavaSpots };
   R3.scene.add(group);
   return group;
+}
+// ---------- 동굴 꾸미기: 종유석·석순·돌·버섯·수정·고드름·나무뿌리 (단순한 도형, 숫자는 CONFIG.CAVE_DECO) ----------
+//  조각마다 한 덩어리로 합쳐서 그려요 (빛나는 것은 빛을 안 받는 재질로 따로)
+const DECO_T = {};
+function decoTemplates() {
+  if (DECO_T.cone) return DECO_T;
+  const flat = g => { g = g.toNonIndexed(); g.computeVertexNormals(); return g; };   // 면마다 각지게
+  DECO_T.cone = flat(new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0));       // 밑 0 → 끝 1
+  DECO_T.rock = flat(new THREE.DodecahedronGeometry(1, 0));
+  DECO_T.crystal = flat(new THREE.OctahedronGeometry(1, 0).scale(1, 0.5, 1).translate(0, 0.5, 0));
+  DECO_T.cap = flat(new THREE.SphereGeometry(1, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2));
+  DECO_T.stem = flat(new THREE.CylinderGeometry(1, 1, 1, 5).translate(0, 0.5, 0));
+  return DECO_T;
+}
+const _dm = new THREE.Matrix4(), _dn = new THREE.Matrix3(), _dq = new THREE.Quaternion(), _de = new THREE.Euler(), _dv = new THREE.Vector3(), _ds = new THREE.Vector3(), _dp = new THREE.Vector3(), _dcol = new THREE.Color();
+function addPrim(out, tmpl, x, y, z, sx, sy, sz, yaw, tilt, down, hex, shade) {
+  _de.set(down ? Math.PI + tilt : tilt, yaw, 0, 'YXZ'); _dq.setFromEuler(_de);
+  _dm.compose(_dp.set(x, z, y), _dq, _ds.set(sx, sy, sz)); _dn.getNormalMatrix(_dm);
+  _dcol.set(hex).multiplyScalar(shade);
+  const P = tmpl.attributes.position, N = tmpl.attributes.normal;
+  for (let i = 0; i < P.count; i++) {
+    _dv.fromBufferAttribute(P, i).applyMatrix4(_dm); out.pos.push(_dv.x, _dv.y, _dv.z);
+    _dv.fromBufferAttribute(N, i).applyMatrix3(_dn).normalize(); out.nor.push(_dv.x, _dv.y, _dv.z);
+    out.col.push(_dcol.r, _dcol.g, _dcol.b);
+  }
+}
+const DECO_GLOW = { moss: ['#7ef0c8', '#ffd27a'], crystal: ['#d8a8ff', '#a0e8ff'], deep: ['#8aa8ff', '#b8c8ff'], basalt: ['#ff7a30', '#ffb040'], ice: ['#d8f0ff', '#b8e4ff'] };
+function buildCaveDeco(list, group) {
+  const T = decoTemplates(), lit = { pos: [], nor: [], col: [] }, glow = { pos: [], nor: [], col: [] }, DC = C.CAVE_DECO;
+  for (const [x, y, z, up, h1, h2] of list) {
+    const b = caveBiomeAt(x, y, z), P = CAVE_PAL[b], G2 = DECO_GLOW[b], yaw = h2 * 6.28, sh = 0.85 + h2 * 0.3;
+    const rock = up > 0 ? P.floor : P.ceil, stone = P.wall;
+    if (up > 0) {
+      // 바닥: 땅에 조금 묻히게 (경사에서 뜨지 않게)
+      const gz = z - 0.06;
+      if (b === 'moss' && h1 < 0.55) {   // 빛나는 버섯 1~3개
+        for (let n = 0; n < 1 + Math.floor(h2 * 3); n++) {
+          const ox = Math.cos(yaw + n * 2.1) * 0.18 * n, oy = Math.sin(yaw + n * 2.1) * 0.18 * n, s = 0.09 + hash3(n, Math.floor(x * 7), Math.floor(y * 7), 74) * 0.08;
+          addPrim(lit, T.stem, x + ox, y + oy, gz, s * 0.3, s * 1.6, s * 0.3, 0, 0, false, '#e8dcc0', 1);
+          addPrim(glow, T.cap, x + ox, y + oy, gz + s * 1.5, s, s * 0.7, s, yaw, 0, false, G2[n % 2], 1);
+        }
+      } else if ((b === 'crystal' || b === 'deep') && h1 < 0.6) {   // 빛나는 수정 다발
+        for (let n = 0; n < 2 + Math.floor(h2 * 3); n++) {
+          const s = 0.07 + hash3(n, Math.floor(x * 5), Math.floor(y * 5), 75) * 0.07;
+          addPrim(glow, T.crystal, x, y, gz, s, s * (3 + n % 3 * 1.5), s, yaw + n * 1.7, 0.25 + n * 0.12, false, G2[n % 2], 1);
+        }
+      } else if (b === 'ice' && h1 < 0.5) {   // 얼음 가시
+        for (let n = 0; n < 2 + Math.floor(h2 * 2); n++) addPrim(lit, T.crystal, x, y, gz, 0.08, 0.5 + n * 0.15, 0.08, yaw + n * 2, 0.2 + n * 0.15, false, '#dff2ff', 1.1);
+      } else if (b === 'basalt' && h1 < 0.3) {   // 불씨가 남은 돌
+        addPrim(glow, T.rock, x, y, gz + 0.04, 0.1, 0.07, 0.1, yaw, 0, false, G2[0], 0.9);
+      } else if (h1 < 0.5) {   // 석순 (작게: 지나갈 수 있어요)
+        const s = 0.1 + h2 * 0.1;
+        addPrim(lit, T.cone, x, y, gz, s, s * (2 + h1 * 4), s, yaw, 0, false, stone, sh);
+      } else {   // 돌멩이 1~2개
+        addPrim(lit, T.rock, x, y, gz + 0.03, 0.08 + h2 * 0.1, 0.06 + h2 * 0.06, 0.08 + h1 * 0.1, yaw, 0, false, rock, sh * 0.9);
+        if (h2 > 0.5) addPrim(lit, T.rock, x + 0.2, y - 0.1, gz + 0.02, 0.06, 0.05, 0.07, yaw * 2, 0, false, stone, sh);
+      }
+    } else {
+      // 천장: 아래 바닥과 넉넉히 떨어진 높은 천장에만 (머리에 닿지 않게)
+      const floor = groundBelow(x, y, z - 0.3);
+      if (!(z - floor > DC.minCeil)) continue;
+      const gz = z + 0.06, len = Math.min(DC.maxHang, (z - floor - DC.minCeil) * 0.6 + 0.3) * (0.5 + h1);
+      if (b === 'ice') addPrim(lit, T.cone, x, y, gz, 0.08 + h2 * 0.06, len, 0.08 + h2 * 0.06, yaw, 0, true, '#e8f6ff', 1.05);
+      else if (b === 'crystal' || b === 'deep') addPrim(glow, T.crystal, x, y, gz, 0.08, len * 0.8, 0.08, yaw, 0.2, true, G2[0], 1);
+      else if (b === 'earth' && surfaceH(x, y) - z < DC.rootDepth) {   // 얕은 흙 동굴: 늘어진 나무뿌리
+        for (let n = 0; n < 2; n++) addPrim(lit, T.stem, x + n * 0.15, y - n * 0.1, gz, 0.02, len * (1.2 - n * 0.4), 0.02, yaw, 0.25 - n * 0.5, true, '#6a4426', 1);
+      } else if (b === 'moss') addPrim(lit, T.cone, x, y, gz, 0.07, len * 0.7, 0.07, yaw, 0, true, '#4e7a3a', sh);   // 늘어진 이끼
+      else addPrim(lit, T.cone, x, y, gz, 0.1 + h2 * 0.1, len, 0.1 + h2 * 0.1, yaw, 0, true, stone, sh);   // 종유석
+    }
+  }
+  for (const [o, mat] of [[lit, R3.decoMat], [glow, R3.decoGlowMat]]) {
+    if (!o.pos.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.receiveShadow = mat === R3.decoMat;
+    group.add(mesh);
+  }
 }
 function S_at(r, a, b, c) { return r.S[(clamp(c, 0, RZ - 1) * RX + b) * RX + a]; }
 // 필요한 조각: 플레이어 둘레 기둥의 땅 겉 높이(땅 위가 보일 때) + 플레이어 높이 둘레
@@ -5034,6 +5273,8 @@ function initScene() {
   // 땅속 조각(땅 겉이 없는 조각)은 그림 없이 색만: 1점짜리 하얀 그림을 붙여 둬요
   const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true;
   R3.caveMat = makeTerrainMat(blank);
+  R3.decoMat = lambert('#ffffff', { vertexColors: true, flatShading: true });
+  R3.decoGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });   // 빛나는 버섯·수정: 빛을 안 받아도 밝아요
   R3.waterMat = new THREE.MeshPhongMaterial({ color: '#2a5486', shininess: 80, specular: '#6f8fc0', transparent: true, opacity: 0.82, side: THREE.DoubleSide });   // 물 면도 깊이를 남겨서 물속 바닥에 테두리가 생기지 않아요
   // 물결: 시간에 따라 흘러가는 밝은 줄무늬 + 물가는 얕은 물빛
   R3.waterMat.onBeforeCompile = sh => {
@@ -5177,7 +5418,7 @@ function makePost() {
       uLight: { value: new THREE.Color(P.lightTint) }, uLightMix: { value: P.lightMix },
       uVig: { value: P.vignette }, uLevels: { value: P.levels },
       uFocus: { value: C.CAMERA_DIST }, uSharp: { value: P.focusSharp }, uRange: { value: P.focusRange }, uBlur: { value: P.blur },
-      uCapOn: { value: 0 }, uCutY: CUT_Y, uCamPos: { value: new THREE.Vector3() }, uInvVP: { value: new THREE.Matrix4() },
+      ...SLAB, uCapOn: { value: 0 }, uCutY: CUT_Y, uCamPos: { value: new THREE.Vector3() }, uInvVP: { value: new THREE.Matrix4() },
       uRayDir: { value: new THREE.Vector2(-0.7, 0.7) }, uRays: { value: 0 }, uRayColor: { value: new THREE.Color('#ffe0a0') }, uTime: TIME,
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -5190,6 +5431,7 @@ function makePost() {
       uniform vec2 uRayDir; uniform float uRays, uTime, uFocus, uSharp, uRange, uBlur;
       uniform float uCapOn, uCutY; uniform vec3 uCamPos; uniform mat4 uInvVP;
       ${CAP_GRAIN_GLSL}
+      ${SLAB_GLSL}
       float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
       float vn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
       float depthAt(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, uNear, uFar); }
@@ -5215,7 +5457,8 @@ function makePost() {
         // 땅속: 그릴 면이 없는 바위 속(배경)에도 잘라 낸 단면 흙 무늬를 입혀요
         if (uCapOn > 0.5 && texture2D(tDepth, vUv).x > 0.9999) {
           vec4 fp = uInvVP * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-          c *= capGrain(uCamPos, normalize(fp.xyz / fp.w - uCamPos), uCutY);
+          vec3 dir = normalize(fp.xyz / fp.w - uCamPos);
+          c = uSlab.x > 0.5 ? slabColor(uCamPos, dir, uCutY) : c * capGrain(uCamPos, dir, uCutY);
         }
         c = toSRGB(c);
         // 테두리: 둘레 점이 나보다 훨씬 멀리 있으면 내가 물건의 가장자리예요 (흐린 곳은 빼요)
@@ -5598,7 +5841,17 @@ function placeAtmosphere(t, dt, fires) {
       put(m, x, gy + 0.4 + q[1] * 2.6 + Math.sin(t * 0.6 + q[3] * 9) * 0.2, z, 0, 0.8, 0.8, 0.8, _tc.set('#fff0c0').multiplyScalar(0.5 + k * 0.6));
     }
   }
-  m.material.opacity = night ? 1 : 0.55 * d;
+  // 땅속: 캐릭터 둘레 빛 속에 먼지가 천천히 떠다녀요 (바위 속에 묻힌 것은 빼요)
+  if (G.under) for (const q of R3.motes) {
+    const U = C.CAVE_DUST, k = 0.5 + Math.sin(t * 1.3 + q[3] * 50) * 0.5;
+    const x = ((q[0] * 0.8 + Math.sin(t * 0.2 + q[3] * 20) * 0.6 - P.x) % U.range + U.range * 1.5) % U.range - U.range / 2 + P.x;
+    const z = ((q[2] * 0.8 + Math.cos(t * 0.17 + q[3] * 30) * 0.6 - P.y) % U.range + U.range * 1.5) % U.range - U.range / 2 + P.y;
+    const y = P.z + 0.2 + q[1] * U.height + Math.sin(t * 0.4 + q[3] * 9) * 0.25;
+    if (solidAt(x, z, y)) continue;
+    const s = 0.5 + q[3] * 0.4;
+    put(m, x, y, z, 0, s, s, s, _tc.set(U.color).multiplyScalar(0.4 + k * 0.5));
+  }
+  m.material.opacity = G.under ? C.CAVE_DUST.opacity : night ? 1 : 0.55 * d;
   flush(m);
   // 불티: 가까운 불 3곳에서 반짝이며 올라가요
   const e = R3.ember; e.count = 0;
@@ -6001,18 +6254,25 @@ function draw(now) {
     const B = C.BACK, want = p.z + B.pivot;
     R3.lowK = 0;
     R3.eyeZ = R3.eyeZ == null || p.vz !== 0 || Math.abs(want - R3.eyeZ) > 2 ? want : R3.eyeZ + (want - R3.eyeZ) * Math.min(1, dt * 14);
-    const look = cam.look * Math.PI / 180, lx = fx * Math.cos(look), ly = fy * Math.cos(look), lz = Math.sin(look);
-    // 올려다보면 카메라가 캐릭터 뒤 아래로 내려가요. 발밑 땅보다 floorGap 위까지만 내려가게 그만큼 다가와요
-    let bd = lz > 0.01 ? Math.min(B.dist, Math.max(0.2, R3.eyeZ - p.z - B.floorGap) / lz) : B.dist;
+    const look = cam.look * Math.PI / 180;
+    // 올려다보면: 카메라는 조금씩 다가오며(upDist까지) 캐릭터 뒤 아래로 내려가다가, 발밑 땅보다 floorGap 위에서 멈추고
+    //  그다음은 카메라 고개만 더 들어요 (예전처럼 캐릭터 바로 뒤까지 다가와 1인칭처럼 되지 않게)
+    let bd = B.dist, orb = look;
+    if (look > 0) {
+      bd = B.dist - (B.dist - B.upDist) * Math.sin(look);
+      orb = Math.min(look, Math.asin(clamp((R3.eyeZ - p.z - B.floorGap) / bd, 0, 1)));
+    }
+    const lx = fx * Math.cos(orb), ly = fy * Math.cos(orb), lz = Math.sin(orb);
     // 땅 위: 땅을 잘라 내지 않아요. 대신 등 뒤 언덕에 카메라가 묻히지 않게, 막히는 곳 바로 앞까지 다가와요
     if (!G.under) for (let s = 0.4; s < bd; s += 0.2) {
       if (solidAt(p.x - lx * s, p.y - ly * s, R3.eyeZ - lz * s)) { bd = Math.max(B.minDist, s - B.wallGap); break; }
     }
     R3.backD = bd;
     camera.position.set(p.x - lx * bd, R3.eyeZ - lz * bd, p.y - ly * bd);
-    const tl = look - B.tilt * Math.PI / 180;   // 조금 더 아래를 향해서 캐릭터가 화면 위쪽에 보여요
+    // 조금 더 아래를 향해서 캐릭터가 화면 위쪽에 보여요. 많이 올려다봐도 캐릭터가 화면 아래로 나가지 않게 upAim까지만 들어요
+    const tl = Math.min(look - B.tilt * Math.PI / 180, look > 0 ? orb + B.upAim * Math.PI / 180 : 9);
     camera.lookAt(camera.position.x + fx * Math.cos(tl), camera.position.y + Math.sin(tl), camera.position.z + fy * Math.cos(tl));
-    const near = G.under ? Math.max(C.FP.near, bd * Math.cos(B.tilt * Math.PI / 180) - B.cutAhead) : C.FP.near;   // 땅속만 카메라 쪽 땅을 잘라 내요
+    const near = G.under ? Math.max(C.FP.near, bd * Math.cos(tl - orb) - B.cutAhead) : C.FP.near;   // 땅속만 카메라 쪽 땅을 잘라 내요
     if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); R3.post.mat.uniforms.uNear.value = near; }
   } else {
     R3.eyeZ = null; R3.backD = null;
@@ -6044,6 +6304,14 @@ function draw(now) {
   CUT_Y.value = G.under && !fp ? p.z + TR.cutHeight : 1e6;   // (뒤에서 시점도 잘라 낸 단면에 이 무늬를 써요)   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
   const pu = R3.post.mat.uniforms;
   pu.uCapOn.value = G.under && !fp ? 1 : 0; pu.uCamPos.value.copy(camera.position);
+  // 잘라 낸 단면: '뒤에서' 시점은 카메라 앞 near 거리, 아주 깊은 3인칭은 높이 CUT_Y의 평평한 면
+  const SB = C.SLAB, slabMode = !G.under || fp ? 0 : view === 'back' ? 2 : deep ? 1 : 0;
+  SLAB.uSlab.value.set(slabMode, camera.near, SB.light, SB.lamp * (R3.sky.cave || 0));
+  camera.getWorldDirection(SLAB.uSlabFwd.value);
+  SLAB.uSlabPlayer.value.set(p.x, p.z + 1.0, p.y);
+  SLAB.uSlabBase.value.copy(R3.sky.capCol || CAP_COLOR.value);
+  SLAB.uSlabLamp.value.copy(R3.glow.color);
+  SLAB.uSlabAmb.value = SB.ambient;
   pu.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
   pu.uFocus.value = fp ? 0 : camera.position.distanceTo(_sv.set(p.x, p.z + 0.5, p.y));   // 초점: 3인칭은 플레이어, 1인칭은 눈앞
   placeViewModel(t, camera);
