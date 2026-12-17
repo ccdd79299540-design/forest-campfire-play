@@ -59,7 +59,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 /* 조준 점: 1인칭은 화면 가운데, 3인칭·뒤에서는 가리키는 자리에 (js/render.js가 옮겨요) */
 #cross {
-  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 1px;
+  position: absolute; left: 50%; top: 50%; width: 4.5px; height: 4.5px; margin: -2.25px 0 0 -2.25px; border-radius: 1px;
   background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.55); display: none; pointer-events: none;
 }
 #cross.on { display: block; }
@@ -583,11 +583,13 @@ const CONFIG = {
   REACH_DOWN: 1.5,           // 발보다 이만큼 낮은 곳까지 손이 닿아요 (3단)
   ACTION_COOLDOWN: 0.35,     // 행동 사이 간격 (초), 버튼을 누르고 있으면 이 간격으로 반복
   // 조준 점: 행동 버튼 하나로 점이 가리키는 것에 맞는 행동을 해요 (나무 → 베기, 땅 → 파기, 동물 → 사냥 …)
-  //  1인칭은 눈에서, '뒤에서' 시점은 머리쯤(BACK.pivot)에서 보는 쪽으로, 3인칭은 눈높이(eye)에서 바라보는 쪽 앞 땅으로
-  //  비스듬히(tilt도) 내려가는 줄을 그어서, 처음 닿는 것을 가리켜요 (평평한 땅이면 약 1.6칸 앞)
+  //  1인칭은 눈에서, '뒤에서' 시점은 머리쯤(BACK.pivot)에서 보는 쪽으로, 3인칭은 눈높이(eye)에서 카메라가 보는 쪽 앞 땅으로
+  //  비스듬히(tilt도) 내려가는 줄을 그어서, 처음 닿는 것을 가리켜요 (처음 카메라 각도면 평평한 땅 약 1.6칸 앞)
+  //  3인칭에서 화면 오른쪽을 옆으로 끌면 점이 캐릭터 둘레를 돌고, 위아래로 끌면(카메라 각도) 1도마다 tiltK도씩 기울어서
+  //  내려다볼수록 가까이, 낮출수록 멀리 가요
   //  reach = 줄 길이(칸), step = 확인 간격, pad·low = 3인칭에서 물건·동물을 맞히기 쉽게 넓히는 반지름과 낮은 물건의 높이
   //  digReach = 이보다 먼(옆으로) 땅은 못 파요, wall = 맞힌 땅이 발보다 이만큼 높으면 앞으로(벽), 아니면 아래로 파요
-  AIM: { reach: 3.0, step: 0.05, eye: 1.1, tilt: 34, pad: 0.2, low: 0.8, digReach: 2.3, wall: 0.35 },
+  AIM: { reach: 3.0, step: 0.05, eye: 1.1, tilt: 34, tiltK: 0.35, pad: 0.2, low: 0.8, digReach: 2.3, wall: 0.35 },
   // 조준 점에 걸리는 물건 모양: r = 둥근 기둥 반지름, box = 네모 반 너비, h = 높이, crown = 나뭇잎(r, 시작 높이 lo)
   //  여기 없는 칸(풀밭·밭 등)은 땅으로 쳐요
   AIM_SHAPE: {
@@ -3793,10 +3795,13 @@ function eat(id, slot) {
   if (eatFood(id)) removeItem(id, 1, slot);   // 허기와 포만감 계산은 js/survival.js에 있어요
 }
 
+// 조준하는 옆 방향: 늘 카메라가 보는 쪽이에요 (화면 오른쪽을 끌어서 돌려요). [x, y] 길이 1
+function aimDir() { const yaw = cam.yaw * Math.PI / 180; return [-Math.sin(yaw), -Math.cos(yaw)]; }
+// 조준하는 쪽 바로 앞 칸 (물건을 여기에 놓아요)
 function facingTile() {
-  const p = G.player;
+  const p = G.player, [fx, fy] = aimDir();
   // 쿼터뷰에서는 대각선 칸도 화면에서는 바로 옆이라서 대각선까지 8방향으로 골라요
-  const dx = Math.round(p.fx), dy = Math.round(p.fy);
+  const dx = Math.round(fx), dy = Math.round(fy);
   return { tx: Math.floor(p.x) + dx, ty: Math.floor(p.y) + dy };
 }
 
@@ -3896,8 +3901,9 @@ function aimRay() {
     const yaw = cam.yaw * Math.PI / 180, look = cam.look * Math.PI / 180;
     return { o: [p.x, p.y, p.z + (cam.fp ? C.FP.eye : C.BACK.pivot)], d: [-Math.sin(yaw) * Math.cos(look), -Math.cos(yaw) * Math.cos(look), Math.sin(look)], pad: 0, low: 0 };
   }
-  const t = A.tilt * Math.PI / 180, l = Math.hypot(p.fx, p.fy) || 1;   // 3인칭: 바라보는 쪽 앞 땅으로 비스듬히
-  return { o: [p.x, p.y, p.z + A.eye], d: [p.fx / l * Math.cos(t), p.fy / l * Math.cos(t), -Math.sin(t)], pad: A.pad, low: A.low };
+  // 3인칭: 카메라가 보는 쪽 앞 땅으로 비스듬히. 카메라를 내려다볼수록(위아래로 끌기) 가까이, 낮출수록 멀리
+  const t = (A.tilt + (cam.pitch - C.CAMERA_PITCH) * A.tiltK) * Math.PI / 180, [fx, fy] = aimDir();
+  return { o: [p.x, p.y, p.z + A.eye], d: [fx * Math.cos(t), fy * Math.cos(t), -Math.sin(t)], pad: A.pad, low: A.low };
 }
 function castAim() {
   const p = G.player, A = C.AIM, ray = aimRay(), [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.d, L = A.reach;
@@ -4006,6 +4012,7 @@ function doAction() {
   if (!t) return;
   if (!t.ok) { toast(t.msg); return; }
   G.swingT = C.SWING_TIME;   // 팔을 휘둘러요
+  [G.player.fx, G.player.fy] = aimDir();   // 조준 점 쪽으로 몸을 돌려요 (걷던 중이어도)
   if (t.kind === 'dig') { if (G.sleepT <= 0) doDig(); return; }
   if (t.kind === 'pick') {
     const ch = G.tiles[t.ty][t.tx];
@@ -4134,13 +4141,13 @@ function tryAction() {
   G.target = findTarget();
 }
 
-// 낚싯줄을 던질 자리: 바라보는 쪽으로 가다가 처음 만나는 물 (조금 더 안쪽), 없으면 null
+// 낚싯줄을 던질 자리: 조준하는 쪽으로 가다가 처음 만나는 물 (조금 더 안쪽), 없으면 null
 function castSpot() {
-  const p = G.player;
+  const p = G.player, [fx, fy] = aimDir();
   for (let d = 0.8; d <= C.FISH.reach; d += 0.25) {
-    const x = p.x + p.fx * d, y = p.y + p.fy * d, t = tileAt(Math.floor(x), Math.floor(y));
+    const x = p.x + fx * d, y = p.y + fy * d, t = tileAt(Math.floor(x), Math.floor(y));
     if (t === '~' || t === 'W') {
-      const x2 = x + p.fx * 0.6, y2 = y + p.fy * 0.6, t2 = tileAt(Math.floor(x2), Math.floor(y2));
+      const x2 = x + fx * 0.6, y2 = y + fy * 0.6, t2 = tileAt(Math.floor(x2), Math.floor(y2));
       return t2 === '~' || t2 === 'W' ? { x: x2, y: y2 } : { x, y };
     }
     if (t !== '.' && t !== 'f' && t !== 'w' && t !== 'k' && t !== 'o' && t !== 'n') return null;   // 나무·바위 너머로는 못 던져요
@@ -4174,7 +4181,7 @@ function nearFire() { return nearTile('F', C.CAMPFIRE_RADIUS); }
 //   - 다 파면 그 안에 있던 돌·광물이 나와요
 // =====================================================================
 function digShape() {
-  const p = G.player, R = C.DIG_RADIUS, fx = p.fx, fy = p.fy;
+  const p = G.player, R = C.DIG_RADIUS, [fx, fy] = aimDir();   // 조준하는 쪽으로 파요
   const at = (d, h) => [p.x + fx * d, p.y + fy * d, p.z + h];
   if (buried(p)) return { a: [p.x, p.y, p.z + 0.45], b: [p.x, p.y, p.z + 1.0], r: 0.5, self: true };   // 파묻혔으면 내 둘레를
   // 위로: 1인칭·'뒤에서' 시점으로 올려다보고 파면 앞쪽 위로 비스듬한 오르막 (걷거나 점프해서 올라가요)
@@ -6717,6 +6724,8 @@ function update(dt) {
 
   // 1인칭·굴 속 가까운 3인칭: 몸은 늘 보는 쪽을 봐요 (옆걸음질·뒷걸음질을 해도 앞에 있는 것을 줍고 파요)
   if (aimView() && G.sleepT <= 0) { const yaw = cam.yaw * Math.PI / 180; p.fx = -Math.sin(yaw); p.fy = -Math.cos(yaw); }
+  // 3인칭: 서 있으면 조준 점 쪽(카메라가 보는 쪽)을 봐요 (걸을 때는 가는 쪽)
+  else if (!p.moving && G.sleepT <= 0) [p.fx, p.fy] = aimDir();
 
   // 점프와 떨어지기 (높이 계산은 js/world.js)
   updatePlayerHeight(dt, jumpHeld(), sprinting);
