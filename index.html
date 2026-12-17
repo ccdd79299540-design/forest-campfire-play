@@ -574,8 +574,15 @@ const CONFIG = {
   REACH_UP: 1.0,             // 발보다 이만큼 높은 곳까지 손이 닿아요 (2단)
   REACH_DOWN: 1.5,           // 발보다 이만큼 낮은 곳까지 손이 닿아요 (3단)
   ACTION_COOLDOWN: 0.35,     // 행동 사이 간격 (초), 버튼을 누르고 있으면 이 간격으로 반복
-  TREE_HITS: 3,              // 나무 한 그루를 베는 데 필요한 횟수 (도끼로)
-  TREE_HITS_HAND: 8,         // 도끼 없이 맨손으로 벨 때 필요한 횟수 (처음 통나무를 얻는 방법)
+  // 나무 베기·흙 파기·돌 캐기 횟수: 손에 든 것으로 정해져요 (아무것도 안 들었으면 맨손). 어떤 도구로든 할 수 있어요
+  //  맨손 횟수(WORK_HITS)에서 도구 종류만큼(TOOL_CUT, 여기 없는 도구·일은 TOOL_CUT_OTHER),
+  //  그리고 도구 재료만큼(TIER_CUT: 나무 1, 돌 2, 구리 3, 철 4, 다이아몬드 5) 줄어요. 가장 적어도 1번
+  //  예) 철 곡괭이: 흙·돌 8 - 3 - 4 = 1번, 나무 15 - 4 - 4 = 7번. 돌도끼로 나무: 15 - 7 - 2 = 6번
+  //  흙은 캐릭터 크기만큼 한 번 파는 데, 돌은 파기 한 번(또는 땅 위 바위 하나)에, 나무는 한 그루에 드는 횟수예요
+  WORK_HITS: { tree: 15, dirt: 8, stone: 8 },
+  TOOL_CUT: { pick: { dirt: 3, stone: 3, tree: 4 }, axe: { tree: 7 } },
+  TOOL_CUT_OTHER: 1,
+  TIER_CUT: [1, 2, 3, 4, 5],
   LOGS_PER_TREE: 2,          // 나무 한 그루에서 나오는 통나무
   BERRIES_PER_BUSH: 2,       // 덤불 하나에서 따는 열매
 
@@ -676,9 +683,10 @@ const CONFIG = {
     { name: '철',         dur: 250 },
     { name: '다이아몬드', dur: 1500 },
   ],
-  // 곡괭이로 캐는 것: tier = 필요한 곡괭이 등급(0 나무, 1 돌, …), hits = 캐는 데 필요한 횟수, gives·n = 나오는 것과 개수
+  // 땅 위 바위 캐기: work가 있으면 어떤 도구로든(맨손도) 캐고 횟수는 WORK_HITS 규칙으로 정해져요
+  //  tier = 필요한 곡괭이 등급(0 나무, 1 돌, …), hits = 캐는 데 필요한 횟수, gives·n = 나오는 것과 개수
   MINE: {
-    R: { name: '바위',      tier: 0, hits: 3, gives: 'stone', n: 2, xp: 0 },
+    R: { name: '바위',      work: 'stone', gives: 'stone', n: 2, xp: 0 },
     C: { name: '석탄 바위', tier: 0, hits: 4, gives: 'coal',  n: 1, xp: 1 },
   },
 
@@ -731,21 +739,22 @@ const CONFIG = {
     glowDist: 7,             // 플레이어 둘레 희미한 빛이 닿는 거리 (칸)
   },
   // 파기: 행동이 아니라 "파기" 버튼(G 키)으로 해요. 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파요
-  //  hits = 다 파는 데 필요한 횟수, hand = 맨손으로도 파져요, tier = 필요한 곡괭이 등급 (0 나무, 1 돌, 2 구리, 3 철)
+  //  work = 흙(dirt)·돌(stone)처럼 어떤 도구로든 파지고 횟수는 WORK_HITS 규칙을 따라요 (손에 든 것으로 정해져요)
+  //  광물은 tier = 필요한 곡괭이 등급 (0 나무, 1 돌, 2 구리, 3 철), hits = 다 파는 데 필요한 횟수 (좋은 곡괭이일수록 적게)
   //  gives = 나오는 것, per = 이만큼 파낼 때마다 1개 (한 번에 최대 3개), xp = 1개마다 경험치
   DIG: {
-    top:     { name: '흙',         hand: true, hits: 2, gives: 'dirt', per: 8 },
-    dirt:    { name: '흙',         hand: true, hits: 2, gives: 'dirt', per: 8 },
-    sand:    { name: '모래',       hand: true, hits: 2 },
-    gravel:  { name: '자갈',       hand: true, hits: 2 },
-    stone:   { name: '돌',         tier: 0, hits: 3, gives: 'stone', per: 10 },
+    top:     { name: '흙',         work: 'dirt', gives: 'dirt', per: 8 },
+    dirt:    { name: '흙',         work: 'dirt', gives: 'dirt', per: 8 },
+    sand:    { name: '모래',       work: 'dirt' },
+    gravel:  { name: '자갈',       work: 'dirt' },
+    stone:   { name: '돌',         work: 'stone', gives: 'stone', per: 10 },
     coal:    { name: '석탄',       tier: 0, hits: 4, gives: 'coal',      per: 5, xp: 1 },
     copper:  { name: '구리 광석',  tier: 1, hits: 5, gives: 'copperOre', per: 5, xp: 1 },
     iron:    { name: '철 광석',    tier: 2, hits: 6, gives: 'ironOre',   per: 5, xp: 2 },
     diamond: { name: '다이아몬드', tier: 3, hits: 8, gives: 'diamond',   per: 5, xp: 4 },
     bedrock: { name: '바닥 암반',  never: true },
-    soil:    { name: '쌓은 흙',    hand: true, hits: 2, gives: 'dirt', per: 4 },    // 발밑에 쌓은 흙 (다시 파면 흙이 나와요)
-    rubble:  { name: '쌓은 돌',    hand: true, hits: 3, gives: 'stone', per: 4 },   // 발밑에 쌓은 돌 조각 (맨손으로도 파져요, 다시 파면 돌이 나와요)
+    soil:    { name: '쌓은 흙',    work: 'dirt', gives: 'dirt', per: 4 },    // 발밑에 쌓은 흙 (다시 파면 흙이 나와요)
+    rubble:  { name: '쌓은 돌',    work: 'stone', gives: 'stone', per: 4 },   // 발밑에 쌓은 돌 조각 (다시 파면 돌이 나와요)
   },
   // 파는 너비는 어깨 너비(약 0.46칸)의 2배쯤: 굵기(반지름) 0.45 → 너비 0.9칸
   DIG_REACH: 0.75,           // 앞으로 팔 때: 몸 앞 이만큼(칸) 떨어진 곳을 파요
@@ -3688,6 +3697,19 @@ function bestTool(kind, minTier = 0) {
   });
   return best;
 }
+// 손에 든 도구 (가방 칸 번호, 빈손이면 -1)
+function heldSlot() {
+  const s = G.bag[G.hand];
+  return s && ITEMS[s.id].tool ? G.hand : -1;
+}
+function heldKind() { const i = heldSlot(); return i < 0 ? null : ITEMS[G.bag[i].id].tool; }   // 'axe' 'pick' 'hoe' 'rod' 'spear' 또는 null
+// 나무 베기(tree)·흙 파기(dirt)·돌 캐기(stone)에 드는 횟수: 손에 든 것으로 정해져요 (CONFIG.WORK_HITS)
+function workHits(work) {
+  const i = heldSlot();
+  if (i < 0) return C.WORK_HITS[work];   // 맨손
+  const it = ITEMS[G.bag[i].id], cut = (C.TOOL_CUT[it.tool] || {})[work] ?? C.TOOL_CUT_OTHER;
+  return Math.max(1, C.WORK_HITS[work] - cut - C.TIER_CUT[it.tier]);
+}
 // 도구를 한 번 써요: 내구도가 1 줄고, 0이 되면 부서져요.
 // 부서지면 안내 문구 뒤에 붙일 말을 돌려줘요 (안 부서지면 빈 글자)
 function wearTool(i) {
@@ -3825,10 +3847,10 @@ function findTarget() {
       const deep = !!deepAt(tx, ty, p.z);   // 땅속에 놓은 물건인지
       if (t === 'k' || t === 'o') cands.push({ kind: 'pick', tx, ty, d, ok: true, label: '줍기' });
       else if (t === 'B') cands.push({ kind: 'pick', tx, ty, d, ok: true, label: '따기' });
-      else if (t === 'T') cands.push({ kind: 'chop', tx, ty, d, ok: true, label: '베기' });   // 도끼가 없으면 맨손으로 (더 여러 번)
+      else if (t === 'T') cands.push({ kind: 'chop', tx, ty, d, ok: true, label: '베기' });   // 손에 든 것으로 (빈손이면 맨손, 도끼가 가장 빨라요)
       else if (C.MINE[t]) {
         const m = C.MINE[t];
-        cands.push({ kind: 'mine', tx, ty, d, ok: bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier].name} 곡괭이 이상이 필요해요` });
+        cands.push({ kind: 'mine', tx, ty, d, ok: !!m.work || bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier]?.name} 곡괭이 이상이 필요해요` });
       }
       else if (t === 'f') {
         // 심기: 발밑 칸에는 안 심고, 바라보는 칸을 먼저 심어요 (밭을 줄지어 갈 때 헷갈리지 않게)
@@ -3845,14 +3867,18 @@ function findTarget() {
       else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: rawToCook() !== null, label: '굽기', msg: '구울 날것(날고기·날닭·날생선)이 없어요' });
     }
   }
-  // 괭이가 있으면 앞의 풀밭을 갈 수 있어요 (물 가까이)
-  if (bestTool('hoe') >= 0) {
-    if (canTill(face.tx, face.ty)) cands.push({ kind: 'till', tx: face.tx, ty: face.ty, d: Math.hypot(face.tx + 0.5 - p.x, face.ty + 0.5 - p.y) + 0.2, ok: true, label: '밭 갈기' });
+  // 괭이를 손에 들고 있으면 앞의 풀밭을 갈 수 있어요 (물 가까이)
+  //  가방에만 있으면 "손에 들어야 해요"라고 알려 줘요 (할 수 있는 다른 행동이 있으면 그게 먼저예요)
+  if (bestTool('hoe') >= 0 && canTill(face.tx, face.ty)) {
+    const held = heldKind() === 'hoe';
+    cands.push({ kind: 'till', tx: face.tx, ty: face.ty, d: Math.hypot(face.tx + 0.5 - p.x, face.ty + 0.5 - p.y) + (held ? 0.2 : 0.7), ok: held, label: '밭 갈기', msg: '괭이를 손에 들어야 밭을 갈 수 있어요 (장비 버튼)' });
   }
-  // 낚싯대가 있으면 바라보는 쪽 물에 낚싯줄을 던질 수 있어요 (가까운 다른 행동이 먼저예요)
+  // 낚싯대를 손에 들고 있고 바라보는 쪽 가까이(FISH.reach칸 안)에 물이 있어야 낚싯줄을 던질 수 있어요 (가까운 다른 행동이 먼저예요)
   if (bestTool('rod') >= 0 && !G.under && !p.inWater) {
-    const spot = castSpot();
-    if (spot) cands.push({ kind: 'cast', spot, d: R - 0.05, ok: true, label: '낚시' });
+    const spot = castSpot(), held = heldKind() === 'rod';
+    if (held && spot) cands.push({ kind: 'cast', spot, d: R - 0.05, ok: true, label: '낚시' });
+    else if (spot) cands.push({ kind: 'cast', spot, d: R + 0.5, ok: false, label: '낚시', msg: '낚싯대를 손에 들어야 낚시할 수 있어요 (장비 버튼)' });
+    else if (held) cands.push({ kind: 'cast', tx: face.tx, ty: face.ty, d: R + 1, ok: false, label: '낚시', msg: `가까운 물(${C.FISH.reach}칸 안)을 바라봐야 낚시할 수 있어요` });
   }
   for (const dr of G.drops) {
     const d = Math.hypot(dr.x - p.x, dr.y - p.y);
@@ -3900,9 +3926,8 @@ function doAction() {
     refreshQuick();
   } else if (t.kind === 'chop') {
     exhaust(C.EXHAUST.work);
-    const axe = bestTool('axe');
-    const broke = wearTool(axe);   // 도끼가 없으면(-1) 닳을 것도 없어요
-    const need = axe >= 0 ? C.TREE_HITS : C.TREE_HITS_HAND;
+    const tool = heldSlot(), need = workHits('tree');   // 손에 든 것으로 베요 (도끼가 가장 빨라요)
+    const broke = wearTool(tool);   // 빈손이면(-1) 닳을 것도 없어요
     const key = t.tx + ',' + t.ty;
     const hits = Math.min(need, (G.treeHits[key] || 0) + 1);
     G.shakes[key] = 0.2;
@@ -3914,16 +3939,18 @@ function doAction() {
       toast(`나무를 베었어요! 통나무 +${C.LOGS_PER_TREE}` + broke);
     } else {
       G.treeHits[key] = hits;
-      toast(`나무 베는 중 ${hits}/${need}` + (axe < 0 ? ' (맨손)' : '') + broke);
+      toast(`나무 베는 중 ${hits}/${need}` + (tool < 0 ? ' (맨손)' : '') + broke);
     }
   } else if (t.kind === 'mine') {
-    // 곡괭이로 땅 위 바위·석탄 바위 캐기 (캔 자리는 풀밭이 되고 다시 생기지 않아요)
+    // 땅 위 바위·석탄 바위 캐기 (캔 자리는 풀밭이 되고 다시 생기지 않아요)
+    //  바위는 손에 든 것으로(맨손도), 석탄 바위는 곡괭이로 캐요
     const m = C.MINE[G.tiles[t.ty][t.tx]];
     exhaust(C.EXHAUST.work);
-    const broke = wearTool(bestTool('pick', m.tier));
+    const tool = m.work ? heldSlot() : bestTool('pick', m.tier), need = m.work ? workHits(m.work) : m.hits;
+    const broke = wearTool(tool);
     const key = t.tx + ',' + t.ty;
     const hits = (G.treeHits[key] || 0) + 1;
-    if (hits >= m.hits) {
+    if (hits >= need) {
       delete G.treeHits[key];
       G.tiles[t.ty][t.tx] = '.';
       addItem(m.gives, m.n);
@@ -3931,7 +3958,7 @@ function doAction() {
       toast(`다 캤어요! ${ITEMS[m.gives].name} +${m.n}` + broke);
     } else {
       G.treeHits[key] = hits;
-      toast(`${m.name} 캐는 중 ${hits}/${m.hits}` + broke);
+      toast(`${m.name} 캐는 중 ${hits}/${need}` + (tool < 0 ? ' (맨손)' : '') + broke);
     }
   } else if (t.kind === 'hunt') {
     const a = t.animal, A = C.ANIMALS[a.type];
@@ -3954,7 +3981,7 @@ function doAction() {
     toast('낚싯줄을 던졌어요. 찌가 움직이면 당겨요');
   } else if (t.kind === 'reel') {
     G.fish = null;
-    const broke = wearTool(bestTool('rod'));
+    const broke = wearTool(heldSlot());   // 손에 든 낚싯대
     addXP(C.FISH.xp);
     if (Math.random() < C.FISH.treasure) {
       const [id, n] = C.FISH.treasures[Math.floor(Math.random() * C.FISH.treasures.length)];
@@ -3971,7 +3998,7 @@ function doAction() {
     toast(`${C.ANIMALS[a.type].name}에게 ${josa(ITEMS[food].name, '을', '를')} 줬어요. 짝을 찾아요`);
   } else if (t.kind === 'till') {
     exhaust(C.EXHAUST.work);
-    const broke = wearTool(bestTool('hoe'));
+    const broke = wearTool(heldSlot());   // 손에 든 괭이
     G.tiles[t.ty][t.tx] = 'f';
     if (R3) R3.grassKey = null;   // 그 칸의 풀을 치워요
     const seed = Math.random() < C.FARM.seedChance;
@@ -4026,7 +4053,7 @@ function castSpot() {
 function updateFishing(dt) {
   const F = G.fish, p = G.player;
   if (!F) return;
-  if (Math.hypot(p.x - F.px, p.y - F.py) > 0.4 || p.inWater || G.sleepT > 0) { G.fish = null; toast('낚싯줄을 거뒀어요'); return; }
+  if (Math.hypot(p.x - F.px, p.y - F.py) > 0.4 || p.inWater || G.sleepT > 0 || heldKind() !== 'rod') { G.fish = null; toast('낚싯줄을 거뒀어요'); return; }
   if (F.bite > 0) {
     F.bite -= dt;
     if (F.bite <= 0) { F.bite = 0; F.wait = randRange(C.FISH.wait); toast('물고기가 달아났어요. 다시 기다려요'); }
@@ -4062,12 +4089,12 @@ function digShape() {
   const D = C.DIG_DOWN;
   return { a: at(D.near, D.nearH), b: at(D.far, D.farH), r: D.r, h: D.up, down: true };
 }
-// 기둥 안에서 가장 단단한 재료 (2점 넘게 있는 것)
+// 기둥 안에서 가장 단단한 재료 (2점 넘게 있는 것): 흙 < 돌 < 광물(등급 순)
 function hardestIn(counts) {
-  let best = null, rank = -2;
+  let best = null, rank = -3;
   for (const m in C.DIG) {
     if ((counts[m] || 0) < 2 || m === 'bedrock') continue;
-    const d = C.DIG[m], r = d.hand ? -1 : d.tier;
+    const d = C.DIG[m], r = d.work === 'dirt' ? -2 : d.work === 'stone' ? -1 : d.tier;
     if (r > rank) { rank = r; best = d; }
   }
   return best;
@@ -4085,10 +4112,10 @@ function doDig() {
     spot = G.digSpot = { key, counts, hits: 0 };
   }
   const hard = hardestIn(spot.counts) || C.DIG.dirt;
-  const pick = bestTool('pick', hard.hand ? 0 : hard.tier);
-  if (!hard.hand && pick < 0) { toast(`${hard.name}을(를) 캐려면 ${C.TOOL_TIERS[hard.tier].name} 곡괭이 이상이 필요해요`); return; }
-  // 곡괭이가 좋을수록 빨리 파요 (흙·모래·자갈은 곡괭이가 있으면 한 번에)
-  const need = hard.hand ? (pick >= 0 ? 1 : hard.hits) : Math.max(1, hard.hits - (ITEMS[G.bag[pick].id].tier - hard.tier));
+  // 흙·돌: 손에 든 것으로 파요 (횟수는 workHits). 광물: 알맞은 곡괭이가 있어야 하고, 좋은 곡괭이일수록 빨리 파요
+  const pick = hard.work ? heldSlot() : bestTool('pick', hard.tier);
+  if (!hard.work && pick < 0) { toast(`${hard.name}을(를) 캐려면 ${C.TOOL_TIERS[hard.tier].name} 곡괭이 이상이 필요해요`); return; }
+  const need = hard.work ? workHits(hard.work) : Math.max(1, hard.hits - (ITEMS[G.bag[pick].id].tier - hard.tier));
   exhaust(C.EXHAUST.work);
   const broke = pick >= 0 ? wearTool(pick) : '';
   G.swingT = C.SWING_TIME;
@@ -4096,7 +4123,7 @@ function doDig() {
   // 한 번 칠 때마다 조금씩 커져요 (처음부터 한꺼번에 크게 파이지 않게)
   const k = Math.min(1, spot.hits / need), grow = C.DIG_START + (1 - C.DIG_START) * k;
   addStroke({ t: 'd', a: s.a, b: s.b, r: s.r * grow, h: (s.h || 0) * grow });
-  if (spot.hits < need) { toast(`${hard.name} 파는 중 ${spot.hits}/${need}` + broke); return; }
+  if (spot.hits < need) { toast(`${hard.name} 파는 중 ${spot.hits}/${need}` + (pick < 0 ? ' (맨손)' : '') + broke); return; }
   G.digSpot = null;
   // 파낸 곳에 있던 돌과 광물이 나와요
   const got = [];
@@ -5042,8 +5069,8 @@ function initScene() {
   R3.bedBlanket = makeMany(new THREE.BoxGeometry(0.8, 0.1, 0.6), lambert('#c0453a'), 64, false);
   R3.bedPillow = makeMany(new THREE.BoxGeometry(0.6, 0.1, 0.24), lambert('#f4f1ea'), 64, false);
   R3.torchHead.castShadow = false;
-  // 밭: 갈아엎은 흙 + 이랑 세 줄. 밀: 가는 줄기(바람에 흔들려요) + 이삭
-  R3.soil = makeMany(new THREE.BoxGeometry(0.94, 0.05, 0.94), lambert('#4e3622'), n, false);
+  // 밭: 갈아엎은 흙(둥근 흙 자국 여러 개를 겹쳐요) + 이랑 세 줄. 밀: 가는 줄기(바람에 흔들려요) + 이삭
+  R3.soil = makeMany(new THREE.CylinderGeometry(0.5, 0.5, 0.012, 9), lambert('#4e3622'), n * SOIL_BLOBS, false);
   R3.furrow = makeMany(new THREE.BoxGeometry(0.9, 0.06, 0.14), lambert('#6c4c2e', { flatShading: true }), n * 3, false);
   R3.soil.castShadow = R3.furrow.castShadow = false;
   R3.stalk = makeMany(new THREE.BoxGeometry(0.035, 1, 0.035).translate(0, 0.5, 0), stylize(lambert('#ffffff'), { cell: 0.05, amount: 0.2, sway: 0.12 }), n * 9, true);
@@ -5231,7 +5258,9 @@ function placeGrass(t) {
   const g = R3.grass, fl = R3.flower, GR = C.GRASS_RADIUS, names = Object.keys(GROUND);
   g.count = 0; fl.count = 0;
   for (let ty = Math.max(0, py - GR); ty <= Math.min(MAP_H - 1, py + GR); ty++) for (let tx = Math.max(0, px - GR); tx <= Math.min(MAP_W - 1, px + GR); tx++) {
-    if (G.tiles[ty][tx] !== '.' || R3.bare[ty * MAP_W + tx]) continue;
+    const tch = G.tiles[ty][tx], farm = tch === 'f' || tch === 'w';
+    if ((tch !== '.' && !farm) || R3.bare[ty * MAP_W + tx]) continue;
+    const blobs = farm ? soilBlobsNear(tx, ty) : null;
     const kind = names[WORLD.ground[ty * MAP_W + tx]], per = GRASS_PER[kind];
     if (!per) continue;
     const cols = GRASS_COLORS[kind], hs = surfaceH(tx + 0.5, ty + 0.5);
@@ -5246,6 +5275,7 @@ function placeGrass(t) {
       const gx = tx + 0.05 + hx * 0.9, gz = ty + 0.05 + hz * 0.9, rot = hs * 6.3, wide = 0.9 + hs * 0.7;
       const gy = surfaceH(gx, gz) - 0.02;
       if ((dug && surfaceTop(gx, gz) < gy - 0.12) || cutHides(gx, gz, gy)) continue;   // 구덩이 속, 땅속 창에 잘린 자리
+      if (blobs && blobs.some(([bx, bz, br]) => Math.hypot(gx - bx, gz - bz) < br + 0.06)) continue;   // 밭 흙 자국 위에는 풀이 없어요
       put(g, gx, gy, gz, rot, wide, tall, wide, _tc.copy(col(cols[ci])));
       if (kind !== 'sand' && hash(tx, ty, 120 + i) < C.FLOWER_CHANCE)
         put(fl, gx, gy, gz, rot, wide, tall, wide, _tc.copy(col(FLOWER_COLORS[Math.floor(hash(tx, ty, 130 + i) * FLOWER_COLORS.length)])));
@@ -5254,6 +5284,28 @@ function placeGrass(t) {
   flush(g); flush(fl);
 }
 const _tc = new THREE.Color();
+// 밭 한 칸의 흙 자국들: [가운데 x, 가운데 z, 반지름]. 칸 가운데에서 조금씩 비껴 놓아서 밭 가장자리가 자연스러워요
+//  오른쪽·아래 칸도 밭이면 두 칸 사이를 잇는 자국을 하나씩 더 놓아요 (붙은 밭은 한 덩어리로 보여요)
+//  풀도 이 자국 밖에만 나요 (그래서 밭과 풀밭 사이가 네모로 잘리지 않아요)
+const SOIL_BLOBS = 5;
+const isFarm = (tx, ty) => { const c = G.tiles[ty] && G.tiles[ty][tx]; return c === 'f' || c === 'w'; };
+function soilBlobs(tx, ty) {
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const a = hash(tx, ty, 170 + i) * 6.283, d = 0.06 + hash(tx, ty, 173 + i) * 0.16, r = 0.4 + hash(tx, ty, 176 + i) * 0.14;
+    out.push([tx + 0.5 + Math.cos(a) * d, ty + 0.5 + Math.sin(a) * d, r]);
+  }
+  if (isFarm(tx + 1, ty)) out.push([tx + 1, ty + 0.5 + (hash(tx, ty, 179) - 0.5) * 0.2, 0.42]);
+  if (isFarm(tx, ty + 1)) out.push([tx + 0.5 + (hash(tx, ty, 180) - 0.5) * 0.2, ty + 1, 0.42]);
+  return out;
+}
+// 그 칸 풀을 막는 흙 자국: 그 칸 것과, 왼쪽·위 밭에서 넘어온 잇는 자국
+function soilBlobsNear(tx, ty) {
+  const out = isFarm(tx, ty) ? soilBlobs(tx, ty) : [];
+  if (isFarm(tx - 1, ty)) out.push(...soilBlobs(tx - 1, ty).slice(3));
+  if (isFarm(tx, ty - 1)) out.push(...soilBlobs(tx, ty - 1).slice(3));
+  return out;
+}
 // 활엽수 한 그루: 줄기 + 가지 3개 + 잎 덩어리 12개 (아래는 어둡고 위는 밝게)
 function placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake) {
   const tint = (hex, i) => _tc.copy(col(hex)).multiplyScalar(0.88 + hash(tx, ty, 14 + i) * 0.24);
@@ -5348,9 +5400,14 @@ function placeStatic(t) {
       put(R3.bedBlanket, x, gy + 0.26, z + 0.12, 0, 1, 1, 1);
       put(R3.bedPillow, x, gy + 0.26, z - 0.3, 0, 1, 1, 1);
     } else if (ch === 'f' || ch === 'w') {
-      // 밭: 흙 위에 이랑 세 줄
-      put(R3.soil, x, gy + 0.01, z, 0, 1, 1, 1);
-      for (const dz of [-0.3, 0, 0.3]) put(R3.furrow, x, gy + 0.03, z + dz, 0, 1, 1, 1);
+      // 밭: 네모 판이 아니라 둥근 흙 자국 몇 개를 겹쳐서 가장자리가 울퉁불퉁해요 (옆 밭과는 이어져 보여요)
+      soilBlobs(tx, ty).forEach(([bx, bz, br], i) => put(R3.soil, bx, gy + 0.006 + i * 0.002, bz, hash(tx, ty, 200 + i) * 6.3, br * 2, 1, br * 2));
+      // 이랑 세 줄: 손으로 간 것처럼 길이·자리·방향이 조금씩 달라요
+      const fr = (hash(tx, ty, 182) - 0.5) * 0.3;
+      for (let i = 0; i < 3; i++) {
+        const dz = -0.3 + i * 0.3 + (hash(tx, ty, 185 + i) - 0.5) * 0.08, len = 0.6 + hash(tx, ty, 188 + i) * 0.35, dx = (hash(tx, ty, 191 + i) - 0.5) * 0.16;
+        put(R3.furrow, x + dx, gy + 0.03, z + dz, fr + (hash(tx, ty, 194 + i) - 0.5) * 0.15, len, 1, 1);
+      }
       if (ch === 'w') {
         // 밀: 이랑마다 줄기 3포기. 자랄수록 키가 크고 초록 → 누런색, 다 자라면 금빛 이삭
         const st = cropStage(tx + ',' + ty), h = [0.12, 0.3, 0.5, 0.62][st];
@@ -6050,7 +6107,7 @@ function renderBag() {
   let detail = `<p class="empty">칸을 누르면 먹기·놓기·버리기를 할 수 있어요 (${used}/${C.BAG_SLOTS}칸 사용 중)</p>`;
   if (sel) {
     const it = ITEMS[sel.id], use = it.tool ? (bagSel === G.hand ? '내려놓기' : '손에 들기') : useLabel(sel.id);
-    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요 (먼저 써요)' : ' (손에 들지 않아도 알맞은 도구를 자동으로 써요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : it.pile ? (C.RECIPES.some(r => r.need[sel.id]) ? '제작 재료 · ' : '') + `쓰면 발밑에 깔아서 ${C.PILE.rise}칸 올라서요` : '제작 재료';
+    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요' : ' (손에 들어야 써요. 광물 캐기·사냥은 가방에 있기만 해도 돼요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : it.pile ? (C.RECIPES.some(r => r.need[sel.id]) ? '제작 재료 · ' : '') + `쓰면 발밑에 깔아서 ${C.PILE.rise}칸 올라서요` : '제작 재료';
     detail = `<div class="detail">${iconHTML(sel.id)}<div class="info">${it.name} ×${sel.n}<div class="need">${info}</div></div>` +
       (use ? `<button id="useSel">${use}</button>` : '') + `<button id="throwSel" class="sub">버리기</button></div>`;
   }
