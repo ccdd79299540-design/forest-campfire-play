@@ -235,7 +235,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   </div>
   <div id="timer">00:00</div>
   <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
-  <button id="viewBtn" aria-label="시점 바꾸기 (1인칭/3인칭)">3인칭</button>
+  <button id="viewBtn" aria-label="시점 바꾸기 (3인칭/뒤에서/1인칭)">3인칭</button>
   <div id="cross"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
   <button id="bagBtn">가방</button>
@@ -260,7 +260,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <h1>숲속 모닥불</h1>
     <div class="deco" id="deco"></div>
     <p><b>목표</b> 숲에서 재료를 모아 도구를 만들고, 사냥해 구워 먹으며 최대한 오래 살아남으세요.</p>
-    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)으로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 1인칭/3인칭, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
+    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)으로 바꿀 수 있고, 땅굴 속에서는 캐릭터 뒤에서 보기도 고를 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
     <div class="diffPick" id="diffPick">
       <button data-d="easy">쉬움</button><button data-d="normal" class="on">보통</button><button data-d="hard">어려움</button>
     </div>
@@ -349,17 +349,18 @@ const CONFIG = {
     toolScale: 0.62,         // 화면에 보이는 손에 든 도구 크기 (3인칭 모형 크기에 곱해요)
     bob: 0.014,              // 걸을 때 손이 출렁이는 정도 (칸)
   },
-  // 땅굴 속 가까운 3인칭: 땅속으로 depthIn칸 넘게 들어가면 저절로 캐릭터 바로 뒤에서 봐요
-  //  조작은 1인칭과 같아요: 화면 오른쪽을 끌어 둘러보고, 몸은 늘 보는 쪽을 봐요 (그래서 늘 캐릭터 등 뒤에서 봐요)
+  // 땅굴 속 '뒤에서' 시점: 땅속 depthIn칸 넘게 들어가면 시점 버튼으로 고를 수 있어요 (3인칭 → 뒤에서 → 1인칭)
+  //  캐릭터 등 뒤 비스듬히 위에서 내려다봐요. 조작은 1인칭과 같아요: 화면 오른쪽을 끌어 둘러보고, 몸은 늘 보는 쪽을 봐요
+  //  카메라와 캐릭터 사이의 땅은 캐릭터 조금 앞(cutAhead)까지 잘라 내고 그려요 (잘린 면은 캄캄한 바위 단면), 앞쪽 굴 위 땅은 점점이 비쳐요
   BACK: {
-    depthIn: 2, depthOut: 1.6,   // 처음 땅보다 depthIn칸 넘게 내려가면 바뀌고, depthOut칸보다 올라오면 원래 3인칭 (드나들 때 깜빡이지 않게)
-    dist: 1.5,               // 캐릭터 뒤 거리 (칸, 캐릭터 키만큼)
-    pivot: 1.1,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
-    lookStart: -15,          // 바뀔 때 위아래 각도 (도, 음수 = 아래)
-    tilt: 12,                // 카메라를 머리 쪽보다 이만큼(도) 더 아래로 향해요 → 캐릭터가 화면에서 조금 위에 보여요 (아래쪽 버튼에 안 가리게)
-    fov: 70,                 // 짧은 쪽 화각 (도, 긴 쪽은 FP.fovMax까지)
-    wallGap: 0.15,           // 카메라가 뒤쪽 벽·천장에 닿으면 이만큼 앞에 멈춰요 (칸)
-    ghostDist: 0.45,         // 카메라가 캐릭터에 이보다 가까워지면 캐릭터는 그림자만 그려요 (화면을 가리지 않게)
+    depthIn: 2, depthOut: 1.6,   // 처음 땅보다 depthIn칸 넘게 내려가면 고를 수 있고, depthOut칸보다 올라오면 원래 3인칭으로 돌아가요
+    dist: 6,                 // 캐릭터 뒤 거리 (칸)
+    pivot: 1.2,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
+    lookStart: -35,          // 고를 때 내려다보는 각도 (도, 음수 = 아래)
+    lookMin: -75, lookMax: 10,   // 내려다보고 올려다볼 수 있는 각도 (도)
+    tilt: 6,                 // 카메라를 캐릭터 쪽보다 이만큼(도) 더 아래로 향해요 → 캐릭터가 화면에서 조금 위에 보여요 (아래쪽 버튼에 안 가리게)
+    fov: 45,                 // 짧은 쪽 화각 (도, 긴 쪽은 FP.fovMax까지)
+    cutAhead: 0.35,          // 카메라 쪽 땅을 캐릭터 머리보다 이만큼(칸) 앞까지 잘라 내요 (천장·벽이 캐릭터를 가리지 않게, 캐릭터 몸은 안 잘리게)
   },
   WATER_Y: -0.08,            // 물 면의 높이 (땅 윗면보다 조금 아래)
   TREE_SCALE: 1.3,           // 나무 크기 (1 = 기본)
@@ -1921,12 +1922,13 @@ resize();
 // =====================================================================
 // 카메라 방향: 화면 오른쪽을 끌어서 돌려요 (yaw = 둘레 방향, pitch = 내려다보는 각도, 단위: 도)
 //  fp = 1인칭인지, look = 1인칭에서 위아래로 보는 각도 (0 = 정면, 음수 = 아래). 바라보는 옆 방향은 3인칭과 같은 yaw를 써요
-const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart };
-// 땅굴 속 가까운 3인칭(캐릭터 뒤에서 보기)인지: 깊이에 따라 매 프레임 정해요 (저장하지 않아요, CONFIG.BACK)
-let camBack = false;
-// 굴 속 가까운 3인칭으로 바뀔 때 조이스틱을 누르고 있었으면, 손을 뗄 때까지 예전 카메라 방향(yaw)으로 움직여요
+const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart, back: false };
+// 땅굴 속 '뒤에서' 시점 (CONFIG.BACK): backOK = 땅굴 속이라 고를 수 있는지, camBack = 지금 뒤에서 보는지 (매 프레임 정해요)
+//  고른 것은 cam.back에 기억해요 (땅굴에서 나오면 꺼져요)
+let backOK = false, camBack = false;
+// '뒤에서' 시점으로 바뀔 때 조이스틱을 누르고 있었으면, 손을 뗄 때까지 예전 카메라 방향(yaw)으로 움직여요
 let moveYawHold = null;
-// 보는 쪽으로 몸을 돌리는 시점인지 (1인칭, 땅굴 속 가까운 3인칭): 끌어서 둘러보고, 바라보는 쪽 대상을 먼저 골라요
+// 보는 쪽으로 몸을 돌리는 시점인지 (1인칭, 뒤에서): 끌어서 둘러보고, 바라보는 쪽 대상을 먼저 골라요
 function aimView() { return cam.fp || camBack; }
 let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'result'
 let G = null;         // 지금 플레이 중인 게임의 모든 데이터
@@ -2004,7 +2006,7 @@ function saveGame() {
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
     animals: G.animals.map(a => Object.assign({ type: a.type, x: a.x, y: a.y, hp: a.hp }, a.baby > 0 && { baby: Math.round(a.baby) }, a.breedCd > 0 && { breedCd: Math.round(a.breedCd) })),
     difficulty: G.difficulty, drops: G.drops, spawn: G.spawn, lastDeath: G.lastDeath,
-    cam: { yaw: cam.yaw, pitch: cam.pitch, fp: cam.fp, look: Math.round(cam.look) },
+    cam: { yaw: cam.yaw, pitch: cam.pitch, fp: cam.fp, look: Math.round(cam.look), back: cam.back },
     dayTime: G.dayTime, day: G.day, weather: G.weather,
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {}
@@ -2035,7 +2037,7 @@ function loadSave() {
     g.time = data.time || 0;
     if (data.dayTime !== undefined) { g.dayTime = data.dayTime; g.day = data.day || 1; }   // 예전 저장은 1일째 아침부터
     if (data.weather) g.weather = data.weather;
-    if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
+    if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; cam.back = !!data.cam.back; }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
     g.crops = data.crops || {};
@@ -4323,7 +4325,7 @@ function paintColumnTexture(cx, cy) {
 }
 // 땅 그림을 줄여서 볼 때: 3인칭은 그대로(그림 점 ≈ 화면 점), 1인칭은 먼 곳에서 줄인 그림(밉맵)
 function setGroundFilter(tex) {
-  const mip = aimView();   // 굴 속 가까운 3인칭도 가까이서 보니 1인칭처럼
+  const mip = aimView();   // 뒤에서 시점도 멀리까지 비스듬히 보니 1인칭처럼
   if (tex.generateMipmaps === mip && tex.userData.set) return;
   tex.userData.set = true;
   tex.generateMipmaps = mip; tex.minFilter = mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
@@ -4549,7 +4551,7 @@ function wantedChunks() {
     if (cx < 0 || cy < 0 || cx >= NCX || cy >= NCY) continue;
     const near = Math.abs(cx - pcx) <= 1 && Math.abs(cy - pcy) <= 1;
     let lo = Infinity, hi = -Infinity;
-    if (near) { lo = kz(p.z - 9); hi = kz(p.z + (aimView() ? 8 : under ? TR.cutHeight + 0.5 : 4)); }   // 1인칭·굴 속 가까운 3인칭은 머리 위 천장도 보여요
+    if (near) { lo = kz(p.z - 9); hi = kz(p.z + (aimView() ? 8 : under ? TR.cutHeight + 0.5 : 4)); }   // 1인칭·뒤에서 시점은 머리 위 천장도 보여요
     if (!deepView) { const [a, b] = colRange(cx, cy); lo = Math.min(lo, kz(a - 1.5)); hi = Math.max(hi, kz(b + 0.5)); }
     if (C.WATER_Y > p.z - 9) { lo = Math.min(lo, kz(C.WATER_Y)); hi = Math.max(hi, kz(C.WATER_Y)); }
     for (let cz = Math.max(0, lo); cz <= Math.min(NCZ - 1, hi); cz++)
@@ -5489,7 +5491,7 @@ function updateSky(dt) {
   R3.scene.background.copy(fog.color);
   // 땅속에서는 잘라 낸 바위 속(그릴 면이 없는 곳)으로 배경이 보여서, 배경도 단면 색으로 칠해요
   //  (1인칭은 잘라 내지 않으니 하늘과 땅속 안개 색 그대로예요: 파 내려온 구멍으로 하늘이 보여요)
-  if (G.under && !close) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);
+  if (G.under && !cam.fp) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);   // 뒤에서 시점도 잘라 낸 바위 속이 보여요
   // 1인칭으로 물속에 잠기면 물빛 안개가 끼어요 (3인칭은 물 면 너머로 물속을 내려다봐요)
   if (cam.fp && R3.eyeZ != null && R3.eyeZ < C.WATER_Y && waterUnder(p)) {
     fog.color.set(C.FP.waterFog).multiplyScalar(0.35 + 0.65 * d); fog.near = 0.3; fog.far = C.FP.waterFar;
@@ -5620,8 +5622,7 @@ function placeCharacters(t) {
     pp.heldId = hid;
   }
   // 1인칭: 내 몸은 안 보이지만 그림자는 그대로 땅에 져요 (색과 깊이를 안 쓰고 그림자만 그려요)
-  //  굴 속 가까운 3인칭에서 카메라가 벽에 밀려 캐릭터에 아주 가까워져도 그래요 (화면을 가리지 않게)
-  const ghost = cam.fp || (camBack && R3.backD != null && R3.backD < C.BACK.ghostDist), ghostKey = ghost + ':' + hid;
+  const ghost = cam.fp, ghostKey = ghost + ':' + hid;
   if (pp.ghostKey !== ghostKey) {
     pp.ghostKey = ghostKey;
     pm.traverse(o => { if (o.isMesh) { o.material.colorWrite = !ghost; o.material.depthWrite = !ghost; } });
@@ -5667,7 +5668,7 @@ function draw(now) {
   const dt = Math.min(0.1, R3.lastT === undefined ? 0 : t - R3.lastT); R3.lastT = t;
 
   // 화면 크기가 바뀌면 3D 그림 크기도 맞춰요. 그림 크기(짧은 쪽 VIEW_PIXELS점)는 1인칭과 3인칭이 똑같아요
-  //  시점: 'fp' 1인칭, 'back' 땅굴 속 가까운 3인칭(캐릭터 뒤), 'top' 위에서 내려다보는 3인칭. close = 가까이서 보는 시점
+  //  시점: 'fp' 1인칭, 'back' 땅굴 속 뒤에서(캐릭터 등 뒤), 'top' 위에서 내려다보는 3인칭. close = 가까이서 보는 시점
   const fp = cam.fp, view = fp ? 'fp' : camBack ? 'back' : 'top', close = view !== 'top';
   if (R3.rw !== RW || R3.rh !== RH) {
     R3.rw = RW; R3.rh = RH;
@@ -5692,7 +5693,7 @@ function draw(now) {
     DOT.value.set(foot(camera.fov), C.CAMERA_DIST * foot(vfov('top')), close ? 1 : 0);
     // 땅 그림: 1인칭은 먼 땅의 그림 점이 화면 점보다 작아져서 반짝이는 잡티가 되지 않게, 줄인 그림(밉맵)을 써요
     for (const m of R3.colMats.values()) setGroundFilter(m.map);
-    camera.near = close ? C.FP.near : 0.5;   // 1인칭·굴 속 가까운 3인칭은 눈앞 가까운 것까지 그려요
+    camera.near = close ? C.FP.near : 0.5;   // 1인칭·뒤에서 시점은 눈앞 가까운 것까지 그려요
     camera.updateProjectionMatrix();
     const pu = R3.post.mat.uniforms;
     pu.uNear.value = camera.near; pu.uFar.value = camera.far;
@@ -5731,22 +5732,19 @@ function draw(now) {
     const look = cam.look * Math.PI / 180;
     camera.position.set(p.x, R3.eyeZ, p.y);
     camera.lookAt(p.x + fx * Math.cos(look), R3.eyeZ + Math.sin(look), p.y + fy * Math.cos(look));
-    R3.backD = null;
   } else if (view === 'back') {
-    // 땅굴 속 가까운 3인칭: 머리쯤(pivot)에서 보는 쪽 반대로 dist만큼 물러나요 (캐릭터 등 뒤)
-    //  뒤쪽에 굴 벽·천장이 있으면 그 앞에 멈춰요 (가까워질 때는 바로, 멀어질 때는 천천히)
+    // 뒤에서: 캐릭터 가슴쯤(pivot)에서 보는 쪽 반대로 dist만큼 물러나 비스듬히 내려다봐요 (캐릭터 등 뒤)
+    //  카메라와 캐릭터 사이의 땅은 화면 가까운 면(near)으로 잘라 내요: 캐릭터보다 cutAhead칸 앞까지만 그려요
     const B = C.BACK, want = p.z + B.pivot;
     R3.eyeZ = R3.eyeZ == null || p.vz !== 0 || Math.abs(want - R3.eyeZ) > 2 ? want : R3.eyeZ + (want - R3.eyeZ) * Math.min(1, dt * 14);
     const look = cam.look * Math.PI / 180, lx = fx * Math.cos(look), ly = fy * Math.cos(look), lz = Math.sin(look);
-    let d = B.dist;
-    for (let s = 0.05; s <= B.dist + B.wallGap; s += 0.05) if (solidAt(p.x - lx * s, p.y - ly * s, R3.eyeZ - lz * s)) { d = Math.max(0, s - B.wallGap); break; }
-    R3.backD = R3.backD == null || d < R3.backD ? d : R3.backD + (d - R3.backD) * Math.min(1, dt * 4);
-    const bd = R3.backD;
-    camera.position.set(p.x - lx * bd, R3.eyeZ - lz * bd, p.y - ly * bd);
+    camera.position.set(p.x - lx * B.dist, R3.eyeZ - lz * B.dist, p.y - ly * B.dist);
     const tl = look - B.tilt * Math.PI / 180;   // 조금 더 아래를 향해서 캐릭터가 화면 위쪽에 보여요
     camera.lookAt(camera.position.x + fx * Math.cos(tl), camera.position.y + Math.sin(tl), camera.position.z + fy * Math.cos(tl));
+    const near = Math.max(C.FP.near, B.dist * Math.cos(B.tilt * Math.PI / 180) - B.cutAhead);
+    if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); R3.post.mat.uniforms.uNear.value = near; }
   } else {
-    R3.eyeZ = null; R3.backD = null;
+    R3.eyeZ = null;
     camera.position.set(p.x + Math.sin(yaw) * hd, cy + Math.sin(pitch) * C.CAMERA_DIST, p.y + Math.cos(yaw) * hd);
     camera.lookAt(p.x, cy + 0.4, p.y);
   }
@@ -5768,11 +5766,11 @@ function draw(now) {
     R3.cutPlane.constant = R3.cutY; R3.cutR = 1e4;
     for (const pl of R3.cutSides) pl.constant = -(pl.normal.x * p.x + pl.normal.z * p.y) - R3.cutR;
   } else { R3.cutY = null; R3.cutR = 0; R3.cutPlane.constant = 1e6; }
-  updateAirMap(G.under && !close && !deep);   // 가까운 시점은 굴 속을 그대로 봐요
+  updateAirMap(G.under && !fp && !deep);   // 뒤에서 시점도 앞쪽 굴 위 땅이 점점이 비쳐요 (1인칭은 굴 속을 그대로 봐요)
   camera.updateMatrixWorld();
-  CUT_Y.value = G.under && !close ? p.z + TR.cutHeight : 1e6;   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
+  CUT_Y.value = G.under && !fp ? p.z + TR.cutHeight : 1e6;   // (뒤에서 시점도 잘라 낸 단면에 이 무늬를 써요)   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
   const pu = R3.post.mat.uniforms;
-  pu.uCapOn.value = G.under && !close ? 1 : 0; pu.uCamPos.value.copy(camera.position);
+  pu.uCapOn.value = G.under && !fp ? 1 : 0; pu.uCamPos.value.copy(camera.position);
   pu.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
   pu.uFocus.value = fp ? 0 : camera.position.distanceTo(_sv.set(p.x, p.z + 0.5, p.y));   // 초점: 3인칭은 플레이어, 1인칭은 눈앞
   placeViewModel(t, camera);
@@ -6024,7 +6022,7 @@ function updateHUD() {
   if (equipBtn.dataset.html !== eq) { equipBtn.innerHTML = eq; equipBtn.dataset.html = eq; }
   if (mode !== 'play') equipPop.classList.remove('on');
   // 시점 버튼 글자와 1인칭 조준점
-  const vl = cam.fp ? '1인칭' : '3인칭';
+  const vl = cam.fp ? '1인칭' : camBack ? '뒤에서' : '3인칭';
   if (viewBtn.textContent !== vl) viewBtn.textContent = vl;
   $('hud').classList.toggle('fp', cam.fp);
   const t = G.target;
@@ -6032,14 +6030,15 @@ function updateHUD() {
   actionBtn.classList.toggle('dim', !t || !t.ok);
 }
 
-// 시점 바꾸기: 3인칭(위에서 내려다보기) ↔ 1인칭(주인공 눈으로 보기). 바라보는 옆 방향(yaw)은 그대로 이어져요
+// 시점 바꾸기: 3인칭(위에서 내려다보기) → (땅굴 속이면) 뒤에서 → 1인칭(주인공 눈으로 보기) → 3인칭
+//  바라보는 옆 방향(yaw)은 그대로 이어져요 ('뒤에서'로 바꿀 때만 캐릭터 등 뒤로 돌아가요, main.js)
 const viewBtn = $('viewBtn');
 function toggleView() {
   if (mode !== 'play') return;
-  cam.fp = !cam.fp;
-  if (cam.fp) cam.look = C.FP.lookStart;   // 1인칭으로 들어갈 때는 살짝 아래를 봐요
+  if (cam.fp) { cam.fp = false; cam.back = false; toast('3인칭 시점'); }
+  else if (!cam.back && backOK) { cam.back = true; toast('캐릭터 뒤에서 보기'); }
+  else { cam.back = false; cam.fp = true; cam.look = C.FP.lookStart; toast('1인칭 시점'); }   // 1인칭으로 들어갈 때는 살짝 아래를 봐요
   endCamDrag();
-  toast(cam.fp ? '1인칭 시점' : '3인칭 시점');
   updateHUD();
 }
 
@@ -6198,7 +6197,8 @@ const camDrag = { id: null, x: 0, y: 0 };
 //  1인칭·굴 속 가까운 3인칭에서는 옆으로 끌면 고개를 돌리고, 위아래로 끌면 올려다보고 내려다봐요 (아래로 끌면 아래를 봐요: 3인칭과 같은 느낌)
 function turnCamera(dYaw, dPitch) {
   cam.yaw = ((cam.yaw + dYaw) % 360 + 360) % 360;
-  if (aimView()) cam.look = clamp(cam.look - dPitch, C.FP.lookMin, C.FP.lookMax);
+  if (cam.fp) cam.look = clamp(cam.look - dPitch, C.FP.lookMin, C.FP.lookMax);
+  else if (camBack) cam.look = clamp(cam.look - dPitch, C.BACK.lookMin, C.BACK.lookMax);
   else cam.pitch = clamp(cam.pitch + dPitch, C.CAMERA_PITCH_MIN, C.CAMERA_PITCH_MAX);
 }
 function endCamDrag() { camDrag.id = null; }
@@ -6211,7 +6211,7 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerId !== camDrag.id) return;
   const dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
   camDrag.x = e.clientX; camDrag.y = e.clientY;
-  const sp = aimView() ? C.FP.dragSpeed : C.CAMERA_DRAG_SPEED;
+  const sp = cam.fp ? C.FP.dragSpeed : C.CAMERA_DRAG_SPEED;
   turnCamera(-dx * sp, dy * sp);   // 오른쪽으로 끌면 세상이 오른쪽으로 돌아요 (1인칭은 오른쪽을 봐요)
 });
 canvas.addEventListener('pointerup', e => { if (e.pointerId === camDrag.id) endCamDrag(); });
@@ -6331,12 +6331,18 @@ function update(dt) {
   // 땅속에 있는지 (처음 땅 높이보다 깊으면). 드나들 때 깜빡이지 않게 조금 여유를 둬요
   const below = depthBelowSurface(p);
   G.under = G.under ? below > TR.underOut : below > TR.underIn;
-  // 땅굴 속 가까운 3인칭: 깊이 들어가면 캐릭터 바로 뒤에서 봐요. 바뀔 때 카메라를 캐릭터 등 뒤로 돌려요
-  const back = !cam.fp && (camBack ? below > C.BACK.depthOut : below > C.BACK.depthIn);
+  // 땅굴 속 '뒤에서' 시점: 2칸 넘게 들어가면 시점 버튼으로 고를 수 있어요. 나오면 원래 3인칭으로 돌아가요
+  const ok = backOK ? below > C.BACK.depthOut : below > C.BACK.depthIn;
+  if (ok !== backOK) {
+    backOK = ok;
+    if (ok && !cam.fp && !cam.back) toast('시점 버튼(V)으로 캐릭터 뒤에서 볼 수 있어요');
+    if (!ok) cam.back = false;
+  }
+  const back = !cam.fp && cam.back && backOK;
   if (back !== camBack) {
     if (back && p.moving) moveYawHold = cam.yaw;   // 누르고 있던 쪽으로 계속 가요 (시점이 바뀌어도 갑자기 옆으로 꺾이지 않게)
     camBack = back; endCamDrag();
-    if (back) { cam.yaw = ((Math.atan2(-p.fx, -p.fy) * 180 / Math.PI) + 360) % 360; cam.look = C.BACK.lookStart; toast('땅굴 속이라 캐릭터 뒤에서 봐요'); }
+    if (back) { cam.yaw = ((Math.atan2(-p.fx, -p.fy) * 180 / Math.PI) + 360) % 360; cam.look = C.BACK.lookStart; }   // 캐릭터 등 뒤로
   }
 
   // 낮과 밤, 날씨, 번개, 잠 (js/time.js)
