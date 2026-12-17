@@ -349,6 +349,18 @@ const CONFIG = {
     toolScale: 0.62,         // 화면에 보이는 손에 든 도구 크기 (3인칭 모형 크기에 곱해요)
     bob: 0.014,              // 걸을 때 손이 출렁이는 정도 (칸)
   },
+  // 땅굴 속 가까운 3인칭: 땅속으로 depthIn칸 넘게 들어가면 저절로 캐릭터 바로 뒤에서 봐요
+  //  조작은 1인칭과 같아요: 화면 오른쪽을 끌어 둘러보고, 몸은 늘 보는 쪽을 봐요 (그래서 늘 캐릭터 등 뒤에서 봐요)
+  BACK: {
+    depthIn: 2, depthOut: 1.6,   // 처음 땅보다 depthIn칸 넘게 내려가면 바뀌고, depthOut칸보다 올라오면 원래 3인칭 (드나들 때 깜빡이지 않게)
+    dist: 1.5,               // 캐릭터 뒤 거리 (칸, 캐릭터 키만큼)
+    pivot: 1.1,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
+    lookStart: -15,          // 바뀔 때 위아래 각도 (도, 음수 = 아래)
+    tilt: 12,                // 카메라를 머리 쪽보다 이만큼(도) 더 아래로 향해요 → 캐릭터가 화면에서 조금 위에 보여요 (아래쪽 버튼에 안 가리게)
+    fov: 70,                 // 짧은 쪽 화각 (도, 긴 쪽은 FP.fovMax까지)
+    wallGap: 0.15,           // 카메라가 뒤쪽 벽·천장에 닿으면 이만큼 앞에 멈춰요 (칸)
+    ghostDist: 0.45,         // 카메라가 캐릭터에 이보다 가까워지면 캐릭터는 그림자만 그려요 (화면을 가리지 않게)
+  },
   WATER_Y: -0.08,            // 물 면의 높이 (땅 윗면보다 조금 아래)
   TREE_SCALE: 1.3,           // 나무 크기 (1 = 기본)
   TREE_CLUMPS: 10,           // 활엽수 한 그루의 잎 덩어리 수 (많을수록 풍성하지만 휴대폰이 힘들어요)
@@ -1910,6 +1922,12 @@ resize();
 // 카메라 방향: 화면 오른쪽을 끌어서 돌려요 (yaw = 둘레 방향, pitch = 내려다보는 각도, 단위: 도)
 //  fp = 1인칭인지, look = 1인칭에서 위아래로 보는 각도 (0 = 정면, 음수 = 아래). 바라보는 옆 방향은 3인칭과 같은 yaw를 써요
 const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart };
+// 땅굴 속 가까운 3인칭(캐릭터 뒤에서 보기)인지: 깊이에 따라 매 프레임 정해요 (저장하지 않아요, CONFIG.BACK)
+let camBack = false;
+// 굴 속 가까운 3인칭으로 바뀔 때 조이스틱을 누르고 있었으면, 손을 뗄 때까지 예전 카메라 방향(yaw)으로 움직여요
+let moveYawHold = null;
+// 보는 쪽으로 몸을 돌리는 시점인지 (1인칭, 땅굴 속 가까운 3인칭): 끌어서 둘러보고, 바라보는 쪽 대상을 먼저 골라요
+function aimView() { return cam.fp || camBack; }
 let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'result'
 let G = null;         // 지금 플레이 중인 게임의 모든 데이터
 
@@ -3761,8 +3779,8 @@ function findTarget() {
     else cands.push({ kind: 'hunt', animal: a, d, ok: !a.baby && bestTool('spear') >= 0, label: '사냥', msg: a.baby ? '새끼는 다 자랄 때까지 기다려 주세요' : '사냥하려면 창이 필요해요' });
   }
   if (!cands.length) return null;
-  // 1인칭: 화면에 보이는 것(바라보는 쪽)을 먼저 골라요. 바라보는 방향에서 벗어난 만큼 멀리 있는 것처럼 쳐요
-  if (cam.fp) for (const c of cands) {
+  // 1인칭·굴 속 가까운 3인칭: 화면에 보이는 것(바라보는 쪽)을 먼저 골라요. 바라보는 방향에서 벗어난 만큼 멀리 있는 것처럼 쳐요
+  if (aimView()) for (const c of cands) {
     const o = c.animal || c.drop || c.spot, dx = (o ? o.x : c.tx + 0.5) - p.x, dy = (o ? o.y : c.ty + 0.5) - p.y, l = Math.hypot(dx, dy);
     if (l > 0.45) c.d += Math.max(0, Math.acos(clamp((dx * p.fx + dy * p.fy) / l, -1, 1)) - C.FP.aimCone) * C.FP.aimWeight;
   }
@@ -4305,7 +4323,7 @@ function paintColumnTexture(cx, cy) {
 }
 // 땅 그림을 줄여서 볼 때: 3인칭은 그대로(그림 점 ≈ 화면 점), 1인칭은 먼 곳에서 줄인 그림(밉맵)
 function setGroundFilter(tex) {
-  const mip = !!cam.fp;
+  const mip = aimView();   // 굴 속 가까운 3인칭도 가까이서 보니 1인칭처럼
   if (tex.generateMipmaps === mip && tex.userData.set) return;
   tex.userData.set = true;
   tex.generateMipmaps = mip; tex.minFilter = mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
@@ -4531,7 +4549,7 @@ function wantedChunks() {
     if (cx < 0 || cy < 0 || cx >= NCX || cy >= NCY) continue;
     const near = Math.abs(cx - pcx) <= 1 && Math.abs(cy - pcy) <= 1;
     let lo = Infinity, hi = -Infinity;
-    if (near) { lo = kz(p.z - 9); hi = kz(p.z + (cam.fp ? 8 : under ? TR.cutHeight + 0.5 : 4)); }   // 1인칭은 머리 위 천장도 보여요
+    if (near) { lo = kz(p.z - 9); hi = kz(p.z + (aimView() ? 8 : under ? TR.cutHeight + 0.5 : 4)); }   // 1인칭·굴 속 가까운 3인칭은 머리 위 천장도 보여요
     if (!deepView) { const [a, b] = colRange(cx, cy); lo = Math.min(lo, kz(a - 1.5)); hi = Math.max(hi, kz(b + 0.5)); }
     if (C.WATER_Y > p.z - 9) { lo = Math.min(lo, kz(C.WATER_Y)); hi = Math.max(hi, kz(C.WATER_Y)); }
     for (let cz = Math.max(0, lo); cz <= Math.min(NCZ - 1, hi); cz++)
@@ -5465,13 +5483,13 @@ function updateSky(dt) {
   R3.hemi.color.lerp(S.clight, k2); R3.hemi.groundColor.lerp(_c2.set('#2a2630'), k2);
   R3.hemi.intensity += (L.sky - R3.hemi.intensity) * k2;
   // 안개 거리는 카메라에서 재요: 3인칭은 땅속 안개 거리에 카메라 거리를 더하고, 1인칭은 눈이 곧 카메라예요
-  const fn = cam.fp ? C.FP.fogNear : C.FOG_NEAR, ff = cam.fp ? C.FP.fogFar : C.FOG_FAR, cd = cam.fp ? 0 : C.CAMERA_DIST;
+  const close = aimView(), fn = close ? C.FP.fogNear : C.FOG_NEAR, ff = close ? C.FP.fogFar : C.FOG_FAR, cd = cam.fp ? 0 : close ? C.BACK.dist : C.CAMERA_DIST;
   fog.near = fn + (cd + L.fog[0] - fn) * k2;
   fog.far = ff + (cd + L.fog[1] - ff) * k2;
   R3.scene.background.copy(fog.color);
   // 땅속에서는 잘라 낸 바위 속(그릴 면이 없는 곳)으로 배경이 보여서, 배경도 단면 색으로 칠해요
   //  (1인칭은 잘라 내지 않으니 하늘과 땅속 안개 색 그대로예요: 파 내려온 구멍으로 하늘이 보여요)
-  if (G.under && !cam.fp) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);
+  if (G.under && !close) R3.scene.background.copy(CUT_COLOR).add(CAP_COLOR.value);
   // 1인칭으로 물속에 잠기면 물빛 안개가 끼어요 (3인칭은 물 면 너머로 물속을 내려다봐요)
   if (cam.fp && R3.eyeZ != null && R3.eyeZ < C.WATER_Y && waterUnder(p)) {
     fog.color.set(C.FP.waterFog).multiplyScalar(0.35 + 0.65 * d); fog.near = 0.3; fog.far = C.FP.waterFar;
@@ -5602,10 +5620,11 @@ function placeCharacters(t) {
     pp.heldId = hid;
   }
   // 1인칭: 내 몸은 안 보이지만 그림자는 그대로 땅에 져요 (색과 깊이를 안 쓰고 그림자만 그려요)
-  const ghostKey = cam.fp + ':' + hid;
+  //  굴 속 가까운 3인칭에서 카메라가 벽에 밀려 캐릭터에 아주 가까워져도 그래요 (화면을 가리지 않게)
+  const ghost = cam.fp || (camBack && R3.backD != null && R3.backD < C.BACK.ghostDist), ghostKey = ghost + ':' + hid;
   if (pp.ghostKey !== ghostKey) {
     pp.ghostKey = ghostKey;
-    pm.traverse(o => { if (o.isMesh) { o.material.colorWrite = !cam.fp; o.material.depthWrite = !cam.fp; } });
+    pm.traverse(o => { if (o.isMesh) { o.material.colorWrite = !ghost; o.material.depthWrite = !ghost; } });
   }
   // 오른팔 자세: 휘두르는 중이면 위에서 앞으로 내리치고, 평소에는 팔을 내린 채 걷는 대로 흔들어요 (낚시 중에는 낚싯대를 조금 들어요)
   const arm = pp.arms[0], el = arm.userData.elbow;
@@ -5648,36 +5667,37 @@ function draw(now) {
   const dt = Math.min(0.1, R3.lastT === undefined ? 0 : t - R3.lastT); R3.lastT = t;
 
   // 화면 크기가 바뀌면 3D 그림 크기도 맞춰요. 그림 크기(짧은 쪽 VIEW_PIXELS점)는 1인칭과 3인칭이 똑같아요
-  const fp = cam.fp;
+  //  시점: 'fp' 1인칭, 'back' 땅굴 속 가까운 3인칭(캐릭터 뒤), 'top' 위에서 내려다보는 3인칭. close = 가까이서 보는 시점
+  const fp = cam.fp, view = fp ? 'fp' : camBack ? 'back' : 'top', close = view !== 'top';
   if (R3.rw !== RW || R3.rh !== RH) {
     R3.rw = RW; R3.rh = RH;
     renderer.setSize(RW, RH, false);
     R3.post.rt.setSize(RW, RH);
     R3.post.mat.uniforms.uRes.value.set(RW, RH);
-    R3.fp = null;   // 화각도 다시 맞춰요
+    R3.view = null;   // 화각도 다시 맞춰요
   }
   // 화각: 짧은 쪽을 정해진 각도로 맞춰서 세로 화면에서도 넓게 보여요 (1인칭은 긴 쪽이 너무 넓어지지 않게)
-  if (R3.fp !== fp) {
-    R3.fp = fp;
+  if (R3.view !== view) {
+    R3.view = view;
     camera.aspect = RW / RH;
-    const deg = a => a * 360 / Math.PI, vfov = isFp => {
-      const fov = isFp ? C.FP.fov : C.CAMERA_FOV;
+    const deg = a => a * 360 / Math.PI, vfov = v0 => {
+      const fov = v0 === 'fp' ? C.FP.fov : v0 === 'back' ? C.BACK.fov : C.CAMERA_FOV;
       let v = camera.aspect < 1 ? deg(Math.atan(Math.tan(fov * Math.PI / 360) / camera.aspect)) : fov;
-      if (isFp) v = Math.min(v, camera.aspect < 1 ? C.FP.fovMax : deg(Math.atan(Math.tan(C.FP.fovMax * Math.PI / 360) / camera.aspect)));
+      if (v0 !== 'top') v = Math.min(v, camera.aspect < 1 ? C.FP.fovMax : deg(Math.atan(Math.tan(C.FP.fovMax * Math.PI / 360) / camera.aspect)));
       return v;
     };
-    camera.fov = vfov(fp);
+    camera.fov = vfov(view);
     // 도트 무늬 크기 맞추기 (DOT 설명 참고): 화면 한 점의 세상 크기 = 거리 × 2·tan(세로 화각/2) ÷ 세로 점 수
     const foot = v => 2 * Math.tan(v * Math.PI / 360) / RH;
-    DOT.value.set(foot(camera.fov), C.CAMERA_DIST * foot(vfov(false)), fp ? 1 : 0);
+    DOT.value.set(foot(camera.fov), C.CAMERA_DIST * foot(vfov('top')), close ? 1 : 0);
     // 땅 그림: 1인칭은 먼 땅의 그림 점이 화면 점보다 작아져서 반짝이는 잡티가 되지 않게, 줄인 그림(밉맵)을 써요
     for (const m of R3.colMats.values()) setGroundFilter(m.map);
-    camera.near = fp ? C.FP.near : 0.5;   // 1인칭은 눈앞 가까운 것까지 그려요
+    camera.near = close ? C.FP.near : 0.5;   // 1인칭·굴 속 가까운 3인칭은 눈앞 가까운 것까지 그려요
     camera.updateProjectionMatrix();
     const pu = R3.post.mat.uniforms;
     pu.uNear.value = camera.near; pu.uFar.value = camera.far;
     // 흐림: 3인칭은 플레이어 둘레만 또렷한 미니어처, 1인칭은 가까운 곳이 또렷하고 먼 곳이 흐려요
-    pu.uSharp.value = fp ? C.FP.focusSharp : C.POST.focusSharp; pu.uRange.value = fp ? C.FP.focusRange : C.POST.focusRange;
+    pu.uSharp.value = close ? C.FP.focusSharp : C.POST.focusSharp; pu.uRange.value = close ? C.FP.focusRange : C.POST.focusRange;
     R3.objSig = null; R3.grassKey = null; R3.cutY = null;   // 땅속 창(3인칭만)이 바뀌니 물건과 풀도 다시 놓아요
   }
 
@@ -5711,34 +5731,48 @@ function draw(now) {
     const look = cam.look * Math.PI / 180;
     camera.position.set(p.x, R3.eyeZ, p.y);
     camera.lookAt(p.x + fx * Math.cos(look), R3.eyeZ + Math.sin(look), p.y + fy * Math.cos(look));
+    R3.backD = null;
+  } else if (view === 'back') {
+    // 땅굴 속 가까운 3인칭: 머리쯤(pivot)에서 보는 쪽 반대로 dist만큼 물러나요 (캐릭터 등 뒤)
+    //  뒤쪽에 굴 벽·천장이 있으면 그 앞에 멈춰요 (가까워질 때는 바로, 멀어질 때는 천천히)
+    const B = C.BACK, want = p.z + B.pivot;
+    R3.eyeZ = R3.eyeZ == null || p.vz !== 0 || Math.abs(want - R3.eyeZ) > 2 ? want : R3.eyeZ + (want - R3.eyeZ) * Math.min(1, dt * 14);
+    const look = cam.look * Math.PI / 180, lx = fx * Math.cos(look), ly = fy * Math.cos(look), lz = Math.sin(look);
+    let d = B.dist;
+    for (let s = 0.05; s <= B.dist + B.wallGap; s += 0.05) if (solidAt(p.x - lx * s, p.y - ly * s, R3.eyeZ - lz * s)) { d = Math.max(0, s - B.wallGap); break; }
+    R3.backD = R3.backD == null || d < R3.backD ? d : R3.backD + (d - R3.backD) * Math.min(1, dt * 4);
+    const bd = R3.backD;
+    camera.position.set(p.x - lx * bd, R3.eyeZ - lz * bd, p.y - ly * bd);
+    const tl = look - B.tilt * Math.PI / 180;   // 조금 더 아래를 향해서 캐릭터가 화면 위쪽에 보여요
+    camera.lookAt(camera.position.x + fx * Math.cos(tl), camera.position.y + Math.sin(tl), camera.position.z + fy * Math.cos(tl));
   } else {
-    R3.eyeZ = null;
+    R3.eyeZ = null; R3.backD = null;
     camera.position.set(p.x + Math.sin(yaw) * hd, cy + Math.sin(pitch) * C.CAMERA_DIST, p.y + Math.cos(yaw) * hd);
     camera.lookAt(p.x, cy + 0.4, p.y);
   }
   // 해(밤에는 달): 세상에 고정이라 카메라를 돌리면 그림자도 같이 돌아 보여요. 하루 동안 하늘을 가로질러요
   //  그림자는 플레이어 둘레 네모 안에만 그려요. 1인칭은 멀리 앞이 보이니 그 네모를 바라보는 쪽으로 옮겨요
-  const sd = sunDirection(), ahead = fp ? C.FP.shadowAhead : 0, sx = p.x + fx * ahead, sy = p.y + fy * ahead;
+  const sd = sunDirection(), ahead = close ? C.FP.shadowAhead : 0, sx = p.x + fx * ahead, sy = p.y + fy * ahead;
   sun.position.set(sx + sd.x, cy + sd.y, sy + sd.z);
   sun.target.position.set(sx, cy, sy);
   R3.glow.position.set(p.x, p.z + 1.3, p.y);
-  SEE_PLAYER.value.set(p.x, fp ? -999 : p.z, p.y);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 3인칭만
+  SEE_PLAYER.value.set(p.x, close ? -999 : p.z, p.y);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 위에서 보는 3인칭만
   // 땅속: 땅을 잘라 내지 않고, 플레이어 높이의 굴 위쪽 땅만 점점이 비쳐 보여요 (updateAirMap)
   //  (어두운 둥근 단면이 생기지 않아요. 판 굴 모양 그대로 보여서 어디까지 팠는지 알 수 있어요)
   sun.castShadow = (R3.sky.wide || 0) < 0.9;   // 들어온 구멍으로만 햇빛이 들게 그림자는 거의 캄캄해질 때까지 켜 둬요
   //  아주 깊으면(땅 위 조각을 그리지 않을 만큼) 예전처럼 발보다 조금 위를 화면 전체에서 잘라 내요: 캄캄한 바위 속에 굴만 보여요
-  const deep = G.under && !fp && (R3.sky.wide || 0) > 0.98;
+  const deep = G.under && !close && (R3.sky.wide || 0) > 0.98;
   if (deep) {
     const want = p.z + TR.cutHeight;
     R3.cutY = R3.cutY === null ? want : R3.cutY + (want - R3.cutY) * Math.min(1, dt * 6);
     R3.cutPlane.constant = R3.cutY; R3.cutR = 1e4;
     for (const pl of R3.cutSides) pl.constant = -(pl.normal.x * p.x + pl.normal.z * p.y) - R3.cutR;
   } else { R3.cutY = null; R3.cutR = 0; R3.cutPlane.constant = 1e6; }
-  updateAirMap(G.under && !fp && !deep);
+  updateAirMap(G.under && !close && !deep);   // 가까운 시점은 굴 속을 그대로 봐요
   camera.updateMatrixWorld();
-  CUT_Y.value = G.under && !fp ? p.z + TR.cutHeight : 1e6;   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
+  CUT_Y.value = G.under && !close ? p.z + TR.cutHeight : 1e6;   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
   const pu = R3.post.mat.uniforms;
-  pu.uCapOn.value = G.under && !fp ? 1 : 0; pu.uCamPos.value.copy(camera.position);
+  pu.uCapOn.value = G.under && !close ? 1 : 0; pu.uCamPos.value.copy(camera.position);
   pu.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
   pu.uFocus.value = fp ? 0 : camera.position.distanceTo(_sv.set(p.x, p.z + 0.5, p.y));   // 초점: 3인칭은 플레이어, 1인칭은 눈앞
   placeViewModel(t, camera);
@@ -6161,10 +6195,10 @@ window.addEventListener('blur', () => {
 // 카메라 돌리기: 화면 오른쪽(버튼 말고 빈 곳)을 끌면 돌아요
 //  옆으로 끌면 플레이어 둘레를 돌고, 위아래로 끌면 내려다보는 각도가 바뀌어요
 const camDrag = { id: null, x: 0, y: 0 };
-//  1인칭에서는 옆으로 끌면 고개를 돌리고, 위아래로 끌면 올려다보고 내려다봐요 (아래로 끌면 아래를 봐요: 3인칭과 같은 느낌)
+//  1인칭·굴 속 가까운 3인칭에서는 옆으로 끌면 고개를 돌리고, 위아래로 끌면 올려다보고 내려다봐요 (아래로 끌면 아래를 봐요: 3인칭과 같은 느낌)
 function turnCamera(dYaw, dPitch) {
   cam.yaw = ((cam.yaw + dYaw) % 360 + 360) % 360;
-  if (cam.fp) cam.look = clamp(cam.look - dPitch, C.FP.lookMin, C.FP.lookMax);
+  if (aimView()) cam.look = clamp(cam.look - dPitch, C.FP.lookMin, C.FP.lookMax);
   else cam.pitch = clamp(cam.pitch + dPitch, C.CAMERA_PITCH_MIN, C.CAMERA_PITCH_MAX);
 }
 function endCamDrag() { camDrag.id = null; }
@@ -6177,7 +6211,7 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerId !== camDrag.id) return;
   const dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
   camDrag.x = e.clientX; camDrag.y = e.clientY;
-  const sp = cam.fp ? C.FP.dragSpeed : C.CAMERA_DRAG_SPEED;
+  const sp = aimView() ? C.FP.dragSpeed : C.CAMERA_DRAG_SPEED;
   turnCamera(-dx * sp, dy * sp);   // 오른쪽으로 끌면 세상이 오른쪽으로 돌아요 (1인칭은 오른쪽을 봐요)
 });
 canvas.addEventListener('pointerup', e => { if (e.pointerId === camDrag.id) endCamDrag(); });
@@ -6274,12 +6308,13 @@ function update(dt) {
   // 달리기: 달리기 버튼(또는 Shift)을 켜고 움직일 때만. 허기가 6 이하면 못 달려요
   if (p.sprint && !canSprint()) { p.sprint = false; setRunButton(false); toast('너무 배고파서 달릴 수 없어요'); }
   const sprinting = p.sprint && p.moving;
+  if (len <= 0.01) moveYawHold = null;   // 손을 떼면 지금 카메라 방향으로 움직여요
   if (len > 0.01) {
-    const yaw = cam.yaw * Math.PI / 180, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const yaw = (moveYawHold ?? cam.yaw) * Math.PI / 180, cs = Math.cos(yaw), sn = Math.sin(yaw);
     const wx = m.x * cs + m.y * sn, wy = m.y * cs - m.x * sn;
     const speed = Math.min(1, len) * C.PLAYER_SPEED * (p.inWater ? C.WATER_SPEED_MULT : lavaAt(p.x, p.y, p.z) ? C.LAVA_SPEED_MULT : standingOn(p) === 'n' ? C.POWDER_SPEED_MULT : sprinting ? C.SPRINT_MULT : 1) * dt;
     const mx = wx / len, my = wy / len;
-    if (!cam.fp) { p.fx = mx; p.fy = my; }   // 3인칭: 가는 쪽을 봐요 (1인칭은 아래에서 보는 쪽으로)
+    if (!aimView()) { p.fx = mx; p.fy = my; }   // 3인칭: 가는 쪽을 봐요 (1인칭·굴 속 가까운 3인칭은 아래에서 보는 쪽으로)
     const ox = p.x, oy = p.y;
     movePlayer(p, mx * speed, my * speed);
     const moved = Math.hypot(p.x - ox, p.y - oy);
@@ -6287,8 +6322,8 @@ function update(dt) {
     else if (sprinting) exhaust(C.EXHAUST.sprint * moved);
   }
 
-  // 1인칭: 몸은 늘 눈이 보는 쪽을 봐요 (옆걸음질·뒷걸음질을 해도 앞에 있는 것을 줍고 파요)
-  if (cam.fp && G.sleepT <= 0) { const yaw = cam.yaw * Math.PI / 180; p.fx = -Math.sin(yaw); p.fy = -Math.cos(yaw); }
+  // 1인칭·굴 속 가까운 3인칭: 몸은 늘 보는 쪽을 봐요 (옆걸음질·뒷걸음질을 해도 앞에 있는 것을 줍고 파요)
+  if (aimView() && G.sleepT <= 0) { const yaw = cam.yaw * Math.PI / 180; p.fx = -Math.sin(yaw); p.fy = -Math.cos(yaw); }
 
   // 점프와 떨어지기 (높이 계산은 js/world.js)
   updatePlayerHeight(dt, jumpHeld(), sprinting);
@@ -6296,6 +6331,13 @@ function update(dt) {
   // 땅속에 있는지 (처음 땅 높이보다 깊으면). 드나들 때 깜빡이지 않게 조금 여유를 둬요
   const below = depthBelowSurface(p);
   G.under = G.under ? below > TR.underOut : below > TR.underIn;
+  // 땅굴 속 가까운 3인칭: 깊이 들어가면 캐릭터 바로 뒤에서 봐요. 바뀔 때 카메라를 캐릭터 등 뒤로 돌려요
+  const back = !cam.fp && (camBack ? below > C.BACK.depthOut : below > C.BACK.depthIn);
+  if (back !== camBack) {
+    if (back && p.moving) moveYawHold = cam.yaw;   // 누르고 있던 쪽으로 계속 가요 (시점이 바뀌어도 갑자기 옆으로 꺾이지 않게)
+    camBack = back; endCamDrag();
+    if (back) { cam.yaw = ((Math.atan2(-p.fx, -p.fy) * 180 / Math.PI) + 360) % 360; cam.look = C.BACK.lookStart; toast('땅굴 속이라 캐릭터 뒤에서 봐요'); }
+  }
 
   // 낮과 밤, 날씨, 번개, 잠 (js/time.js)
   updateTime(dt);
