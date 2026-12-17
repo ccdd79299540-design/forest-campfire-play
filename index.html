@@ -3,8 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>숲속 모닥불</title>
-<meta name="robots" content="noindex, nofollow">
+<title>숲속 모닥불</title><meta name="robots" content="noindex, nofollow">
 <meta name="claude:search" content="3D 세상을 도트 그림처럼 그린 쿼터뷰(비스듬한 대각선 위에서 내려다보는) 생존 게임이에요. 가을 숲에 해가 만드는 그림자와 옅은 보랏빛 안개가 깔려 있어요. 숲에서 나뭇가지와 돌을 모아 도구, 모닥불, 나무 상자, 가죽 옷을 만들고, 토끼와 사슴을 사냥해 구워 먹으며 배고픔과 체력을 관리해요. 베어 낸 나무와 딴 열매는 시간이 지나면 다시 자라요. 휴대폰 터치 조이스틱과 키보드로 플레이해요.">
 <meta name="theme-color" content="#1d2b1a">
 <style>
@@ -380,6 +379,7 @@ const CONFIG = {
   },
   WATER_Y: -0.08,            // 물 면의 높이 (땅 윗면보다 조금 아래)
   TREE_SCALE: 1.3,           // 나무 크기 (1 = 기본)
+  JUNGLE_TREE: { height: 2.3, clumps: 12, vines: 3 },   // 밀림 나무: 줄기 높이(나무 크기에 곱해요), 잎 덩어리 수, 늘어진 덩굴 수
   TREE_CLUMPS: 10,           // 활엽수 한 그루의 잎 덩어리 수 (많을수록 풍성하지만 휴대폰이 힘들어요)
   VIEW_RADIUS: 22,           // 플레이어 둘레 이만큼(칸)만 나무와 물건을 그려요 (멀리는 안개라 안 보여요)
   GRASS_RADIUS: 16,          // 플레이어 둘레 이만큼(칸)에만 흔들리는 풀을 심어요
@@ -648,11 +648,14 @@ const CONFIG = {
     desert:   { name: '사막',      hill: 2.2, cactus: 0.025, stone: 0.006 },
     lake:     { name: '호수와 늪', hill: 0,   tree: 0.09, bush: 0.04, stick: 0.03, stone: 0.008, water: 0.5, rabbit: 0.002 },
     mountain: { name: '산',        hill: 14,  tree: 0.03, rock: 0.07, stone: 0.05, coal: 0.035 },
+    // 아마존 밀림: 키 큰 나무가 빽빽하고(덩굴이 늘어져요) 덤불·연못이 많아요. 들닭이 살아요.
+    //  언덕 높이는 숲과 같아서(2.4) 예전 저장의 다른 지역 땅 모양은 그대로예요
+    jungle:   { name: '아마존 밀림', hill: 2.4, tree: 0.3, bush: 0.06, stick: 0.03, stone: 0.008, rabbit: 0.002, chicken: 0.004, pond: 0.1 },
   },
   REGIONS: [
     { biome: 'forest',   x: 80,  y: 80 },   // 가운데: 시작 숲
     { biome: 'forest',   x: 30,  y: 135 },
-    { biome: 'forest',   x: 128, y: 128 },
+    { biome: 'jungle',   x: 128, y: 128 },   // 남동쪽: 아마존 밀림 (예전에는 숲)
     { biome: 'plains',   x: 138, y: 82 },
     { biome: 'plains',   x: 100, y: 128 },
     { biome: 'snow',     x: 50,  y: 18 },
@@ -2055,7 +2058,7 @@ function saveGame() {
   if (!G || (mode !== 'play' && mode !== 'bag' && mode !== 'chest')) return;
   const p = G.player;
   const data = {
-    v: 8, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
+    v: 9, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
     tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops, hand: G.hand,
     strokes: G.strokes.map(s => s.h ? [s.t, ...s.a, ...s.b, s.r, s.h] : [s.t, ...s.a, ...s.b, s.r]),   // 파낸 자리 (짧게 숫자만, h는 있을 때만)
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
@@ -2069,7 +2072,7 @@ function saveGame() {
 function loadSave() {
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (!data || ![1, 2, 3, 4, 5, 6, 7, 8].includes(data.v)) return null;
+    if (!data || ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(data.v)) return null;
     if (data.side) return convertSideSave(data);
     if (data.tiles[0].length !== MAP_W) return convertSmallMapSave(data);
     const g = newGameData(data.difficulty);
@@ -2106,8 +2109,25 @@ function loadSave() {
     { const s = g.bag[g.hand]; if (!s || !ITEMS[s.id] || !ITEMS[s.id].tool) g.hand = -1; }
     if (data.v < 5) addCoalRocks(g);
     if (data.v < 8) g.animals.push(...WORLD.animals.filter(a => a.type === 'chicken').map(a => makeAnimal(a.type, a.x, a.y)));   // 닭이 생기기 전 저장: 초원에 닭을 놓아요
+    else if (data.v < 9) g.animals.push(...WORLD.animals.filter(a => biomeAt(Math.floor(a.x), Math.floor(a.y)) === 'jungle').map(a => makeAnimal(a.type, a.x, a.y)));
+    if (data.v < 9) growJungle(g);
     return g;
   } catch (e) { return null; }
+}
+// 아마존 밀림이 생기기 전(v9 전) 저장: 남동쪽 숲이 밀림이 되었어요
+//  그 지역의 나무·덤불·연못 같은 자연 칸은 새 맵(밀림)으로 바꾸고, 내가 놓은 물건과 밭은 그대로 둬요
+//  (언덕 높이는 숲과 같아서 다른 지역과 땅 모양은 그대로예요)
+const PLAYER_MADE = new Set(['H', 'O', 'F', 'X', 'Z', 'i', 'f', 'w']);
+function growJungle(g) {
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+    if (biomeAt(x, y) !== 'jungle' || PLAYER_MADE.has(g.tiles[y][x])) continue;
+    const key = x + ',' + y;
+    g.tiles[y][x] = WORLD.tiles[y][x];
+    delete g.treeHits[key]; delete g.regrow[key];
+  }
+  // 새로 생긴 나무·연못 칸 위에 서 있었으면 그 칸만 비워요
+  const p = g.player, tx = Math.floor(p.x), ty = Math.floor(p.y);
+  if (biomeAt(tx, ty) === 'jungle' && (BLOCKING.has(g.tiles[ty][tx]) || g.tiles[ty][tx] === 'W' || g.tiles[ty][tx] === '~')) g.tiles[ty][tx] = '.';
 }
 // 층으로 나뉜 지하(v6)가 있던 저장: 이제 땅속은 직접 파서 내려가는 곳이라서
 //  - 땅 위 동굴 입구(D)는 풀밭으로 돌려놓고
@@ -2251,7 +2271,7 @@ function fbm(x, y, scale, n) {
 
 const BIOME_LIST = Object.keys(CONFIG.BIOMES);   // 지역 번호 → 이름
 // 땅 종류 (땅 그림 색과 절벽 색이 달라요)
-const GROUND = { grass: 0, plains: 1, sand: 2, snow: 3, stone: 4, swamp: 5, bed: 6 };
+const GROUND = { grass: 0, plains: 1, sand: 2, snow: 3, stone: 4, swamp: 5, bed: 6, jungle: 7 };
 
 function generateWorld() {
   const Wd = MAP_W, Hd = MAP_H, N = Wd * Hd, idx = (x, y) => y * Wd + x;
@@ -2306,7 +2326,7 @@ function generateWorld() {
   for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) {
     const i = idx(x, y), b = bname(x, y), lv = level[i];
     ground[i] = b === 'plains' ? GROUND.plains : b === 'desert' ? GROUND.sand : b === 'snow' ? GROUND.snow
-      : b === 'lake' ? GROUND.swamp : b === 'mountain' ? (lv >= 10 ? GROUND.snow : lv >= 3 ? GROUND.stone : GROUND.grass) : GROUND.grass;
+      : b === 'lake' ? GROUND.swamp : b === 'jungle' ? GROUND.jungle : b === 'mountain' ? (lv >= 10 ? GROUND.snow : lv >= 3 ? GROUND.stone : GROUND.grass) : GROUND.grass;
   }
 
   // 4) 물: 호수 지역은 넓게, 숲과 초원은 평평한 곳에 작은 연못
@@ -2693,6 +2713,7 @@ function caveBiomeAt(x, y, z) {
   const b = biomeAt(Math.floor(x), Math.floor(y));
   if (b === 'desert') return 'sandstone';
   if (b === 'snow' || (b === 'mountain' && worldHeight(Math.floor(x), Math.floor(y)) > 4)) return 'ice';
+  if (b === 'jungle') return 'moss';   // 밀림 아래 얕은 땅속은 이끼 동굴
   return smoothNoise(x, y, 17, 352) > 0.62 ? 'moss' : 'earth';
 }
 // 처음 땅 높이보다 얼마나 아래에 있는지 (땅속 보기로 바뀌는 깊이는 CONFIG.TERRAIN.underIn·underOut)
@@ -3055,7 +3076,7 @@ function updateRegrow(dt) {
 // =====================================================================
 //  농사: 밭(f)과 심은 밀(w). 빛이 있으면 시간이 지나 자라요 (멀리 있어도)
 // =====================================================================
-const FARM_GROUND = new Set([GROUND.grass, GROUND.plains, GROUND.swamp]);   // 갈 수 있는 땅 (풀밭)
+const FARM_GROUND = new Set([GROUND.grass, GROUND.plains, GROUND.swamp, GROUND.jungle]);   // 갈 수 있는 땅 (풀밭)
 function nearWater(tx, ty, R) {
   for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++) { const t = tileAt(x, y); if (t === '~' || t === 'W') return true; }
   return false;
@@ -4184,6 +4205,7 @@ const TREE_COLORS = {                 // [아래쪽(어두움), 가운데, 꼭�
   pine:       ['#1d3a2e', '#284a38', '#345a42'],
   snowPine:   ['#25483c', '#c8d8e0', '#f2f6fa'],   // 눈 덮인 바늘잎 나무 (아래는 초록, 위는 하얗게)
   swamp:      ['#283f22', '#354e26', '#46602e'],
+  jungle:     ['#163a1c', '#1f5028', '#2c6a32'],   // 밀림 나무 (짙고 싱싱한 초록)
 };
 // 풀 포기 색 (땅 종류별): 초록과 마른 풀(누런 색)을 섞어요
 const GRASS_COLORS = {
@@ -4191,6 +4213,7 @@ const GRASS_COLORS = {
   plains: ['#56742c', '#668436', '#7e8e3c', '#9c9a4c', '#b4a85e'],
   swamp:  ['#3a5226', '#465e2a', '#5a6a30'],
   sand:   ['#a89a58', '#bca868'],
+  jungle: ['#22521f', '#2c6226', '#36722c', '#448034', '#5a8e3a'],   // 밀림 풀 (늘 푸른 초록)
 };
 const FLOWER_COLORS = ['#d07ab0', '#a874c8', '#efe6dc', '#e2c85a'];   // 풀 사이 들꽃 (분홍, 보라, 하양, 노랑)
 
@@ -4338,13 +4361,14 @@ const GROUND_PAL = [                                   // 땅 종류별 색 (어
   ['#66666f', '#787882', '#8a8a94', '#a0a0aa'],         // stone 돌
   ['#38562a', '#42622e', '#4e6e34', '#5c7c3c'],         // swamp 늪 풀
   ['#6e6648', '#7e7652', '#8e865c', '#a09868'],         // bed 물 밑 바닥
+  ['#1c3e1e', '#244c24', '#2c5a2a', '#386a32'],         // jungle 밀림 바닥 (그늘진 짙은 초록)
 ].map(p => p.map(hexRGB));
 const OLIVE = ['#6a6526', '#7e782c', '#958b35', '#aea040'].map(hexRGB);
 const GRAVEL = hexRGB('#a89a80');
 const DIRT = ['#5a3e26', '#6c4c2e', '#7e5c38', '#946e44'].map(hexRGB);   // 맨땅 (흙)
 const SIDE_COL = [                                     // 비탈 색 [겉 가장자리, 속(흙·모래·돌)]
   ['#4c7a2e', '#6e4a2c'], ['#68a63e', '#6e4a2c'], ['#d8c078', '#c4a464'], ['#eef2f8', '#7a6a60'],
-  ['#808089', '#6a6a74'], ['#42622e', '#5e4a30'], ['#7e7652', '#665e40'],
+  ['#808089', '#6a6a74'], ['#42622e', '#5e4a30'], ['#7e7652', '#665e40'], ['#2c5826', '#7a4a2e'],   // 밀림은 붉은 흙
 ];
 // 땅속 지역(동굴 바이옴)마다 바닥·벽·천장 색과 빛 (light = 그 지역의 은은한 빛 색, fog = 먼 곳 색)
 const CAVE_PAL = {
@@ -4415,15 +4439,16 @@ function paintColumnTexture(cx, cy) {
   }
   // 떨어진 잎, 꽃, 반짝이는 눈, 작은 자갈 (풀 포기는 3D로 따로 심어요)
   const flowerY = hexRGB('#ffe07a'), flowerW = hexRGB('#f4f1ea'), flowerR = hexRGB('#e86a6a'), leafO = hexRGB('#b86a2a'), leafY = hexRGB('#c89a34'),
-    leafR = hexRGB('#9a3e26'), sparkle = hexRGB('#ffffff'), pebble = hexRGB('#a08850'), crack = hexRGB('#55555e');
+    leafR = hexRGB('#9a3e26'), leafJ = hexRGB('#3e6a24'), leafB = hexRGB('#5a3e22'), sparkle = hexRGB('#ffffff'), pebble = hexRGB('#a08850'), crack = hexRGB('#55555e');
   for (let ly = 0; ly < N; ly++) for (let lx = 0; lx < N; lx++) {
     const tx = x0 + lx, ty = y0 + ly;
     if (tx >= MAP_W || ty >= MAP_H) continue;
     const gr = groundJ(tx + 0.5, ty + 0.5), P = (i, j) => [Math.floor((lx + 0.15 + hash(tx, ty, i) * 0.7) * TEXEL), Math.floor((ly + 0.2 + hash(tx, ty, j) * 0.7) * TEXEL)];
-    if (gr === GROUND.grass || gr === GROUND.plains || gr === GROUND.swamp) {
-      const leaves = gr === GROUND.grass ? 5 : 0;   // 가을 숲 바닥에는 떨어진 잎
+    if (gr === GROUND.grass || gr === GROUND.plains || gr === GROUND.swamp || gr === GROUND.jungle) {
+      const jungle = gr === GROUND.jungle;
+      const leaves = gr === GROUND.grass ? 5 : jungle ? 6 : 0;   // 가을 숲 바닥에는 떨어진 단풍잎, 밀림 바닥에는 초록·갈색 잎
       for (let i = 0; i < leaves; i++) {
-        const [X, Y] = P(10 + i, 20 + i), f = hash(tx, ty, 30 + i), c = f < 0.4 ? leafO : f < 0.75 ? leafY : leafR;
+        const [X, Y] = P(10 + i, 20 + i), f = hash(tx, ty, 30 + i), c = jungle ? (f < 0.6 ? leafJ : leafB) : f < 0.4 ? leafO : f < 0.75 ? leafY : leafR;
         const k = TEXEL / 16, dx = f > 0.5 ? k : 0, dy = f > 0.5 ? 0 : k;
         for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { set(X + a, Y + b, c); set(X + dx + a, Y + dy + b, c); }
       }
@@ -5034,6 +5059,7 @@ function initScene() {
   R3.leaf = makeMany(geoLeaf, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.08, amount: 0.55, wind: 0.035, ragged: 0.8, seeThrough: true }), 26000, true);
   R3.cone = makeMany(geoCone, stylize(lambert('#ffffff', { flatShading: true }), { cell: 0.07, amount: 0.35, wind: 0.02, ragged: 0.4, seeThrough: true }), n * 4, true);
   R3.branch = makeMany(new THREE.BoxGeometry(0.07, 1, 0.07), lambert('#4a3020'), n * 3, false);
+  R3.vine = makeMany(new THREE.BoxGeometry(0.045, 1, 0.045), stylize(lambert('#2e5a22'), { cell: 0.05, amount: 0.3, wind: 0.02, seeThrough: true }), n * 3, false);   // 밀림 덩굴
   // 풀 포기: 가는 잎 4장 (뿌리 쪽은 어둡고 끝은 밝아요). 바람에 흔들려요
   R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.2, sway: 0.25, seeThrough: true }), 16000, true);
   R3.grass.castShadow = false;
@@ -5223,6 +5249,7 @@ function treeKind(tx, ty) {
   if (b === 'mountain') return 'pine';
   if (b === 'plains') return 'tree';
   if (b === 'lake') return 'swamp';
+  if (b === 'jungle') return 'jungle';
   const v = hash(tx, ty, 7);
   return v < 0.3 ? 'pine' : v < 0.78 ? 'tree' : v < 0.92 ? 'treeYellow' : 'treeOrange';
 }
@@ -5244,7 +5271,7 @@ function makeTuftGeometry() {
   return g;
 }
 // 풀 놓기: 플레이어가 다른 칸으로 가거나 0.5초가 지나면 다시 놓아요 (매 프레임 놓으면 휴대폰이 힘들어요)
-const GRASS_PER = { grass: 7, plains: 9, swamp: 6, sand: 0.15 };
+const GRASS_PER = { grass: 7, plains: 9, swamp: 6, sand: 0.15, jungle: 10 };
 function placeGrass(t) {
   const P = G.player, px = Math.floor(P.x), py = Math.floor(P.y), key = px + ',' + py;
   if (R3.grassKey === key && t - R3.grassT < 0.5) return;
@@ -5326,8 +5353,29 @@ function placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake) {
     put(R3.leaf, x + Math.cos(th) * rho * s, gy + h * s, z + Math.sin(th) * rho * s, th, k * 1.35, k * 1.1, k * 1.35, tint(cols[ci], i));
   }
 }
+// 밀림 나무 한 그루: 키 큰 줄기 + 밑동을 받치는 뿌리 3개 + 꼭대기에 우산처럼 넓게 퍼진 잎 + 늘어진 덩굴
+function placeJungleTree(tx, ty, x, z, gy, s, r, cols, shake) {
+  const J = C.JUNGLE_TREE, H = J.height * (0.85 + hash(tx, ty, 13) * 0.3) * s;   // 줄기 높이 (칸)
+  const tint = (hex, i) => _tc.copy(col(hex)).multiplyScalar(0.86 + hash(tx, ty, 14 + i) * 0.28);
+  x += shake;
+  put(R3.trunk, x, gy + H / 2, z, r, 1.3 * s, H, 1.3 * s);
+  for (let i = 0; i < 3; i++) {   // 뿌리: 밑동에서 바깥으로 비스듬히 뻗어 줄기를 받쳐요
+    const a = r + i * 2.1 + hash(tx, ty, 40 + i) * 0.6, tilt = 1.0 + hash(tx, ty, 43 + i) * 0.3, len = 0.45 * s;
+    putTilt(R3.branch, x - Math.sin(tilt) * Math.cos(a) * len / 2, gy + Math.cos(tilt) * len / 2, z + Math.sin(tilt) * Math.sin(a) * len / 2, a, tilt, 1.8 * s, len, 1.8 * s);
+  }
+  for (let i = 0; i < J.clumps; i++) {   // 잎: 아래층은 넓고 어둡게, 위층은 좁고 밝게 (납작한 덩어리)
+    const top = i >= J.clumps * 0.6, th = r + i * 2.39996, hr = hash(tx, ty, 70 + i);
+    const rho = (top ? 0.1 + hr * 0.35 : 0.3 + hr * 0.55) * s, h = H + (top ? 0.42 : 0.05 + hash(tx, ty, 50 + i) * 0.25) * s;
+    const k = (0.45 + hash(tx, ty, 90 + i) * 0.22) * s;
+    put(R3.leaf, x + Math.cos(th) * rho, gy + h, z + Math.sin(th) * rho, th, k * 1.3, k * 0.7, k * 1.3, tint(cols[top ? 2 : i % 2], i));
+  }
+  for (let i = 0; i < J.vines; i++) {   // 덩굴: 잎 가장자리에서 아래로 늘어져요
+    const a = r + 0.8 + i * 2.2, d = (0.55 + hash(tx, ty, 100 + i) * 0.4) * s, len = (0.7 + hash(tx, ty, 103 + i) * 0.9) * s;
+    put(R3.vine, x + Math.cos(a) * d, gy + H - len / 2, z + Math.sin(a) * d, a, 1, len, 1);
+  }
+}
 // 맵 위의 것 놓기. 나무·돌처럼 가만히 있는 것은 보이는 칸이 바뀔 때만 다시 놓아요 (휴대폰이 덜 힘들어요)
-const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow', 'soil', 'furrow', 'stalk', 'ear'];
+const STATIC_KINDS = ['trunk', 'leaf', 'cone', 'branch', 'vine', 'stump', 'stick', 'stone', 'rock', 'coalRock', 'coalBit', 'benchTop', 'benchLeg', 'benchShelf', 'furnace', 'furnaceMouth', 'furnaceEmber', 'bush', 'berry', 'log', 'box', 'lid', 'cactus', 'powder', 'torchStick', 'bedFrame', 'bedBlanket', 'bedPillow', 'soil', 'furrow', 'stalk', 'ear'];
 const MOVING_KINDS = ['flame', 'torchHead', 'sack', 'sackTie', 'bobber', 'bobberW'];
 function placeStatic(t) {
   for (const k of STATIC_KINDS) R3[k].count = 0;
@@ -5346,7 +5394,8 @@ function placeStatic(t) {
         const tiers = [[0.75, 1.15, 0], [1.08, 0.98, 0], [1.4, 0.8, 1], [1.7, 0.6, 1], [1.98, 0.4, 2]];
         tiers.forEach(([h, w, ci], i) => put(R3.cone, x + shake, gy + h * s, z, r + i, w * s, 0.8 * s, w * s,
           kind === 'snowPine' ? col(cols[Math.min(2, i)]) : _tc.copy(col(cols[ci])).multiplyScalar(0.9 + hash(tx, ty, 14 + i) * 0.2)));
-      } else placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake);
+      } else if (kind === 'jungle') placeJungleTree(tx, ty, x, z, gy, s, r, cols, shake);
+      else placeBroadleaf(tx, ty, x, z, gy, s, r, cols, shake);
     } else if (ch === 's') put(R3.stump, x, gy + 0.11, z, r, 1, 1, 1);
     else if (ch === 'k') put(R3.stick, x, gy + 0.03, z, r, 1, 1, 1);
     else if (ch === 'o') put(R3.stone, x, gy + 0.07, z, r, 1, 0.8, 1);
@@ -5555,7 +5604,7 @@ function placeAtmosphere(t, dt, fires) {
   flush(e);
   // 땅 위 안개: 세상에 붙어 있어서 걸어가면 지나쳐요. 바람을 따라 천천히 흘러요
   const mi = R3.mist; mi.count = 0;
-  const amount = (1 - (R3.sky.wide || 0)) * C.MIST_OPACITY * (1 + tw * 1.2 + wet * 0.8 + (biome === 'lake' ? 0.25 : 0));   // 동굴에는 안개 조각이 없어요
+  const amount = (1 - (R3.sky.wide || 0)) * C.MIST_OPACITY * (1 + tw * 1.2 + wet * 0.8 + (biome === 'lake' ? 0.25 : biome === 'jungle' ? 0.35 : 0));   // 늪과 밀림은 습해서 안개가 더 많아요   // 동굴에는 안개 조각이 없어요
   R3.mistMat.opacity = Math.min(0.55, amount);
   R3.mistMat.color.copy(R3.scene.fog.color).lerp(_tc.set('#ffffff'), 0.25 * d);
   for (let i = 0; i < C.MIST_COUNT; i++) {
