@@ -369,11 +369,11 @@ const CONFIG = {
     toolScale: 0.62,         // 화면에 보이는 손에 든 도구 크기 (3인칭 모형 크기에 곱해요)
     bob: 0.014,              // 걸을 때 손이 출렁이는 정도 (칸)
   },
-  // 땅굴 속 '뒤에서' 시점: 땅속 depthIn칸 넘게 들어가면 시점 버튼으로 고를 수 있어요 (3인칭 → 뒤에서 → 1인칭)
+  // '뒤에서' 시점: 땅 위에서도 땅속에서도 시점 버튼으로 골라요 (3인칭 → 뒤에서 → 1인칭)
   //  캐릭터 등 뒤 비스듬히 위에서 내려다봐요. 조작은 1인칭과 같아요: 화면 오른쪽을 끌어 둘러보고, 몸은 늘 보는 쪽을 봐요
-  //  카메라와 캐릭터 사이의 땅은 캐릭터 조금 앞(cutAhead)까지 잘라 내고 그려요 (잘린 면은 캄캄한 바위 단면), 앞쪽 굴 위 땅은 점점이 비쳐요
+  //  땅속에서는 카메라와 캐릭터 사이의 땅을 캐릭터 조금 앞(cutAhead)까지 잘라 내고 그려요 (잘린 면은 캄캄한 바위 단면), 앞쪽 굴 위 땅은 점점이 비쳐요
+//  땅 위에서는 잘라 내지 않고, 등 뒤 언덕에 막히면 카메라가 다가오고, 사이의 나뭇잎은 점점이 비쳐요
   BACK: {
-    depthIn: 2, depthOut: 0.6,   // 처음 땅보다 depthIn칸 넘게 내려가면 고를 수 있고, depthOut칸보다 올라오면 원래 3인칭으로 돌아가요 (위로 파서 나올 때 거의 땅 위까지 그대로)
     dist: 9,                 // 캐릭터 뒤 거리 (칸)
     pivot: 1.2,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
     lookStart: -35,          // 고를 때 내려다보는 각도 (도, 음수 = 아래)
@@ -383,6 +383,7 @@ const CONFIG = {
     xrayFade: [-5, 20],      // 굴 비쳐 보기: 이 각도(도)보다 아래를 볼 때부터 켜지기 시작해서 이만큼 더 내려다보면 다 켜져요 (올려다볼 때는 천장이 그대로 보여요)
     tilt: 6,                 // 카메라를 캐릭터 쪽보다 이만큼(도) 더 아래로 향해요 → 캐릭터가 화면에서 조금 위에 보여요 (아래쪽 버튼에 안 가리게)
     fov: 45,                 // 짧은 쪽 화각 (도, 긴 쪽은 FP.fovMax까지)
+    minDist: 0.8, wallGap: 0.3,   // 땅 위: 등 뒤 언덕에 막히면 막힌 곳보다 wallGap칸 앞까지 다가와요 (캐릭터에서 적어도 minDist칸)
     cutAhead: 0.35,          // 카메라 쪽 땅을 캐릭터 머리보다 이만큼(칸) 앞까지 잘라 내요 (천장·벽이 캐릭터를 가리지 않게, 캐릭터 몸은 안 잘리게)
   },
   WATER_Y: -0.08,            // 물 면의 높이 (땅 윗면보다 조금 아래)
@@ -2018,9 +2019,8 @@ resize();
 // 카메라 방향: 화면 오른쪽을 끌어서 돌려요 (yaw = 둘레 방향, pitch = 내려다보는 각도, 단위: 도)
 //  fp = 1인칭인지, look = 1인칭에서 위아래로 보는 각도 (0 = 정면, 음수 = 아래). 바라보는 옆 방향은 3인칭과 같은 yaw를 써요
 const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart, back: false };
-// 땅굴 속 '뒤에서' 시점 (CONFIG.BACK): backOK = 땅굴 속이라 고를 수 있는지, camBack = 지금 뒤에서 보는지 (매 프레임 정해요)
-//  고른 것은 cam.back에 기억해요 (땅굴에서 나오면 꺼져요)
-let backOK = false, camBack = false;
+// '뒤에서' 시점 (CONFIG.BACK): camBack = 지금 뒤에서 보는지 (매 프레임 정해요). 고른 것은 cam.back에 기억해요
+let camBack = false;
 // '뒤에서' 시점으로 바뀔 때 조이스틱을 누르고 있었으면, 손을 뗄 때까지 예전 카메라 방향(yaw)으로 움직여요
 let moveYawHold = null;
 // 보는 쪽으로 몸을 돌리는 시점인지 (1인칭, 뒤에서): 끌어서 둘러보고, 바라보는 쪽 대상을 먼저 골라요
@@ -6080,12 +6080,16 @@ function draw(now) {
     R3.eyeZ = R3.eyeZ == null || p.vz !== 0 || Math.abs(want - R3.eyeZ) > 2 ? want : R3.eyeZ + (want - R3.eyeZ) * Math.min(1, dt * 14);
     const look = cam.look * Math.PI / 180, lx = fx * Math.cos(look), ly = fy * Math.cos(look), lz = Math.sin(look);
     // 올려다보면 카메라가 캐릭터 뒤 아래로 내려가요. 발밑 땅보다 floorGap 위까지만 내려가게 그만큼 다가와요
-    const bd = lz > 0.01 ? Math.min(B.dist, Math.max(0.2, R3.eyeZ - p.z - B.floorGap) / lz) : B.dist;
+    let bd = lz > 0.01 ? Math.min(B.dist, Math.max(0.2, R3.eyeZ - p.z - B.floorGap) / lz) : B.dist;
+    // 땅 위: 땅을 잘라 내지 않아요. 대신 등 뒤 언덕에 카메라가 묻히지 않게, 막히는 곳 바로 앞까지 다가와요
+    if (!G.under) for (let s = 0.4; s < bd; s += 0.2) {
+      if (solidAt(p.x - lx * s, p.y - ly * s, R3.eyeZ - lz * s)) { bd = Math.max(B.minDist, s - B.wallGap); break; }
+    }
     R3.backD = bd;
     camera.position.set(p.x - lx * bd, R3.eyeZ - lz * bd, p.y - ly * bd);
     const tl = look - B.tilt * Math.PI / 180;   // 조금 더 아래를 향해서 캐릭터가 화면 위쪽에 보여요
     camera.lookAt(camera.position.x + fx * Math.cos(tl), camera.position.y + Math.sin(tl), camera.position.z + fy * Math.cos(tl));
-    const near = Math.max(C.FP.near, bd * Math.cos(B.tilt * Math.PI / 180) - B.cutAhead);
+    const near = G.under ? Math.max(C.FP.near, bd * Math.cos(B.tilt * Math.PI / 180) - B.cutAhead) : C.FP.near;   // 땅속만 카메라 쪽 땅을 잘라 내요
     if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); R3.post.mat.uniforms.uNear.value = near; }
   } else {
     R3.eyeZ = null; R3.backD = null;
@@ -6097,7 +6101,7 @@ function draw(now) {
   sun.position.set(sx + sd.x, cy + sd.y, sy + sd.z);
   sun.target.position.set(sx, cy, sy);
   R3.glow.position.set(p.x, p.z + 1.3, p.y);
-  SEE_PLAYER.value.set(p.x, close ? -999 : p.z, p.y);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 위에서 보는 3인칭만
+  SEE_PLAYER.value.set(p.x, fp || (close && G.under) ? -999 : p.z, p.y);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 3인칭과 땅 위 뒤에서 시점
   // 땅속: 땅을 잘라 내지 않고, 플레이어 높이의 굴 위쪽 땅만 점점이 비쳐 보여요 (updateAirMap)
   //  (어두운 둥근 단면이 생기지 않아요. 판 굴 모양 그대로 보여서 어디까지 팠는지 알 수 있어요)
   sun.castShadow = (R3.sky.wide || 0) < 0.9;   // 들어온 구멍으로만 햇빛이 들게 그림자는 거의 캄캄해질 때까지 켜 둬요
@@ -6437,13 +6441,13 @@ function updateHUD() {
   actionBtn.classList.toggle('dim', !t || !t.ok);
 }
 
-// 시점 바꾸기: 3인칭(위에서 내려다보기) → (땅굴 속이면) 뒤에서 → 1인칭(주인공 눈으로 보기) → 3인칭
+// 시점 바꾸기: 3인칭(위에서 내려다보기) → 뒤에서(캐릭터 등 뒤) → 1인칭(주인공 눈으로 보기) → 3인칭
 //  바라보는 옆 방향(yaw)은 그대로 이어져요 ('뒤에서'로 바꿀 때만 캐릭터 등 뒤로 돌아가요, main.js)
 const viewBtn = $('viewBtn');
 function toggleView() {
   if (mode !== 'play') return;
   if (cam.fp) { cam.fp = false; cam.back = false; toast('3인칭 시점'); }
-  else if (!cam.back && backOK) { cam.back = true; toast('캐릭터 뒤에서 보기'); }
+  else if (!cam.back) { cam.back = true; toast('캐릭터 뒤에서 보기'); }
   else { cam.back = false; cam.fp = true; cam.look = C.FP.lookStart; toast('1인칭 시점'); }   // 1인칭으로 들어갈 때는 살짝 아래를 봐요
   endCamDrag();
   updateHUD();
@@ -6733,14 +6737,8 @@ function update(dt) {
   // 땅속에 있는지 (처음 땅 높이보다 깊으면). 드나들 때 깜빡이지 않게 조금 여유를 둬요
   const below = depthBelowSurface(p);
   G.under = G.under ? below > TR.underOut : below > TR.underIn;
-  // 땅굴 속 '뒤에서' 시점: 2칸 넘게 들어가면 시점 버튼으로 고를 수 있어요. 나오면 원래 3인칭으로 돌아가요
-  const ok = backOK ? below > C.BACK.depthOut : below > C.BACK.depthIn;
-  if (ok !== backOK) {
-    backOK = ok;
-    if (ok && !cam.fp && !cam.back) toast('시점 버튼(V)으로 캐릭터 뒤에서 볼 수 있어요');
-    if (!ok) cam.back = false;
-  }
-  const back = !cam.fp && cam.back && backOK;
+  // '뒤에서' 시점: 땅 위에서도 땅속에서도 시점 버튼으로 골라요
+  const back = !cam.fp && cam.back;
   if (back !== camBack) {
     if (back && p.moving) moveYawHold = cam.yaw;   // 누르고 있던 쪽으로 계속 가요 (시점이 바뀌어도 갑자기 옆으로 꺾이지 않게)
     camBack = back; endCamDrag();
