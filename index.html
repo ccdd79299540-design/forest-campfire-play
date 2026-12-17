@@ -686,7 +686,8 @@ const CONFIG = {
   STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
   QUICK_SLOTS: 10,               // 화면 아래 빠른 슬롯 칸 수 (가방의 1번 ~ 10번 칸을 그대로 보여 줘요)
   SWING_TIME: 0.3,               // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
-  HOLD_TILT: 1.45,               // 손에 든 도구를 앞으로 눕히는 각도 (라디안, 클수록 앞으로 누워요)
+  HOLD_TILT: 2.6,                // 손에 든 도구의 각도 (라디안): 팔을 내린 손에서 앞쪽으로 살짝 아래를 향해요
+  TOOL_SCALE: 0.78,              // 손에 든 도구 모형의 크기
 
   // 만들기: at = 어디서 만드는지 (hand 손으로 아무 데서나, bench 작업대 근처, furnace 화로 근처)
   //  need = 재료, count = 한 번에 만들어지는 개수(없으면 1개), xp = 받는 경험치
@@ -4555,7 +4556,7 @@ function makeToolModel(id) {
   else if (it.tool === 'spear') part(g, new THREE.ConeGeometry(0.04, 0.16, 4), hc, 0, top + 0.08, 0);   // 창끝
   else if (it.tool === 'hoe') { box(0.03, 0.03, 0.14, 0, top - 0.01, 0.06); box(0.03, 0.1, 0.03, 0, top - 0.06, 0.13); }   // 괭이날
   g.userData.tip = pivotAt(g, 0, top + 0.1, 0);   // 도구 끝 (낚싯줄이 여기서 나가요)
-  g.scale.setScalar(1.3);   // 작은 그림에서도 잘 보이게 조금 크게
+  g.scale.setScalar(C.TOOL_SCALE);
   return g;
 }
 const HEART_Y = { rabbit: 0.6, deer: 1.45, chicken: 0.62 };   // 동물 머리 위 하트 높이
@@ -5341,13 +5342,13 @@ function placeCharacters(t) {
     if (pp.tool) { pp.tool.rotation.x = C.HOLD_TILT; pp.grip.add(pp.tool); }
     pp.heldId = hid;
   }
-  // 오른팔 자세: 휘두르는 중이면 위에서 앞으로 내리치고, 도구를 들고 있으면 팔을 앞으로 내밀어요
+  // 오른팔 자세: 휘두르는 중이면 위에서 앞으로 내리치고, 평소에는 팔을 내린 채 걷는 대로 흔들어요 (낚시 중에는 낚싯대를 조금 들어요)
   const arm = pp.arms[0], el = arm.userData.elbow;
   if (G.swingT > 0) {
     const k = 1 - G.swingT / C.SWING_TIME, e = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65;   // 빠르게 올렸다가 내리쳐요
     arm.rotation.x = -0.4 - e * 2.2; el.rotation.x = -0.3 - e * 0.4;
-  } else if (pp.tool) {
-    arm.rotation.x = -0.75 + arm.rotation.x * 0.2; el.rotation.x = -0.75;
+  } else if (G.fish && hid === 'fishingRod') {
+    arm.rotation.x = -0.5; el.rotation.x = -0.7;
   }
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
   pm.position.y = p.z - sink + (p.moving && p.vz === 0 ? Math.abs(Math.sin(t * 12)) * 0.04 : 0);   // 점프 높이 + 걸을 때 출렁
