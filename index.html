@@ -334,7 +334,7 @@ const CONFIG = {
     fovMax: 100,             // 긴 쪽 화각이 이보다 넓어지지 않게 (세로 화면에서 너무 휘어 보이지 않게)
     near: 0.05,              // 이보다 가까운 것은 안 그려요 (3인칭은 0.5, 1인칭은 눈앞까지 보여야 해요)
     lookStart: -12,          // 처음 1인칭으로 바꿀 때 위아래 각도 (도, 0 = 정면, 음수 = 아래)
-    lookMin: -85, lookMax: 85,   // 내려다보고 올려다볼 수 있는 가장 큰 각도 (도)
+    lookMin: -89, lookMax: 89,   // 내려다보고 올려다볼 수 있는 가장 큰 각도 (도, 90 = 바로 위·아래)
     dragSpeed: 0.3,          // 화면 오른쪽을 끌 때 1픽셀마다 도는 각도 (도)
     fogNear: 12,             // 눈에서 이 거리부터 안개 (칸, 3인칭처럼 보이는 곳은 안개 없이 맑게)
     fogFar: 24,              // 이 거리면 안개뿐이에요 (VIEW_RADIUS 밖의 그리지 않는 물건이 안 보이게)
@@ -357,7 +357,10 @@ const CONFIG = {
     dist: 9,                 // 캐릭터 뒤 거리 (칸)
     pivot: 1.2,              // 카메라가 도는 중심 높이 (발에서 위로, 머리쯤)
     lookStart: -35,          // 고를 때 내려다보는 각도 (도, 음수 = 아래)
-    lookMin: -75, lookMax: 10,   // 내려다보고 올려다볼 수 있는 각도 (도)
+    lookMin: -89, lookMax: 89,   // 내려다보고 올려다볼 수 있는 각도 (도, 90 = 바로 위·아래)
+    floorGap: 0.3,           // 올려다볼 때 카메라가 발밑 땅보다 이만큼(칸) 위에 있게 다가와요 (땅속으로 안 들어가게)
+    ghostDist: 1.6,          // 카메라가 캐릭터에 이보다 가까워지면 캐릭터는 그림자만 그려요 (바로 위를 볼 때 캐릭터가 화면을 가리지 않게)
+    xrayFade: [-5, 20],      // 굴 비쳐 보기: 이 각도(도)보다 아래를 볼 때부터 켜지기 시작해서 이만큼 더 내려다보면 다 켜져요 (올려다볼 때는 천장이 그대로 보여요)
     tilt: 6,                 // 카메라를 캐릭터 쪽보다 이만큼(도) 더 아래로 향해요 → 캐릭터가 화면에서 조금 위에 보여요 (아래쪽 버튼에 안 가리게)
     fov: 45,                 // 짧은 쪽 화각 (도, 긴 쪽은 FP.fovMax까지)
     cutAhead: 0.35,          // 카메라 쪽 땅을 캐릭터 머리보다 이만큼(칸) 앞까지 잘라 내요 (천장·벽이 캐릭터를 가리지 않게, 캐릭터 몸은 안 잘리게)
@@ -5622,7 +5625,8 @@ function placeCharacters(t) {
     pp.heldId = hid;
   }
   // 1인칭: 내 몸은 안 보이지만 그림자는 그대로 땅에 져요 (색과 깊이를 안 쓰고 그림자만 그려요)
-  const ghost = cam.fp, ghostKey = ghost + ':' + hid;
+  //  뒤에서 시점으로 올려다봐서 카메라가 캐릭터에 아주 가까워져도 그래요 (화면을 가리지 않게)
+  const ghost = cam.fp || (camBack && R3.backD != null && R3.backD < C.BACK.ghostDist), ghostKey = ghost + ':' + hid;
   if (pp.ghostKey !== ghostKey) {
     pp.ghostKey = ghostKey;
     pm.traverse(o => { if (o.isMesh) { o.material.colorWrite = !ghost; o.material.depthWrite = !ghost; } });
@@ -5732,19 +5736,23 @@ function draw(now) {
     const look = cam.look * Math.PI / 180;
     camera.position.set(p.x, R3.eyeZ, p.y);
     camera.lookAt(p.x + fx * Math.cos(look), R3.eyeZ + Math.sin(look), p.y + fy * Math.cos(look));
+    R3.backD = null;
   } else if (view === 'back') {
     // 뒤에서: 캐릭터 가슴쯤(pivot)에서 보는 쪽 반대로 dist만큼 물러나 비스듬히 내려다봐요 (캐릭터 등 뒤)
     //  카메라와 캐릭터 사이의 땅은 화면 가까운 면(near)으로 잘라 내요: 캐릭터보다 cutAhead칸 앞까지만 그려요
     const B = C.BACK, want = p.z + B.pivot;
     R3.eyeZ = R3.eyeZ == null || p.vz !== 0 || Math.abs(want - R3.eyeZ) > 2 ? want : R3.eyeZ + (want - R3.eyeZ) * Math.min(1, dt * 14);
     const look = cam.look * Math.PI / 180, lx = fx * Math.cos(look), ly = fy * Math.cos(look), lz = Math.sin(look);
-    camera.position.set(p.x - lx * B.dist, R3.eyeZ - lz * B.dist, p.y - ly * B.dist);
+    // 올려다보면 카메라가 캐릭터 뒤 아래로 내려가요. 발밑 땅보다 floorGap 위까지만 내려가게 그만큼 다가와요
+    const bd = lz > 0.01 ? Math.min(B.dist, Math.max(0.2, R3.eyeZ - p.z - B.floorGap) / lz) : B.dist;
+    R3.backD = bd;
+    camera.position.set(p.x - lx * bd, R3.eyeZ - lz * bd, p.y - ly * bd);
     const tl = look - B.tilt * Math.PI / 180;   // 조금 더 아래를 향해서 캐릭터가 화면 위쪽에 보여요
     camera.lookAt(camera.position.x + fx * Math.cos(tl), camera.position.y + Math.sin(tl), camera.position.z + fy * Math.cos(tl));
-    const near = Math.max(C.FP.near, B.dist * Math.cos(B.tilt * Math.PI / 180) - B.cutAhead);
+    const near = Math.max(C.FP.near, bd * Math.cos(B.tilt * Math.PI / 180) - B.cutAhead);
     if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); R3.post.mat.uniforms.uNear.value = near; }
   } else {
-    R3.eyeZ = null;
+    R3.eyeZ = null; R3.backD = null;
     camera.position.set(p.x + Math.sin(yaw) * hd, cy + Math.sin(pitch) * C.CAMERA_DIST, p.y + Math.cos(yaw) * hd);
     camera.lookAt(p.x, cy + 0.4, p.y);
   }
@@ -5767,6 +5775,9 @@ function draw(now) {
     for (const pl of R3.cutSides) pl.constant = -(pl.normal.x * p.x + pl.normal.z * p.y) - R3.cutR;
   } else { R3.cutY = null; R3.cutR = 0; R3.cutPlane.constant = 1e6; }
   updateAirMap(G.under && !fp && !deep);   // 뒤에서 시점도 앞쪽 굴 위 땅이 점점이 비쳐요 (1인칭은 굴 속을 그대로 봐요)
+  // 뒤에서 시점으로 올려다볼 때는 비쳐 보기를 서서히 꺼요 (머리 위 천장이 그대로 보이게)
+  const xf = view === 'back' ? clamp((-cam.look - C.BACK.xrayFade[0]) / C.BACK.xrayFade[1], 0, 1) : 1;
+  XRAY.uSlice.value.z = TR.xray.amount * xf;
   camera.updateMatrixWorld();
   CUT_Y.value = G.under && !fp ? p.z + TR.cutHeight : 1e6;   // (뒤에서 시점도 잘라 낸 단면에 이 무늬를 써요)   // 아주 깊을 때 보이는 바위 단면 무늬의 높이
   const pu = R3.post.mat.uniforms;
