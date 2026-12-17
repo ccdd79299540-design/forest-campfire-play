@@ -458,6 +458,8 @@ const CONFIG = {
   FALL_SAFE_LEVELS: 3,       // 이 단수(1단 = LEVEL_H)까지는 떨어져도 괜찮아요 (넘으면 1단마다 체력 1)
   STEP_UP: 0.45,             // 걸어서 그냥 올라갈 수 있는 턱 높이 (경사는 걸어 올라가요, 더 높으면 점프)
   BODY_HEIGHT: 1.3,          // 몸 높이 (천장이 이보다 낮으면 못 지나가요)
+  RESCUE_SEARCH: 3,          // 무너진 자갈이 아닌 땅에 끼었을 때 빈 곳을 찾는 거리 (칸)
+  PEN_SLACK: 0.05,           // 몸이 땅(벽·천장)에 이만큼까지 살짝 스치는 건 괜찮아요 (몸 둘레 점들이 박힌 깊이의 합, 칸). 더 박히는 쪽으로는 못 걸어가요
 
   // 물 (물 면 높이는 0 근처, 얕은 물 바닥은 -1단, 깊은 물 바닥은 -4단)
   WATER_SPEED_MULT: 0.6,     // 물속에서는 이만큼 느려져요
@@ -2735,13 +2737,63 @@ function terrainBlocks(x, y, z, r) {
   }
   return false;
 }
-// 플레이어 움직이기: 물건 칸과 땅 둘 다 봐요 (이미 땅에 끼어 있으면 빠져나갈 수 있게 해 줘요)
+// 몸이 땅에 얼마나 박혔는지 (몸 둘레 점들의 밀도를 더해요, 0이면 안 박힘). 깊이 박힐수록 커요
+function terrainPen(x, y, z, r) {
+  let sum = 0;
+  for (const h of [z + C.STEP_UP + 0.05, z + 0.75, z + C.BODY_HEIGHT]) {
+    sum += Math.max(0, densityAt(x, y, h));
+    for (const [dx, dy] of BODY_DIRS) sum += Math.max(0, densityAt(x + dx * r, y + dy * r, h));
+  }
+  return sum;
+}
+// (x, y)로 걸어가면 서게 될 높이: 오르막이면 발이 그만큼 올라가요 (그때 머리가 천장에 닿는지도 봐야 해요)
+function standZ(p, x, y) {
+  const e = { x, y, z: p.z };
+  return Math.max(p.z, groundUnder(e), objectTopUnder(x, y, p.z));
+}
+// 플레이어 움직이기: 물건 칸과 땅 둘 다 봐요
+//  땅은 걸어간 뒤 서게 될 높이로 봐요 (오르막에서 머리가 굴 천장에 박히지 않게)
+//  벽에 살짝 스치는 건(PEN_SLACK) 괜찮고, 그보다 더 박혀 있으면 덜 박히는 쪽(또는 그대로)으로만 움직여요
+//  (빠져나올 수는 있지만 땅속으로 더 들어가지는 못해요)
 function movePlayer(p, dx, dy) {
-  const r = C.PLAYER_RADIUS, stuck = terrainBlocks(p.x, p.y, p.z, r), inObj = objectBlocks(p.x, p.y, p.z);
-  // 이미 끼어 있으면(놓은 물건, 다시 일어난 자리 등) 빠져나갈 수 있게 해 줘요
-  const ok = (x, y) => (inObj || !objectBlocks(x, y, p.z)) && (stuck || !terrainBlocks(x, y, p.z, r));
+  const r = C.PLAYER_RADIUS, inObj = objectBlocks(p.x, p.y, p.z);
+  const pen0 = terrainPen(p.x, p.y, p.z, r);
+  const ok = (x, y) => {
+    if (!inObj && objectBlocks(x, y, p.z)) return false;   // 이미 물건에 끼어 있으면(놓은 물건, 다시 일어난 자리 등) 빠져나갈 수 있게 해 줘요
+    return terrainPen(x, y, standZ(p, x, y), r) <= Math.max(pen0, C.PEN_SLACK) + 1e-4;
+  };
   if (dx && ok(p.x + dx, p.y)) p.x += dx;
   if (dy && ok(p.x, p.y + dy)) p.y += dy;
+}
+// 무너진 자갈이 아닌 땅에 끼었으면(예전 저장 등) 가장 가까운 빈 곳으로 빼내 줘요
+//  둘레를 0.25칸씩 넓혀 가며, 같은 자리에서는 낮은 곳부터 찾아요. 찾으면 true
+let rescueWait = 0;   // 빈 곳을 못 찾았으면 잠시 뒤에 다시 찾아요 (매 프레임 찾으면 느려져요)
+function rescueFromGround(p) {
+  if (!buried(p) || (G.fillCount && inFill(p.x, p.y, p.z + 0.7))) return false;   // 무너진 자갈은 파내서 나와요
+  if (performance.now() < rescueWait) return false;
+  const r = C.PLAYER_RADIUS, R = C.RESCUE_SEARCH;
+  for (let d = 0; d <= R; d += 0.25) {
+    const n = d === 0 ? 1 : Math.max(8, Math.round(d * 12));
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+      if (x < 1 || y < 1 || x > MAP_W - 1 || y > MAP_H - 1) continue;
+      for (let dz = -0.5; dz <= R; dz += 0.25) {
+        const z = p.z + dz;
+        if (terrainPen(x, y, z, r) <= C.PEN_SLACK && !solidAt(x, y, z + 0.7)) {
+          p.x = x; p.y = y; p.z = z; p.vz = 0; p.peakZ = null;   // 공중이면 그냥 떨어져 내려요
+          return true;
+        }
+      }
+    }
+  }
+  rescueWait = performance.now() + 1000;
+  return false;
+}
+// 머리 위가 막혔는지 (몸 둘레까지 봐요. 점프할 때 머리 가장자리가 천장에 박히지 않게)
+function headBlocked(x, y, h, r) {
+  if (solidAt(x, y, h)) return true;
+  for (const [dx, dy] of BODY_DIRS) if (solidAt(x + dx * r, y + dy * r, h)) return true;
+  return false;
 }
 // 땅속에 파묻혔는지 (가슴 높이가 땅속)
 function buried(p) { return solidAt(p.x, p.y, p.z + 0.7); }
@@ -2799,7 +2851,7 @@ function updatePlayerHeight(dt, wantJump, sprinting) {
     p.peakZ = Math.max(p.peakZ ?? p.z, p.z);
     p.vz -= C.GRAVITY * dt;
     // 천장에 머리가 닿으면 더 못 올라가요
-    if (p.vz > 0 && solidAt(p.x, p.y, p.z + C.BODY_HEIGHT + p.vz * dt)) p.vz = 0;
+    if (p.vz > 0 && headBlocked(p.x, p.y, p.z + C.BODY_HEIGHT + p.vz * dt, C.PLAYER_RADIUS)) p.vz = 0;
     p.z += p.vz * dt;
     if (water === 'deep' && p.z <= C.SWIM_FLOAT_Z) { p.peakZ = null; p.vz = Math.max(p.vz, -3); }   // 물에 풍덩: 안 아파요
     if (p.z <= ground) {
@@ -3053,6 +3105,7 @@ function updateHazards(dt) {
     if (p.lavaT >= C.LAVA_INTERVAL) { p.lavaT = 0; hurt(C.LAVA_DAMAGE, 'lava', { raw: true }); }
   } else p.lavaT = C.LAVA_INTERVAL;   // 들어가자마자 한 번 아파요
   // 무너진 자갈(땅)에 파묻히면 숨을 못 쉬어요 (파내서 나올 때까지)
+  if (buried(p) && rescueFromGround(p)) p.buryT = 0;   // 파지 않은 땅에 끼었으면 빼내 줘요
   if (buried(p)) {
     p.buryT += dt;
     if (p.buryT >= C.SUFFOCATE_INTERVAL) { p.buryT = 0; hurt(C.SUFFOCATE_DAMAGE, 'suffocate', { raw: true }); }
