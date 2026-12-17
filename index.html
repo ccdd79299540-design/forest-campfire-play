@@ -59,17 +59,41 @@ button { font-family: inherit; cursor: pointer; }
 }
 #toast.show { opacity: 1; }
 
+/* 빠른 슬롯 10칸 = 가방의 1~10번 칸 (한 칸이 예전의 절반 크기) */
 #quick {
   position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px);
-  transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto;
+  transform: translateX(-50%); display: flex; gap: 3px; pointer-events: auto;
 }
 .slot {
-  width: 56px; height: 56px; border-radius: 10px; background: rgba(0,0,0,.5);
-  border: 2px solid rgba(255,255,255,.25); color: #fff; font-size: 10px; position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 28px; height: 28px; border-radius: 6px; background: rgba(0,0,0,.5); padding: 0;
+  border: 2px solid rgba(255,255,255,.25); color: #fff; position: relative;
+  display: flex; align-items: center; justify-content: center;
 }
-.slot .num { position: absolute; top: 2px; left: 5px; font-size: 9px; opacity: .6; }
-.slot .cnt { position: absolute; top: 2px; right: 5px; font-size: 11px; font-weight: bold; }
+.slot .icon { width: 20px; height: 20px; }
+.slot.held { border-color: #ffcf7a; background: rgba(255,207,122,.3); }   /* 손에 든 도구 */
+.slot .num { position: absolute; top: -1px; left: 1px; font-size: 7px; opacity: .6; line-height: 1; }
+.slot .cnt { position: absolute; bottom: -1px; right: 1px; font-size: 8px; font-weight: bold; line-height: 1; text-shadow: 0 0 2px #000; }
+.slot .dur { left: 2px; right: 2px; bottom: 1px; }
+#equipBtn {
+  position: absolute; right: 30px; bottom: calc(env(safe-area-inset-bottom) + 200px);
+  width: 76px; height: 42px; border-radius: 10px; pointer-events: auto; padding: 0 4px;
+  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+}
+#equipBtn .icon { width: 22px; height: 22px; }
+#equipPop {
+  position: absolute; right: 112px; bottom: calc(env(safe-area-inset-bottom) + 200px);
+  display: none; flex-direction: column; gap: 4px; pointer-events: auto; z-index: 5;
+  background: rgba(0,0,0,.75); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; padding: 6px;
+  max-height: 50vh; overflow-y: auto;
+}
+#equipPop.on { display: flex; }
+#equipPop button {
+  display: flex; align-items: center; gap: 6px; min-width: 150px; padding: 4px 8px; position: relative;
+  background: rgba(255,255,255,.08); border: 2px solid transparent; border-radius: 8px; color: #fff; font-size: 14px; text-align: left;
+}
+#equipPop button.held { border-color: #ffcf7a; background: rgba(255,207,122,.2); }
+#equipPop .dur { left: 8px; right: 8px; bottom: 1px; }
 .icon { display: inline-block; width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
 
 #joyBase {
@@ -146,10 +170,12 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   background: rgba(0,0,0,.3); color: #fff; padding: 0; display: flex; align-items: center; justify-content: center;
 }
 .cell.sel { border-color: #ffcf7a; background: rgba(255,207,122,.18); }
+.cell.hot { background: rgba(255,255,255,.1); }   /* 빠른 슬롯에 보이는 1~10번 칸 */
+.cell .num { position: absolute; top: 1px; left: 3px; font-size: 9px; opacity: .55; }
 .cell .icon { width: 28px; height: 28px; }
 .cell .cnt { position: absolute; right: 3px; bottom: 1px; font-size: 11px; font-weight: bold; text-shadow: 0 1px 0 #000; }
-.cell .dur { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: #000; }
-.cell .dur i { display: block; height: 100%; }
+.dur { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: #000; }   /* 도구 내구도 막대 */
+.dur i { display: block; height: 100%; }
 .detail {
   display: flex; align-items: center; gap: 8px; padding: 8px; margin-top: 8px;
   border-radius: 10px; background: rgba(0,0,0,.3); text-align: left;
@@ -201,6 +227,8 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
   <div id="joyBase"><div id="joyKnob"></div></div>
   <button id="bagBtn">가방</button>
+  <button id="equipBtn">장비</button>
+  <div id="equipPop"></div>
   <button id="runBtn">달리기</button>
   <button id="jumpBtn">점프</button>
   <button id="digBtn">파기</button>
@@ -656,6 +684,9 @@ const CONFIG = {
   // 가방
   BAG_SLOTS: 36,                 // 가방 칸 수
   STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
+  QUICK_SLOTS: 10,               // 화면 아래 빠른 슬롯 칸 수 (가방의 1번 ~ 10번 칸을 그대로 보여 줘요)
+  SWING_TIME: 0.3,               // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
+  HOLD_TILT: 1.45,               // 손에 든 도구를 앞으로 눕히는 각도 (라디안, 클수록 앞으로 누워요)
 
   // 만들기: at = 어디서 만드는지 (hand 손으로 아무 데서나, bench 작업대 근처, furnace 화로 근처)
   //  need = 재료, count = 한 번에 만들어지는 개수(없으면 1개), xp = 받는 경험치
@@ -791,7 +822,6 @@ const ITEMS = {
   torch:      { name: '횃불',     icon: 'torch', place: 'i' },
   bed:        { name: '침대',     icon: 'bed', place: 'Z' },
 };
-const QUICK_ORDER = ['cookedMeat', 'cookedChicken', 'cookedFish', 'bread', 'berry', 'torch', 'rawMeat', 'rawFish', 'rawChicken', 'rottenFlesh', 'campfire', 'box', 'bed', 'workbench', 'furnace']; // 빠른 슬롯에 먼저 보이는 순서
 const BLOCKING = new Set(['T', 'R', 'C', 'B', 'b', 'X', 'c', 'Z', 'H', 'O']);              // 지나갈 수 없는 칸 (물, 가루눈, 모닥불은 들어갈 수 있어요)
 const SAVE_KEY = 'forest-campfire-save-v1';
 const MAP_W = CONFIG.WORLD_SIZE, MAP_H = CONFIG.WORLD_SIZE;           // 큰 맵 크기
@@ -1894,6 +1924,8 @@ function newGameData(diff) {
   g.deep = {};              // 땅속에 놓은 물건 ("x,y" → { c: 글자, z: 높이 }). 땅 위 칸과 따로 있어요
   g.objZ = {};              // 놓은 물건의 높이 ("x,y" → 높이). 땅속 동굴에 놓은 횃불·상자도 그 자리에 있어요
   g.under = false;          // 땅속에 있는지 (매 프레임 계산)
+  g.hand = -1;              // 손에 든 도구가 있는 가방 칸 번호 (-1 = 빈손)
+  g.swingT = 0;             // 팔을 휘두르는 남은 시간
   g.crops = {};             // 심은 밀 ("x,y" → 자란 시간(초)). 밭(f)에 씨앗을 심으면 그 칸이 w가 돼요
   g.player.z = null;        // 처음 땅 높이는 게임을 시작할 때 계산해요 (enterWorld)
   return g;
@@ -1905,7 +1937,7 @@ function saveGame() {
   const p = G.player;
   const data = {
     v: 8, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
-    tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops,
+    tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops, hand: G.hand,
     strokes: G.strokes.map(s => s.h ? [s.t, ...s.a, ...s.b, s.r, s.h] : [s.t, ...s.a, ...s.b, s.r]),   // 파낸 자리 (짧게 숫자만, h는 있을 때만)
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
     animals: G.animals.map(a => Object.assign({ type: a.type, x: a.x, y: a.y, hp: a.hp }, a.baby > 0 && { baby: Math.round(a.baby) }, a.breedCd > 0 && { breedCd: Math.round(a.breedCd) })),
@@ -1945,12 +1977,14 @@ function loadSave() {
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
     g.crops = data.crops || {};
+    g.hand = data.hand ?? -1;
     g.strokes = (data.strokes || []).map(([t, ax, ay, az, bx, by, bz, r, h]) => h ? { t, a: [ax, ay, az], b: [bx, by, bz], r, h } : { t, a: [ax, ay, az], b: [bx, by, bz], r });
     g.fillCount = g.strokes.filter(s => s.t === 'f').length;
     if (data.v < 7) { g.player.z = null; leaveOldCaves(g, data); }   // 층으로 나뉜 지하가 있던 저장
     if (data.v >= 4) g.bag = data.bag.slice(0, C.BAG_SLOTS).concat(emptyBag()).slice(0, C.BAG_SLOTS);
     else upgradeToSlots(g, Object.assign(emptyInventory(), data.inv));   // 예전 저장: 칸 가방으로 바꿔요
     fillDurability(g);
+    { const s = g.bag[g.hand]; if (!s || !ITEMS[s.id] || !ITEMS[s.id].tool) g.hand = -1; }
     if (data.v < 5) addCoalRocks(g);
     if (data.v < 8) g.animals.push(...WORLD.animals.filter(a => a.type === 'chicken').map(a => makeAnimal(a.type, a.x, a.y)));   // 닭이 생기기 전 저장: 초원에 닭을 놓아요
     return g;
@@ -3428,8 +3462,10 @@ function addItem(id, n) {
   if (left > 0) { dropBundle([makeSlot(id, left)]); toast('가방이 가득 차서 남은 것을 발밑에 떨어뜨렸어요'); }
   refreshQuick();
 }
-// 가방에서 빼요 (뒤쪽 칸부터)
-function removeItem(id, n) {
+// 가방에서 빼요 (from 칸을 먼저, 그다음 뒤쪽 칸부터)
+function removeItem(id, n, from) {
+  const take = i => { const s = G.bag[i]; if (!s || s.id !== id) return; const k = Math.min(n, s.n); s.n -= k; n -= k; if (s.n <= 0) G.bag[i] = null; };
+  if (from >= 0) take(from);
   for (let i = G.bag.length - 1; i >= 0 && n > 0; i--) {
     const s = G.bag[i];
     if (!s || s.id !== id) continue;
@@ -3457,9 +3493,12 @@ function throwSlot(i) {
   toast(`${ITEMS[s.id].name}을(를) 버렸어요 (5분 안에 다시 주울 수 있어요)`);
 }
 
-// 알맞은 도구 고르기: 그 종류(도끼·곡괭이·창) 중에서 필요한 등급 이상이면서 등급이 가장 낮은 것
+// 알맞은 도구 고르기: 손에 든 도구가 맞으면 그것, 아니면 그 종류(도끼·곡괭이·창) 중에서 필요한 등급 이상이면서 등급이 가장 낮은 것
 // (좋은 도구는 아껴 두고, 꼭 필요할 때만 써요). 가방 칸 번호를 돌려주고, 없으면 -1
 function bestTool(kind, minTier = 0) {
+  // 손에 든 도구가 그 종류이고 등급이 되면 그걸 먼저 써요
+  const h = G.bag[G.hand];
+  if (h && ITEMS[h.id].tool === kind && ITEMS[h.id].tier >= minTier) return G.hand;
   let best = -1;
   G.bag.forEach((s, i) => {
     const it = s && ITEMS[s.id];
@@ -3480,8 +3519,19 @@ function wearTool(i) {
   return ` · ${ITEMS[s.id].name}이(가) 부서졌어요!`;
 }
 
-function eat(id) {
-  if (eatFood(id)) removeItem(id, 1);   // 허기와 포만감 계산은 js/survival.js에 있어요
+// 손에 들기: 가방의 i번 칸 도구를 손에 들어요 (-1이면 빈손)
+function holdSlot(i) {
+  const s = G.bag[i];
+  G.hand = s && ITEMS[s.id].tool ? i : -1;
+  toast(G.hand < 0 ? '빈손이 되었어요' : `${josa(ITEMS[s.id].name, '을', '를')} 손에 들었어요`);
+}
+// 손에 든 도구가 아직 그 칸에 있는지 (부서지거나 상자에 넣으면 빈손)
+function checkHand() { const s = G.bag[G.hand]; if (!s || !ITEMS[s.id].tool) G.hand = -1; }
+// 도구가 있는 가방 칸 번호들 (장비 고르기 목록)
+function toolSlots() { return G.bag.map((s, i) => s && ITEMS[s.id].tool ? i : -1).filter(i => i >= 0); }
+
+function eat(id, slot) {
+  if (eatFood(id)) removeItem(id, 1, slot);   // 허기와 포만감 계산은 js/survival.js에 있어요
 }
 
 function facingTile() {
@@ -3493,7 +3543,7 @@ function facingTile() {
 
 // 상자 자리 이름 "x,y" (땅속에 놓은 상자는 "x,y,d")
 function boxKey(tx, ty, deep) { return tx + ',' + ty + (deep ? ',d' : ''); }
-function placeItem(id) {
+function placeItem(id, slot) {
   const { tx, ty } = facingTile();
   const p = G.player;
   // 그 칸이 비어 있고, 바닥이 발 높이와 비슷해야 놓을 수 있어요
@@ -3511,16 +3561,17 @@ function placeItem(id) {
   if (deep) G.deep[key] = { c: ITEMS[id].place, z };
   else { G.tiles[ty][tx] = ITEMS[id].place; G.objZ[key] = z; }
   if (id === 'box') G.boxes[boxKey(tx, ty, deep)] = [];
-  removeItem(id, 1);
-  toast(`${ITEMS[id].name}을(를) 놓았어요`);
+  removeItem(id, 1, slot);
+  toast(`${josa(ITEMS[id].name, '을', '를')} 놓았어요`);
 }
 
-function useItem(id, fromBag) {
+// 아이템 쓰기 (slot = 가방의 몇 번 칸에서 쓰는지: 그 칸에서 먼저 빼요)
+function useItem(id, fromBag, slot) {
   const it = ITEMS[id];
   if (!count(id)) return;
-  if (it.food) { eat(id); if (fromBag) renderBag(); }
-  else if (it.place) { if (fromBag) closeBag(); placeItem(id); }
-  else if (it.tool) toast('도구는 가지고만 있으면 자동으로 사용돼요');
+  if (it.food) { eat(id, slot); if (fromBag) renderBag(); }
+  else if (it.place) { if (fromBag) closeBag(); placeItem(id, slot); }
+  else if (it.tool) { holdSlot(G.hand === slot ? -1 : slot); if (fromBag) renderBag(); }
   else if (it.wear) toast('가지고만 있으면 자동으로 입어요 (덜 지쳐서 허기가 천천히 줄어요)');
   else toast('제작 재료예요');
 }
@@ -3623,6 +3674,7 @@ function doAction() {
   const t = G.target;
   if (!t) return;
   if (!t.ok) { toast(t.msg); return; }
+  G.swingT = C.SWING_TIME;   // 팔을 휘둘러요
   if (t.kind === 'pick') {
     const ch = G.tiles[t.ty][t.tx];
     const gets = ch === 'k' ? 'stick' : ch === 'o' ? 'stone' : 'berry';
@@ -3828,6 +3880,7 @@ function doDig() {
   const need = hard.hand ? (pick >= 0 ? 1 : hard.hits) : Math.max(1, hard.hits - (ITEMS[G.bag[pick].id].tier - hard.tier));
   exhaust(C.EXHAUST.work);
   const broke = pick >= 0 ? wearTool(pick) : '';
+  G.swingT = C.SWING_TIME;
   spot.hits++;
   // 한 번 칠 때마다 조금씩 커져요 (처음부터 한꺼번에 크게 파이지 않게)
   const k = Math.min(1, spot.hits / need), grow = C.DIG_START + (1 - C.DIG_START) * k;
@@ -4440,6 +4493,7 @@ function makePlayerModel() {
     coat.push(part(el, tube(0.043, 0.038, 0.17), SHIRT, 0, -0.085, 0));
     part(el, ball(0.036, 6, 4), SKIN, 0, -0.19, 0, 0.9, 1.15, 1);     // 손
     sh.userData.elbow = el;
+    if (s < 0) parts.grip = pivotAt(el, 0, -0.19, 0);   // 오른손: 손에 든 도구를 여기에 붙여요
     return sh;
   });
   // 머리: 목 → 둥근 머리 → 머리카락 → 눈
@@ -4487,6 +4541,21 @@ function makeChickenModel() {
   block(g, 0.03, 0.03, 0.02, '#111111', -0.066, 0.4, 0.16);
   block(g, 0.03, 0.03, 0.02, '#111111', 0.066, 0.4, 0.16);
   g.userData.parts = { legs };
+  return g;
+}
+// 손에 든 도구 모형: 손잡이(나무) + 머리(등급 색). 손잡이가 위(+Y)로 서 있고, 손이 아래쪽을 잡아요
+const TIER_COL = ['#a8784a', '#9a9aa6', '#d07a3a', '#dcdce4', '#4fd8d0'];   // 나무, 돌, 구리, 철, 다이아몬드
+function makeToolModel(id) {
+  const it = ITEMS[id], g = new THREE.Group(), hc = TIER_COL[it.tier], wood = '#9a6a3a';
+  const len = it.tool === 'spear' ? 0.85 : it.tool === 'rod' ? 0.95 : 0.58, top = len - 0.1;
+  part(g, new THREE.BoxGeometry(it.tool === 'rod' ? 0.03 : 0.05, len, it.tool === 'rod' ? 0.03 : 0.05), it.tool === 'rod' ? '#b08050' : wood, 0, len / 2 - 0.1, 0);
+  const box = (w, h, d, x, y, z) => part(g, new THREE.BoxGeometry(w, h, d), hc, x, y, z);
+  if (it.tool === 'axe') { box(0.03, 0.15, 0.12, 0, top - 0.06, 0.07); box(0.034, 0.05, 0.05, 0, top - 0.04, -0.01); }   // 도끼날 + 뒤통수
+  else if (it.tool === 'pick') { const b = box(0.036, 0.036, 0.36, 0, top - 0.01, 0); b.rotation.x = 0.0; box(0.03, 0.03, 0.05, 0, top - 0.035, 0.18); box(0.03, 0.03, 0.05, 0, top - 0.035, -0.18); }   // 곡괭이 머리 (양쪽 끝이 살짝 아래로)
+  else if (it.tool === 'spear') part(g, new THREE.ConeGeometry(0.04, 0.16, 4), hc, 0, top + 0.08, 0);   // 창끝
+  else if (it.tool === 'hoe') { box(0.03, 0.03, 0.14, 0, top - 0.01, 0.06); box(0.03, 0.1, 0.03, 0, top - 0.06, 0.13); }   // 괭이날
+  g.userData.tip = pivotAt(g, 0, top + 0.1, 0);   // 도구 끝 (낚싯줄이 여기서 나가요)
+  g.scale.setScalar(1.3);   // 작은 그림에서도 잘 보이게 조금 크게
   return g;
 }
 const HEART_Y = { rabbit: 0.6, deer: 1.45, chicken: 0.62 };   // 동물 머리 위 하트 높이
@@ -5006,7 +5075,12 @@ function placeObjects(t) {
     put(R3.bobber, F.x, wy + 0.06, F.y, 0, 1, 0.8, 1); put(R3.bobberW, F.x, wy, F.y, 0, 1, 0.6, 1);
     // 손 → 낚싯대 끝 → (축 처진 줄) → 찌
     const hx = P.x + P.fx * 0.25, hy = P.z + 0.75, hz = P.y + P.fy * 0.25;
-    const tx = P.x + P.fx * 1.1, ty = P.z + 1.55, tz = P.y + P.fy * 1.1;
+    let tx = P.x + P.fx * 1.1, ty = P.z + 1.55, tz = P.y + P.fy * 1.1;
+    // 낚싯대를 손에 들고 있으면 그 낚싯대 끝에서 줄이 나가요
+    const pm = R3.models.get('player'), tool = pm && pm.userData.parts.tool;
+    const rodHeld = tool && pm.userData.parts.heldId === 'fishingRod';
+    R3.rodLine.visible = !rodHeld;
+    if (rodHeld) { tool.userData.tip.getWorldPosition(_sv); tx = _sv.x; ty = _sv.y; tz = _sv.z; }
     R3.rodLine.geometry.attributes.position.array.set([hx, hy, hz, tx, ty, tz]);
     R3.rodLine.geometry.attributes.position.needsUpdate = true;
     const la = R3.fishLine.geometry.attributes.position, n = la.count;
@@ -5259,6 +5333,22 @@ function placeCharacters(t) {
   const shirt = count('coat') > 0 ? COAT_SHIRT : SHIRT;    // 가죽 옷을 가지고 있으면 옷 색이 바뀌어요
   const pp = pm.userData.parts;
   if (pp.shirt !== shirt) { pp.shirt = shirt; pp.coat.forEach(m => m.material.color.set(shirt)); }
+  // 손에 든 도구: 바뀌면 모형을 바꿔 붙여요
+  const held = G.bag[G.hand], hid = held ? held.id : null;
+  if (pp.heldId !== hid) {
+    if (pp.tool) pp.grip.remove(pp.tool);
+    pp.tool = hid ? makeToolModel(hid) : null;
+    if (pp.tool) { pp.tool.rotation.x = C.HOLD_TILT; pp.grip.add(pp.tool); }
+    pp.heldId = hid;
+  }
+  // 오른팔 자세: 휘두르는 중이면 위에서 앞으로 내리치고, 도구를 들고 있으면 팔을 앞으로 내밀어요
+  const arm = pp.arms[0], el = arm.userData.elbow;
+  if (G.swingT > 0) {
+    const k = 1 - G.swingT / C.SWING_TIME, e = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65;   // 빠르게 올렸다가 내리쳐요
+    arm.rotation.x = -0.4 - e * 2.2; el.rotation.x = -0.3 - e * 0.4;
+  } else if (pp.tool) {
+    arm.rotation.x = -0.75 + arm.rotation.x * 0.2; el.rotation.x = -0.75;
+  }
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
   pm.position.y = p.z - sink + (p.moving && p.vz === 0 ? Math.abs(Math.sin(t * 12)) * 0.04 : 0);   // 점프 높이 + 걸을 때 출렁
   pm.visible = !(p.hurtT > 0 && Math.floor(p.hurtT * 20) % 2);   // 다치면 깜빡
@@ -5380,7 +5470,7 @@ function draw(now) {
 
 </script>
 <script>/* js/ui.js */
-// js/ui.js: 화면 UI(하트·허기·경험치, 빠른 슬롯, 가방, 상자)와 화면 전환
+// js/ui.js: 화면 UI(하트·허기·경험치, 빠른 슬롯 10칸, 장비 고르기, 가방, 상자)와 화면 전환
 
 // =====================================================================
 //  화면 UI
@@ -5400,33 +5490,56 @@ function iconHTML(id) {
 // 시작 화면 장식
 $('deco').innerHTML = ['tree', 'fire0', 'rabbit', 'deer'].map(n => `<img src="${SPR[n].url}" alt="">`).join('');
 
-// 빠른 슬롯 4칸
+// 빠른 슬롯 10칸: 가방의 1번 ~ 10번 칸을 그대로 보여 줘요
+//  누르면 음식은 먹고, 놓는 물건은 놓고, 도구는 손에 들어요(다시 누르면 내려놓기)
 const quickEl = $('quick');
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < C.QUICK_SLOTS; i++) {
   const b = document.createElement('button');
   b.className = 'slot';
   b.addEventListener('click', () => useQuickSlot(i));
   quickEl.appendChild(b);
 }
-function quickItems() { return QUICK_ORDER.filter(id => count(id) > 0).slice(0, 4); }
 function refreshQuick() {
-  const list = quickItems();
+  if (!G) return;
   [...quickEl.children].forEach((b, i) => {
-    const id = list[i];
-    b.innerHTML = `<span class="num">${i + 1}</span>` +
-      (id ? `<span class="cnt">${count(id)}</span>${iconHTML(id)}<span>${ITEMS[id].name}</span>` : '');
+    const s = G.bag[i];
+    const html = `<span class="num">${(i + 1) % 10}</span>` + (s ? iconHTML(s.id) + (s.n > 1 ? `<span class="cnt">${s.n}</span>` : '') + durBar(s) : '');
+    if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }   // 바뀔 때만 다시 그려요
+    b.classList.toggle('held', i === G.hand);
   });
 }
 function useQuickSlot(i) {
   if (mode !== 'play') return;
-  const id = quickItems()[i];
-  if (id) useItem(id, false);
+  const s = G.bag[i];
+  if (s) useItem(s.id, false, i);
+}
+
+// 장비 버튼: 가진 도구(곡괭이·창·도끼·괭이·낚싯대) 중 하나를 골라 손에 들어요
+const equipPop = $('equipPop'), equipBtn = $('equipBtn');
+function renderEquip() {
+  const list = [-1, ...toolSlots()];
+  equipPop.innerHTML = list.map(i => {
+    const s = G.bag[i];
+    return `<button data-i="${i}" class="${i === G.hand ? 'held' : ''}">` + (s ? `${iconHTML(s.id)}${ITEMS[s.id].name}${durBar(s)}` : '✋ 빈손') + '</button>';
+  }).join('');
+  equipPop.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { holdSlot(+b.dataset.i); equipPop.classList.remove('on'); }));
+}
+function toggleEquip() {
+  if (mode !== 'play') return;
+  if (equipPop.classList.toggle('on')) renderEquip();
+}
+// 키보드 T: 가진 도구를 차례로 손에 들어요 (마지막 다음은 빈손)
+function cycleHand() {
+  if (mode !== 'play') return;
+  const list = [...toolSlots(), -1], k = list.indexOf(G.hand);
+  holdSlot(list[(k + 1) % list.length]);
 }
 
 // 가방: 36칸. 칸을 누르면 고르고, 아래에서 먹기·놓기·버리기를 해요
 let bagSel = -1;
-function cellHTML(s, i, sel) {
-  return `<button class="cell${sel ? ' sel' : ''}" data-i="${i}">` +
+function cellHTML(s, i, sel, bag) {
+  const hot = bag && i < C.QUICK_SLOTS;   // 가방의 1~10번 칸은 빠른 슬롯에도 보여요
+  return `<button class="cell${sel ? ' sel' : ''}${hot ? ' hot' : ''}" data-i="${i}">` + (hot ? `<span class="num">${(i + 1) % 10}</span>` : '') +
     (s ? iconHTML(s.id) + (s.n > 1 ? `<span class="cnt">${s.n}</span>` : '') + durBar(s) : '') + '</button>';
 }
 // 도구의 남은 내구도 막대 (조금이라도 닳았을 때만 보여요)
@@ -5445,18 +5558,18 @@ function renderBag() {
   const used = G.bag.filter(s => s).length;
   let detail = `<p class="empty">칸을 누르면 먹기·놓기·버리기를 할 수 있어요 (${used}/${C.BAG_SLOTS}칸 사용 중)</p>`;
   if (sel) {
-    const it = ITEMS[sel.id], use = useLabel(sel.id);
-    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)} (자동으로 써요)` : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : '제작 재료';
+    const it = ITEMS[sel.id], use = it.tool ? (bagSel === G.hand ? '내려놓기' : '손에 들기') : useLabel(sel.id);
+    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요 (먼저 써요)' : ' (손에 들지 않아도 알맞은 도구를 자동으로 써요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : '제작 재료';
     detail = `<div class="detail">${iconHTML(sel.id)}<div class="info">${it.name} ×${sel.n}<div class="need">${info}</div></div>` +
       (use ? `<button id="useSel">${use}</button>` : '') + `<button id="throwSel" class="sub">버리기</button></div>`;
   }
-  $('bagItems').innerHTML = `<div class="grid">${G.bag.map((s, i) => cellHTML(s, i, i === bagSel)).join('')}</div>` + detail;
+  $('bagItems').innerHTML = `<div class="grid">${G.bag.map((s, i) => cellHTML(s, i, i === bagSel, true)).join('')}</div>` + detail;
   $('bagItems').querySelectorAll('.cell').forEach(b => b.addEventListener('click', () => {
     const i = +b.dataset.i;
     bagSel = bagSel === i || !G.bag[i] ? -1 : i;
     renderBag();
   }));
-  if ($('useSel')) $('useSel').addEventListener('click', () => useItem(sel.id, true));
+  if ($('useSel')) $('useSel').addEventListener('click', () => useItem(sel.id, true, bagSel));
   if ($('throwSel')) $('throwSel').addEventListener('click', () => { throwSlot(bagSel); bagSel = -1; renderBag(); });
 
   // 만들기 목록: 손으로 / 작업대 근처 / 화로 근처로 나눠서 보여 줘요
@@ -5492,7 +5605,7 @@ function closeBag() {
 let chestKey = null;
 function renderChest() {
   const box = G.boxes[chestKey];
-  $('chestBag').innerHTML = `<div class="grid">${G.bag.map((s, i) => cellHTML(s, i, false)).join('')}</div>`;
+  $('chestBag').innerHTML = `<div class="grid">${G.bag.map((s, i) => cellHTML(s, i, false, true)).join('')}</div>`;
   $('chestItems').innerHTML = box.length
     ? `<div class="grid">${box.map((s, i) => cellHTML(s, i, false)).join('')}</div>`
     : '<p class="empty">상자가 비어 있어요.</p>';
@@ -5561,6 +5674,11 @@ function updateHUD() {
   $('xpFill').style.width = (xp.progress * 100) + '%';
   $('xpLevel').textContent = xp.level;
   $('timer').textContent = (G.under ? `땅속 ${Math.max(1, Math.round(depthBelowSurface(G.player)))}칸 · ` : '') + formatClock(G.time);
+  refreshQuick();
+  // 장비 버튼: 손에 든 도구 그림 (빈손이면 글자만)
+  const h = G.bag[G.hand], eq = h ? iconHTML(h.id) + '장비' : '장비';
+  if (equipBtn.dataset.html !== eq) { equipBtn.innerHTML = eq; equipBtn.dataset.html = eq; }
+  if (mode !== 'play') equipPop.classList.remove('on');
   const t = G.target;
   actionBtn.textContent = t ? t.label : '행동';
   actionBtn.classList.toggle('dim', !t || !t.ok);
@@ -5699,7 +5817,8 @@ window.addEventListener('keydown', e => {
   if (k === 'g') { keyDig = true; if (!e.repeat) tryDig(); }
   if (k === 'shift' && !e.repeat && canSprint()) setRunButton(true);
   if (!e.repeat && (k === 'i' || k === 'b' || k === 'tab')) openBag();
-  if (!e.repeat && k >= '1' && k <= '4') useQuickSlot(Number(k) - 1);
+  if (!e.repeat && k >= '0' && k <= '9') useQuickSlot((Number(k) + 9) % 10);   // 1~9, 0 = 빠른 슬롯 1~10번
+  if (!e.repeat && k === 't') cycleHand();                                     // 손에 들 도구 바꾸기
 });
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -5793,6 +5912,7 @@ $('runBtn').addEventListener('click', () => {
 
 $('musicBtn').addEventListener('click', toggleMusic);
 $('bagBtn').addEventListener('click', () => { if (mode === 'play') openBag(); });
+$('equipBtn').addEventListener('click', toggleEquip);
 $('closeBagBtn').addEventListener('click', closeBag);
 $('closeChestBtn').addEventListener('click', closeChest);
 $('newBtn').addEventListener('click', startNew);
@@ -5855,6 +5975,8 @@ function update(dt) {
   for (const a of G.animals) updateAnimal(a, dt);   // 동물은 땅 위에서만 다녀요
 
   // 행동 (낚시 중이면 입질 기다리기)
+  checkHand();
+  G.swingT = Math.max(0, G.swingT - dt);
   updateFishing(dt);
   G.target = findTarget();
   G.actionCd -= dt;
