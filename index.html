@@ -57,12 +57,11 @@ button { font-family: inherit; cursor: pointer; }
   width: 52px; height: 32px; border-radius: 10px; pointer-events: auto;
   background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 13px; font-weight: bold;
 }
-/* 조준 점: 1인칭은 화면 가운데, 3인칭·뒤에서는 가리키는 자리에 (js/render.js가 옮겨요) */
 #cross {
-  position: absolute; left: 50%; top: 50%; width: 4.5px; height: 4.5px; margin: -2.25px 0 0 -2.25px; border-radius: 1px;
-  background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.55); display: none; pointer-events: none;
+  position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.45); display: none; pointer-events: none;
 }
-#cross.on { display: block; }
+#hud.fp #cross { display: block; }
 #toast {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 74px); transform: translateX(-50%);
   background: rgba(0,0,0,.75); padding: 8px 16px; border-radius: 20px; font-size: 14px;
@@ -127,6 +126,11 @@ button { font-family: inherit; cursor: pointer; }
   position: absolute; right: 126px; bottom: calc(env(safe-area-inset-bottom) + 92px);
   width: 70px; height: 70px; border-radius: 50%; pointer-events: auto; touch-action: none;
   background: rgba(70,130,210,.85); border: 3px solid rgba(255,255,255,.6); color: #fff; font-size: 14px; font-weight: bold;
+}
+#digBtn {
+  position: absolute; right: 129px; bottom: calc(env(safe-area-inset-bottom) + 172px);
+  width: 64px; height: 64px; border-radius: 50%; pointer-events: auto; touch-action: none;
+  background: rgba(140,96,56,.9); border: 3px solid rgba(255,255,255,.6); color: #fff; font-size: 14px; font-weight: bold;
 }
 #runBtn {
   position: absolute; right: 116px; bottom: calc(env(safe-area-inset-bottom) + 252px);
@@ -250,6 +254,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   <div id="equipPop"></div>
   <button id="runBtn">달리기</button>
   <button id="jumpBtn">점프</button>
+  <button id="digBtn">파기</button>
   <button id="actionBtn">행동</button>
   <div id="quick"></div>
 </div>
@@ -266,7 +271,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <h1>숲속 모닥불</h1>
     <div class="deco" id="deco"></div>
     <p><b>목표</b> 숲에서 재료를 모아 도구를 만들고, 사냥해 구워 먹으며 최대한 오래 살아남으세요.</p>
-    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 행동 버튼 하나로 하얀 조준 점이 가리키는 것에 맞는 일을 해요: 나무면 베고, 땅이면 파고, 동물이면 사냥해요. 3인칭에서는 점이 카메라가 보는 쪽 앞에 있고, 화면에서 나무·동물 등을 짧게 누르면 그리로 걸어가서 해요(땅을 누르면 점만 옮겨요). 꾸러미·나뭇가지·돌은 지나가기만 해도 주워요. 벽을 가리키면 앞으로, 바닥을 가리키면 아래로 파 내려가고, 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)으로 바꿀 수 있고, 땅굴 속에서는 캐릭터 뒤에서 보기도 고를 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
+    <p><b>조작</b> 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
     <div class="diffPick" id="diffPick">
       <button data-d="easy">쉬움</button><button data-d="normal" class="on">보통</button><button data-d="hard">어려움</button>
     </div>
@@ -583,40 +588,6 @@ const CONFIG = {
   REACH_UP: 1.0,             // 발보다 이만큼 높은 곳까지 손이 닿아요 (2단)
   REACH_DOWN: 1.5,           // 발보다 이만큼 낮은 곳까지 손이 닿아요 (3단)
   ACTION_COOLDOWN: 0.35,     // 행동 사이 간격 (초), 버튼을 누르고 있으면 이 간격으로 반복
-  // 조준 점: 행동 버튼 하나로 점이 가리키는 것에 맞는 행동을 해요 (나무 → 베기, 땅 → 파기, 동물 → 사냥 …)
-  //  1인칭은 눈에서, '뒤에서' 시점은 머리쯤(BACK.pivot)에서 보는 쪽으로, 3인칭은 눈높이(eye)에서 카메라가 보는 쪽 앞 땅으로
-  //  비스듬히(tilt도) 내려가는 줄을 그어서, 처음 닿는 것을 가리켜요 (처음 카메라 각도면 평평한 땅 약 1.6칸 앞)
-  //  3인칭에서 화면 오른쪽을 옆으로 끌면 점이 캐릭터 둘레를 돌고, 위아래로 끌면(카메라 각도) 1도마다 tiltK도씩 기울어서
-  //  내려다볼수록 가까이, 낮출수록 멀리 가요
-  //  reach = 줄 길이(칸), step = 확인 간격, pad·low = 3인칭에서 물건·동물을 맞히기 쉽게 넓히는 반지름과 낮은 물건의 높이
-  //  digReach = 이보다 먼(옆으로) 땅은 못 파요, wall = 맞힌 땅이 발보다 이만큼 높으면 앞으로(벽), 아니면 아래로 파요
-  AIM: { reach: 3.0, step: 0.05, eye: 1.1, tilt: 34, tiltK: 0.35, pad: 0.2, low: 0.8, digReach: 2.3, wall: 0.35 },
-  // 조준 점에 걸리는 물건 모양: r = 둥근 기둥 반지름, box = 네모 반 너비, h = 높이, crown = 나뭇잎(r, 시작 높이 lo)
-  //  여기 없는 칸(풀밭·밭 등)은 땅으로 쳐요
-  AIM_SHAPE: {
-    T: { r: 0.25, h: 3.4, crown: { r: 0.8, lo: 1.2 } },   // 나무
-    s: { r: 0.3, h: 0.35 },    // 그루터기
-    R: { r: 0.42, h: 0.55 },   // 바위
-    C: { r: 0.42, h: 0.55 },   // 석탄 바위
-    B: { r: 0.42, h: 0.7 },    // 덤불 (열매 있음)
-    b: { r: 0.42, h: 0.7 },    // 덤불 (열매 없음)
-    c: { r: 0.3, h: 1.6 },     // 선인장
-    k: { r: 0.4, h: 0.2 },     // 나뭇가지
-    o: { r: 0.35, h: 0.25 },   // 돌
-    w: { r: 0.5, h: 0.5 },     // 밀
-    F: { r: 0.4, h: 0.5 },     // 모닥불
-    i: { r: 0.18, h: 0.9 },    // 횃불
-    X: { box: 0.34, h: 0.7 },  // 상자
-    H: { box: 0.45, h: 0.9 },  // 작업대
-    O: { box: 0.42, h: 1.1 },  // 화로
-    Z: { box: 0.48, h: 0.55 }, // 침대
-  },
-  // 화면 누르기 (3인칭): 짧게(time ms 안에, move 픽셀보다 덜 움직이고) 누르면 누른 곳을 골라요
-  //  물건·동물이면 닿는 거리까지 곧장 걸어가서 한 번 행동하고, 땅·물이면 조준 점만 옮겨요
-  //  self = 발밑(이 칸 안)을 누르면 무시, drop = 고른 것에서 이만큼 멀어지면 풀려요, chase = 걸어가는 중에는 이만큼까지 따라가요
-  //  stuck = 이 시간(초) 동안 못 나아가면 걸어가기를 그만둬요, ceil = 땅속에서는 발보다 이만큼 높은 땅(잘라 내고 그린 곳)은 무시
-  TAP: { time: 300, move: 12, self: 0.3, drop: 4, chase: 8, stuck: 0.6, ceil: 2.4 },
-  AUTO_PICK: 0.6,            // 꾸러미·나뭇가지·돌은 이 거리(칸) 안을 지나가면 저절로 주워요
   DRAG_START: 8,             // 가방 칸을 이만큼(픽셀) 끌면 옮기기가 시작돼요 (덜 움직이면 그냥 누르기)
   // 나무 베기·흙 파기·돌 캐기 횟수: 손에 든 것으로 정해져요 (아무것도 안 들었으면 맨손). 어떤 도구로든 할 수 있어요
   //  맨손 횟수(WORK_HITS)에서 도구 종류만큼(TOOL_CUT, 여기 없는 도구·일은 TOOL_CUT_OTHER),
@@ -3735,7 +3706,7 @@ function dropBundle(items) {
   if (items.length && lavaAt(p.x, p.y, p.z)) { toast('용암에 떨어진 물건이 타 버렸어요'); return; }   // 용암에 빠진 물건은 사라져요
   const z = groundUnder(p);
   if (items.length && z === -Infinity) return;   // 바닥 없는 구덩이 위: 같이 떨어져 버려요
-  if (items.length) G.drops.push({ x: p.x, y: p.y, z, items, t: C.DROP_DESPAWN, wait: true });   // wait: 한 번 멀어진 뒤에야 저절로 주워요 (버리자마자 다시 줍지 않게)
+  if (items.length) G.drops.push({ x: p.x, y: p.y, z, items, t: C.DROP_DESPAWN });
 }
 // 가방의 한 칸을 통째로 버려요
 function throwSlot(i) {
@@ -3801,18 +3772,10 @@ function eat(id, slot) {
   if (eatFood(id)) removeItem(id, 1, slot);   // 허기와 포만감 계산은 js/survival.js에 있어요
 }
 
-// 조준하는 옆 방향: 늘 카메라가 보는 쪽이에요 (화면 오른쪽을 끌어서 돌려요). [x, y] 길이 1
-//  (3인칭에서 화면을 눌러 고른 것(G.lock)이 있으면 그쪽이에요)
-function aimDir() {
-  const L = G && G.lock, p = G && G.player;
-  if (L && !aimView()) { const dx = L.x - p.x, dy = L.y - p.y, d = Math.hypot(dx, dy); if (d > 0.05) return [dx / d, dy / d]; }
-  const yaw = cam.yaw * Math.PI / 180; return [-Math.sin(yaw), -Math.cos(yaw)];
-}
-// 조준하는 쪽 바로 앞 칸 (물건을 여기에 놓아요)
 function facingTile() {
-  const p = G.player, [fx, fy] = aimDir();
+  const p = G.player;
   // 쿼터뷰에서는 대각선 칸도 화면에서는 바로 옆이라서 대각선까지 8방향으로 골라요
-  const dx = Math.round(fx), dy = Math.round(fy);
+  const dx = Math.round(p.fx), dy = Math.round(p.fy);
   return { tx: Math.floor(p.x) + dx, ty: Math.floor(p.y) + dy };
 }
 
@@ -3902,209 +3865,78 @@ function craft(id) {
 // =====================================================================
 //  행동 (줍기 · 베기 · 사냥 · 굽기 · 상자 열기)
 // =====================================================================
-// =====================================================================
-//  조준 점: 눈(3인칭은 바라보는 쪽 앞 땅)으로 줄을 그어서 처음 닿는 것 (숫자는 CONFIG.AIM)
-//   돌려주는 것: { kind: 'animal' | 'drop' | 'obj' | 'water' | 'ground', x, y, z(닿은 자리), … } 또는 null
-// =====================================================================
-function aimRay() {
-  const p = G.player, A = C.AIM;
-  if (aimView()) {   // 1인칭·뒤에서: 보는 쪽 그대로 (위아래 cam.look)
-    const yaw = cam.yaw * Math.PI / 180, look = cam.look * Math.PI / 180;
-    return { o: [p.x, p.y, p.z + (cam.fp ? C.FP.eye : C.BACK.pivot)], d: [-Math.sin(yaw) * Math.cos(look), -Math.cos(yaw) * Math.cos(look), Math.sin(look)], pad: 0, low: 0 };
-  }
-  // 3인칭: 카메라가 보는 쪽 앞 땅으로 비스듬히. 카메라를 내려다볼수록(위아래로 끌기) 가까이, 낮출수록 멀리
-  const t = (A.tilt + (cam.pitch - C.CAMERA_PITCH) * A.tiltK) * Math.PI / 180, [fx, fy] = aimDir();
-  return { o: [p.x, p.y, p.z + A.eye], d: [fx * Math.cos(t), fy * Math.cos(t), -Math.sin(t)], pad: A.pad, low: A.low };
-}
-//  ray를 주면 그 줄로 봐요 (화면 누르기: 카메라에서 누른 곳으로. len 길이, start 시작 거리, ceil 이보다 높은 땅은 무시(땅속 잘라 낸 곳), anyZ 땅 위 물건은 높이 상관없이)
-function castAim(ray = aimRay()) {
-  const p = G.player, A = C.AIM, [ox, oy, oz] = ray.o, [dx, dy, dz] = ray.d, L = ray.len ?? A.reach, ceil = ray.ceil ?? Infinity;
-  // 줄 둘레의 물건·동물·꾸러미를 먼저 모아 둬요 (줄을 따라가며 하나씩 맞혀 봐요)
-  const objs = [], ex = ox + dx * L, ey = oy + dy * L;
-  for (let ty = Math.floor(Math.min(oy, ey)) - 1; ty <= Math.floor(Math.max(oy, ey)) + 1; ty++)
-    for (let tx = Math.floor(Math.min(ox, ex)) - 1; tx <= Math.floor(Math.max(ox, ex)) + 1; tx++) {
-      let ch = objAt(tx, ty, p.z), g;
-      if (C.AIM_SHAPE[ch]) g = objGround(tx, ty, p.z);
-      else if (ray.anyZ && !G.under && C.AIM_SHAPE[tileAt(tx, ty)]) { ch = tileAt(tx, ty); g = objGround(tx, ty); }   // 언덕 위·아래 먼 물건도
-      else continue;
-      objs.push({ tx, ty, ch, S: C.AIM_SHAPE[ch], g, deep: !!deepAt(tx, ty, p.z) });
-    }
-  const near = o => Math.hypot(o.x - ox, o.y - oy) < L + 1;
-  const anims = G.animals.filter(near), drops = G.drops.filter(near);
-  const pad = ray.pad, low = ray.low;
-  for (let s = ray.start ?? 0.1; s <= L; s += A.step) {
-    const x = ox + dx * s, y = oy + dy * s, z = oz + dz * s;
-    for (const a of anims) {
-      const r = C.ANIMALS[a.type].radius, az = a.z ?? 0;
-      if (z >= az - 0.1 && z <= az + Math.max(r * 3, low) && Math.hypot(x - a.x, y - a.y) < r + pad) return { kind: 'animal', animal: a, x, y, z };
-    }
-    for (const dr of drops) {
-      const dz0 = dr.z ?? surfaceTop(dr.x, dr.y);
-      if (z >= dz0 - 0.1 && z <= dz0 + Math.max(0.35, low) && Math.hypot(x - dr.x, y - dr.y) < 0.35 + pad) return { kind: 'drop', drop: dr, x, y, z };
-    }
-    for (const o of objs) {
-      const S = o.S, cx = o.tx + 0.5, cy = o.ty + 0.5, h = z - o.g;
-      if (h < -0.1 || h > Math.max(S.h, low)) continue;
-      const inside = S.box ? Math.abs(x - cx) < S.box + pad && Math.abs(y - cy) < S.box + pad : Math.hypot(x - cx, y - cy) < S.r + pad;
-      const crown = S.crown && h >= S.crown.lo && Math.hypot(x - cx, y - cy) < S.crown.r + pad;
-      if (inside || crown) return { kind: 'obj', tx: o.tx, ty: o.ty, ch: o.ch, g: o.g, deep: o.deep, x, y, z };
-    }
-    const t = tileAt(Math.floor(x), Math.floor(y));
-    if ((t === '~' || t === 'W') && z <= C.WATER_Y && z > -3 && oz > C.WATER_Y) return { kind: 'water', x, y, z };   // 물 면 (물속에서는 안 걸려요)
-    if (z <= ceil && solidAt(x, y, z)) return { kind: 'ground', x, y, z };
-  }
-  return null;
-}
-
-// =====================================================================
-//  화면 누르기 (3인칭): 누른 곳의 물건·동물을 고르면(G.lock) 그리로 걸어가서 행동해요
-//   땅·물을 누르면 조준 점만 그리로 옮겨요 (파기는 행동 버튼으로. 실수로 구멍이 나지 않게)
-//   고른 것은 사라지거나, 멀어지거나(TAP.drop칸), 화면을 끌어 카메라를 돌리면 풀려요. 숫자는 CONFIG.TAP
-// =====================================================================
-function tapAt(o, d, len, start) {
-  if (mode !== 'play' || aimView() || G.sleepT > 0 || G.fish) return;
-  const p = G.player;
-  const hit = castAim({ o, d, len, start, pad: 0.12, low: 0, anyZ: true, ceil: G.under ? p.z + C.TAP.ceil : Infinity });
-  G.lock = null;
-  if (!hit || Math.hypot(hit.x - p.x, hit.y - p.y) < C.TAP.self) return;   // 빈 하늘이나 내 발밑
-  if (hit.kind === 'ground' || hit.kind === 'water') G.lock = { kind: hit.kind, x: hit.x, y: hit.y, z: hit.z };
-  else G.lock = Object.assign(hit, { act: true });   // 물건·동물·꾸러미: 바로(멀면 걸어가서) 행동해요
-}
-// 고른 것이 아직 있는지 보고, 있으면 자리를 새로 맞춰서 돌려줘요 (없으면 풀어요)
-function lockHit() {
-  const L = G.lock, p = G.player;
-  if (!L) return null;
-  let ok = !aimView();
-  if (ok && L.kind === 'obj') {
-    ok = (L.deep ? objAt(L.tx, L.ty, p.z) : tileAt(L.tx, L.ty)) === L.ch;
-    if (ok) { L.g = objGround(L.tx, L.ty, L.deep ? p.z : undefined); L.x = L.tx + 0.5; L.y = L.ty + 0.5; L.z = L.g + Math.min(C.AIM_SHAPE[L.ch].h, 1) * 0.6; }
-  } else if (ok && L.kind === 'animal') {
-    ok = G.animals.includes(L.animal);
-    if (ok) { L.x = L.animal.x; L.y = L.animal.y; L.z = (L.animal.z ?? 0) + C.ANIMALS[L.animal.type].radius; }
-  } else if (ok && L.kind === 'drop') ok = G.drops.includes(L.drop);
-  const d = Math.hypot(L.x - p.x, L.y - p.y);
-  if (ok && d > (L.walk ? C.TAP.chase : C.TAP.drop)) ok = false;   // 너무 멀어졌어요
-  if (!ok) { G.lock = null; return null; }
-  return L;
-}
-// 고른 물건까지 곧장 걸어가요 (조이스틱을 쓰면 멈춰요). 막혀서 못 가면 그만둬요
-function autoWalk(dt) {
-  const L = G.lock, p = G.player, dx = L.x - p.x, dy = L.y - p.y, d = Math.hypot(dx, dy);
-  if (d < 0.05) { L.walk = false; return; }
-  const mx = dx / d, my = dy / d, sp = C.PLAYER_SPEED * (p.inWater ? C.WATER_SPEED_MULT : 1) * dt;
-  p.fx = mx; p.fy = my; p.moving = true;
-  const ox = p.x, oy = p.y;
-  movePlayer(p, mx * sp, my * sp);
-  L.stuck = Math.hypot(p.x - ox, p.y - oy) < sp * 0.3 ? (L.stuck || 0) + dt : 0;
-  if (L.stuck > C.TAP.stuck) { L.walk = L.act = false; toast('길이 막혀서 갈 수 없어요'); }
-}
-// 고른 물건: 닿으면 한 번 행동하고, 멀면 걸어가요 (main.js가 매 프레임 불러요)
-function updateLock() {
-  const L = G.lock;
-  if (!L || !L.act || G.actionCd > 0) return;
-  const t = G.target;
-  if (t && t.far) { L.walk = true; return; }
-  L.act = L.walk = false;
-  if (t) tryAction();
-}
-// 걸어서 지나가면 저절로 줍기: 꾸러미, 땅에 떨어진 나뭇가지·돌 (가방에 자리가 있을 때만)
-//  내 발밑에 떨어뜨린 꾸러미(버리기, 가방이 가득 참, 쓰러짐)는 한 번 멀어졌다가 다시 와야 저절로 주워요
-function autoPick() {
-  const p = G.player, r = C.AUTO_PICK;
-  for (const dr of G.drops.slice()) {
-    const d = Math.hypot(dr.x - p.x, dr.y - p.y);
-    if (dr.wait) { if (d > r + 0.4) dr.wait = false; continue; }
-    if (d > r || Math.abs((dr.z ?? surfaceTop(dr.x, dr.y)) - p.z) > 1) continue;
-    if (dr.items.some(s => roomFor(s.id) > 0)) pickDrop(dr);
-  }
-  for (let ty = Math.floor(p.y - r); ty <= Math.floor(p.y + r); ty++) for (let tx = Math.floor(p.x - r); tx <= Math.floor(p.x + r); tx++) {
-    const ch = objAt(tx, ty, p.z);
-    if ((ch !== 'k' && ch !== 'o') || Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y) > r || Math.abs(objGround(tx, ty, p.z) - p.z) > 1) continue;
-    if (roomFor(ch === 'k' ? 'stick' : 'stone') > 0) pickTile(tx, ty);
-  }
-}
-// 땅 위 물건 줍기·따기 (나뭇가지·돌·열매 덤불)
-function pickTile(tx, ty) {
-  const ch = G.tiles[ty][tx];
-  const gets = ch === 'k' ? 'stick' : ch === 'o' ? 'stone' : 'berry';
-  if (roomFor(gets) < (ch === 'B' ? C.BERRIES_PER_BUSH : 1)) { toast('가방이 가득 찼어요'); return; }   // 가득 차면 못 주워요
-  if (ch === 'k') { G.tiles[ty][tx] = '.'; addItem('stick', 1); toast('나뭇가지 +1'); }
-  else if (ch === 'o') { G.tiles[ty][tx] = '.'; addItem('stone', 1); toast('돌 +1'); }
-  else if (ch === 'B') { G.tiles[ty][tx] = 'b'; G.regrow[tx + ',' + ty] = C.BERRY_REGROW_TIME; addItem('berry', C.BERRIES_PER_BUSH); toast(`열매 +${C.BERRIES_PER_BUSH}`); }
-}
-// 떨어진 꾸러미: 가방에 들어가는 만큼 주워요
-function pickDrop(dr) {
-  for (const s of dr.items) s.n = stackInto(G.bag, s.id, s.n, false, s.dur);
-  dr.items = dr.items.filter(s => s.n > 0);
-  if (!dr.items.length) { G.drops = G.drops.filter(d => d !== dr); toast('꾸러미를 주웠어요!'); }
-  else toast('가방이 가득 차서 다 못 주웠어요');
-  refreshQuick();
-}
-
-// 조준 점이 가리키는 것에 맞는 행동 (행동 버튼 하나로 다 해요)
 function findTarget() {
   const p = G.player, R = C.INTERACT_RANGE;
-  G.aim = null;
   if (G.fish) {   // 낚시 중: 입질이 오면 당기기
     const F = G.fish;
     return F.bite > 0 ? { kind: 'reel', spot: F, ok: true, label: '당기기' } : { kind: 'reel', spot: F, ok: false, label: '기다리는 중', msg: '찌가 움직이면 당겨요 (걸어가면 낚싯줄을 거둬요)' };
   }
-  if (buried(p)) return { kind: 'dig', ok: true, label: '파내기' };   // 파묻혔으면 내 둘레를 파내요
-  const hit = G.aim = lockHit() || castAim();   // 화면을 눌러 고른 것이 먼저예요
-  if (!hit) return null;
   const reach = h => h >= p.z - C.REACH_DOWN && h <= p.z + C.REACH_UP;   // 너무 높거나 낮으면 안 닿아요
-  const far = t => Object.assign(t, { ok: false, far: true, msg: '조금 더 가까이 가야 해요' });
-  const rod = bestTool('rod') >= 0, rodHeld = heldKind() === 'rod';
-  // 낚싯대를 손에 들고 바라보는 쪽 가까이(FISH.reach칸 안)에 물이 있으면 낚시 (땅이나 물을 가리킬 때)
-  if ((hit.kind === 'ground' || hit.kind === 'water') && rodHeld && !G.under && !p.inWater) {
-    const spot = castSpot();
-    if (spot) return { kind: 'cast', spot, ok: true, label: '낚시' };
+  const cands = [], face = facingTile();
+  for (let ty = Math.floor(p.y - R); ty <= Math.floor(p.y + R); ty++) {
+    for (let tx = Math.floor(p.x - R); tx <= Math.floor(p.x + R); tx++) {
+      const t = objAt(tx, ty, p.z);
+      if (t === '.' || t === '#' || t === '~' || t === 'W') continue;
+      const d = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
+      if (d > R || !reach(objGround(tx, ty, p.z))) continue;
+      const deep = !!deepAt(tx, ty, p.z);   // 땅속에 놓은 물건인지
+      if (t === 'k' || t === 'o') cands.push({ kind: 'pick', tx, ty, d, ok: true, label: '줍기' });
+      else if (t === 'B') cands.push({ kind: 'pick', tx, ty, d, ok: true, label: '따기' });
+      else if (t === 'T') cands.push({ kind: 'chop', tx, ty, d, ok: true, label: '베기' });   // 손에 든 것으로 (빈손이면 맨손, 도끼가 가장 빨라요)
+      else if (C.MINE[t]) {
+        const m = C.MINE[t];
+        cands.push({ kind: 'mine', tx, ty, d, ok: !!m.work || bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier]?.name} 곡괭이 이상이 필요해요` });
+      }
+      else if (t === 'f') {
+        // 심기: 발밑 칸에는 안 심고, 바라보는 칸을 먼저 심어요 (밭을 줄지어 갈 때 헷갈리지 않게)
+        if (tx === Math.floor(p.x) && ty === Math.floor(p.y)) continue;
+        cands.push({ kind: 'plant', tx, ty, d: d + (tx === face.tx && ty === face.ty ? 0 : 0.4), ok: count('seeds') > 0, label: '심기', msg: '심을 씨앗이 없어요 (풀밭을 갈면 가끔 나와요)' });
+      }
+      else if (t === 'w') {
+        const key = tx + ',' + ty, pct = Math.floor(G.crops[key] / C.FARM.growTime * 100);
+        if (cropRipe(key)) cands.push({ kind: 'harvest', tx, ty, d, ok: true, label: '거두기' });
+        else cands.push({ kind: 'crop', tx, ty, d, ok: false, label: '자라는 중', msg: `밀이 자라는 중이에요 (${pct}%)` + (cropLit(tx, ty) ? '' : ' · 지금은 빛이 없어서 멈췄어요') });
+      }
+      else if (t === 'X') cands.push({ kind: 'open', tx, ty, deep, d, ok: true, label: '열기' });
+      else if (t === 'Z') cands.push({ kind: 'sleep', tx, ty, deep, d, ok: true, label: '자기' });
+      else if (t === 'F') cands.push({ kind: 'cook', tx, ty, d, ok: rawToCook() !== null, label: '굽기', msg: '구울 날것(날고기·날닭·날생선)이 없어요' });
+    }
   }
-  if (hit.kind === 'animal') {
-    const a = hit.animal, d = Math.hypot(a.x - p.x, a.y - p.y) - C.ANIMALS[a.type].radius + 0.28;   // 큰 동물은 조금 멀리서도 닿아요
+  // 괭이를 손에 들고 있으면 앞의 풀밭을 갈 수 있어요 (물 가까이)
+  //  가방에만 있으면 "손에 들어야 해요"라고 알려 줘요 (할 수 있는 다른 행동이 있으면 그게 먼저예요)
+  if (bestTool('hoe') >= 0 && canTill(face.tx, face.ty)) {
+    const held = heldKind() === 'hoe';
+    cands.push({ kind: 'till', tx: face.tx, ty: face.ty, d: Math.hypot(face.tx + 0.5 - p.x, face.ty + 0.5 - p.y) + (held ? 0.2 : 0.7), ok: held, label: '밭 갈기', msg: '괭이를 손에 들어야 밭을 갈 수 있어요 (장비 버튼)' });
+  }
+  // 낚싯대를 손에 들고 있고 바라보는 쪽 가까이(FISH.reach칸 안)에 물이 있어야 낚싯줄을 던질 수 있어요 (가까운 다른 행동이 먼저예요)
+  if (bestTool('rod') >= 0 && !G.under && !p.inWater) {
+    const spot = castSpot(), held = heldKind() === 'rod';
+    if (held && spot) cands.push({ kind: 'cast', spot, d: R - 0.05, ok: true, label: '낚시' });
+    else if (spot) cands.push({ kind: 'cast', spot, d: R + 0.5, ok: false, label: '낚시', msg: '낚싯대를 손에 들어야 낚시할 수 있어요 (장비 버튼)' });
+    else if (held) cands.push({ kind: 'cast', tx: face.tx, ty: face.ty, d: R + 1, ok: false, label: '낚시', msg: `가까운 물(${C.FISH.reach}칸 안)을 바라봐야 낚시할 수 있어요` });
+  }
+  for (const dr of G.drops) {
+    const d = Math.hypot(dr.x - p.x, dr.y - p.y);
+    if (d <= R && reach(dr.z ?? surfaceTop(dr.x, dr.y))) cands.push({ kind: 'drop', drop: dr, d: d - 0.5, ok: true, label: '줍기' });
+  }
+  for (const a of G.animals) {
+    const d = Math.hypot(a.x - p.x, a.y - p.y) - C.ANIMALS[a.type].radius + 0.28; // 큰 동물은 조금 멀리서도 닿아요
+    if (d > R || !reach(a.z ?? 0)) continue;
     // 좋아하는 먹이를 가지고 있으면 사냥보다 먹이 주기가 먼저예요 (짝을 찾는 동안은 기다려요)
     const food = C.BREED.food[a.type], name = C.ANIMALS[a.type].name;
-    let t;
     if (!a.baby && !a.breedCd && count(food) > 0)
-      t = a.love > 0 ? { kind: 'feed', animal: a, ok: false, label: '먹이 주기', msg: `${josa(name, '이', '가')} 짝을 찾고 있어요` }
-        : { kind: 'feed', animal: a, ok: !crowded(a), label: '먹이 주기', msg: `이 근처에는 ${josa(name, '이', '가')} 너무 많아요` };
-    else t = { kind: 'hunt', animal: a, ok: !a.baby && bestTool('spear') >= 0, label: '사냥', msg: a.baby ? '새끼는 다 자랄 때까지 기다려 주세요' : '사냥하려면 창이 필요해요' };
-    return d > R || !reach(a.z ?? 0) ? far(t) : t;
+      cands.push(a.love > 0 ? { kind: 'feed', animal: a, d, ok: false, label: '먹이 주기', msg: `${josa(name, '이', '가')} 짝을 찾고 있어요` }
+        : { kind: 'feed', animal: a, d, ok: !crowded(a), label: '먹이 주기', msg: `이 근처에는 ${josa(name, '이', '가')} 너무 많아요` });
+    else cands.push({ kind: 'hunt', animal: a, d, ok: !a.baby && bestTool('spear') >= 0, label: '사냥', msg: a.baby ? '새끼는 다 자랄 때까지 기다려 주세요' : '사냥하려면 창이 필요해요' });
   }
-  if (hit.kind === 'drop') {
-    const dr = hit.drop, t = { kind: 'drop', drop: dr, ok: true, label: '줍기' };
-    return Math.hypot(dr.x - p.x, dr.y - p.y) - 0.5 > R ? far(t) : t;
+  if (!cands.length) return null;
+  // 1인칭·굴 속 가까운 3인칭: 화면에 보이는 것(바라보는 쪽)을 먼저 골라요. 바라보는 방향에서 벗어난 만큼 멀리 있는 것처럼 쳐요
+  if (aimView()) for (const c of cands) {
+    const o = c.animal || c.drop || c.spot, dx = (o ? o.x : c.tx + 0.5) - p.x, dy = (o ? o.y : c.ty + 0.5) - p.y, l = Math.hypot(dx, dy);
+    if (l > 0.45) c.d += Math.max(0, Math.acos(clamp((dx * p.fx + dy * p.fy) / l, -1, 1)) - C.FP.aimCone) * C.FP.aimWeight;
   }
-  if (hit.kind === 'water') {
-    if (rod && !rodHeld) return { kind: 'cast', tx: Math.floor(hit.x), ty: Math.floor(hit.y), ok: false, label: '낚시', msg: '낚싯대를 손에 들어야 낚시할 수 있어요 (장비 버튼)' };
-    return rodHeld ? { kind: 'cast', tx: Math.floor(hit.x), ty: Math.floor(hit.y), ok: false, label: '낚시', msg: `조금 더 물가로 가야 해요 (${C.FISH.reach}칸 안)` } : null;
-  }
-  const tx = hit.kind === 'obj' ? hit.tx : Math.floor(hit.x), ty = hit.kind === 'obj' ? hit.ty : Math.floor(hit.y);
-  const d = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y), ch = hit.kind === 'obj' ? hit.ch : objAt(tx, ty, p.z);
-  const at = { tx, ty, deep: hit.deep };
-  let t = null;
-  if (ch === 'k' || ch === 'o') t = { kind: 'pick', ok: true, label: '줍기' };
-  else if (ch === 'B') t = { kind: 'pick', ok: true, label: '따기' };
-  else if (ch === 'T') t = { kind: 'chop', ok: true, label: '베기' };   // 손에 든 것으로 (빈손이면 맨손, 도끼가 가장 빨라요)
-  else if (C.MINE[ch]) {
-    const m = C.MINE[ch];
-    t = { kind: 'mine', ok: !!m.work || bestTool('pick', m.tier) >= 0, label: '캐기', msg: `캐려면 ${C.TOOL_TIERS[m.tier]?.name} 곡괭이 이상이 필요해요` };
-  }
-  else if (ch === 'f') t = { kind: 'plant', ok: count('seeds') > 0, label: '심기', msg: '심을 씨앗이 없어요 (풀밭을 갈면 가끔 나와요)' };
-  else if (ch === 'w') {
-    const key = tx + ',' + ty, pct = Math.floor(G.crops[key] / C.FARM.growTime * 100);
-    t = cropRipe(key) ? { kind: 'harvest', ok: true, label: '거두기' }
-      : { kind: 'crop', ok: false, label: '자라는 중', msg: `밀이 자라는 중이에요 (${pct}%)` + (cropLit(tx, ty) ? '' : ' · 지금은 빛이 없어서 멈췄어요') };
-  }
-  else if (ch === 'X') t = { kind: 'open', ok: true, label: '열기' };
-  else if (ch === 'Z') t = { kind: 'sleep', ok: true, label: '자기' };
-  else if (ch === 'F') t = { kind: 'cook', ok: rawToCook() !== null, label: '굽기', msg: '구울 날것(날고기·날닭·날생선)이 없어요' };
-  if (t) { Object.assign(t, at); return d > R || !reach(objGround(tx, ty, p.z)) ? far(t) : t; }
-  if (hit.kind === 'obj') return null;   // 그루터기·작업대·화로·횃불·선인장 등: 할 일이 없어요
-  // 땅: 괭이를 손에 들었고 갈 수 있는 풀밭이면 밭 갈기, 아니면 파기
-  if (heldKind() === 'hoe' && canTill(tx, ty)) return d > R + 0.5 ? far({ kind: 'till', tx, ty, label: '밭 갈기' }) : { kind: 'till', tx, ty, ok: true, label: '밭 갈기' };
-  const t2 = { kind: 'dig', ok: true, label: '파기' };
-  return Math.hypot(hit.x - p.x, hit.y - p.y) > C.AIM.digReach ? far(t2) : t2;
+  cands.sort((a, b) => (b.ok - a.ok) || (a.d - b.d)); // 할 수 있는 것 중 가까운 것 먼저
+  return cands[0];
 }
 
 function doAction() {
@@ -4112,11 +3944,22 @@ function doAction() {
   if (!t) return;
   if (!t.ok) { toast(t.msg); return; }
   G.swingT = C.SWING_TIME;   // 팔을 휘둘러요
-  [G.player.fx, G.player.fy] = aimDir();   // 조준 점 쪽으로 몸을 돌려요 (걷던 중이어도)
-  if (t.kind === 'dig') { if (G.sleepT <= 0) doDig(); return; }
-  if (t.kind === 'pick') pickTile(t.tx, t.ty);
-  else if (t.kind === 'drop') pickDrop(t.drop);
-  else if (t.kind === 'chop') {
+  if (t.kind === 'pick') {
+    const ch = G.tiles[t.ty][t.tx];
+    const gets = ch === 'k' ? 'stick' : ch === 'o' ? 'stone' : 'berry';
+    if (roomFor(gets) < (ch === 'B' ? C.BERRIES_PER_BUSH : 1)) { toast('가방이 가득 찼어요'); return; }   // 가득 차면 못 주워요
+    if (ch === 'k') { G.tiles[t.ty][t.tx] = '.'; addItem('stick', 1); toast('나뭇가지 +1'); }
+    else if (ch === 'o') { G.tiles[t.ty][t.tx] = '.'; addItem('stone', 1); toast('돌 +1'); }
+    else if (ch === 'B') { G.tiles[t.ty][t.tx] = 'b'; G.regrow[t.tx + ',' + t.ty] = C.BERRY_REGROW_TIME; addItem('berry', C.BERRIES_PER_BUSH); toast(`열매 +${C.BERRIES_PER_BUSH}`); }
+  } else if (t.kind === 'drop') {
+    // 떨어진 꾸러미: 가방에 들어가는 만큼 주워요
+    const items = t.drop.items;
+    for (const s of items) s.n = stackInto(G.bag, s.id, s.n, false, s.dur);
+    t.drop.items = items.filter(s => s.n > 0);
+    if (!t.drop.items.length) { G.drops = G.drops.filter(d => d !== t.drop); toast('꾸러미를 주웠어요!'); }
+    else toast('가방이 가득 차서 다 못 주웠어요');
+    refreshQuick();
+  } else if (t.kind === 'chop') {
     exhaust(C.EXHAUST.work);
     const tool = heldSlot(), need = workHits('tree');   // 손에 든 것으로 베요 (도끼가 가장 빨라요)
     const broke = wearTool(tool);   // 빈손이면(-1) 닳을 것도 없어요
@@ -4228,13 +4071,13 @@ function tryAction() {
   G.target = findTarget();
 }
 
-// 낚싯줄을 던질 자리: 조준하는 쪽으로 가다가 처음 만나는 물 (조금 더 안쪽), 없으면 null
+// 낚싯줄을 던질 자리: 바라보는 쪽으로 가다가 처음 만나는 물 (조금 더 안쪽), 없으면 null
 function castSpot() {
-  const p = G.player, [fx, fy] = aimDir();
+  const p = G.player;
   for (let d = 0.8; d <= C.FISH.reach; d += 0.25) {
-    const x = p.x + fx * d, y = p.y + fy * d, t = tileAt(Math.floor(x), Math.floor(y));
+    const x = p.x + p.fx * d, y = p.y + p.fy * d, t = tileAt(Math.floor(x), Math.floor(y));
     if (t === '~' || t === 'W') {
-      const x2 = x + fx * 0.6, y2 = y + fy * 0.6, t2 = tileAt(Math.floor(x2), Math.floor(y2));
+      const x2 = x + p.fx * 0.6, y2 = y + p.fy * 0.6, t2 = tileAt(Math.floor(x2), Math.floor(y2));
       return t2 === '~' || t2 === 'W' ? { x: x2, y: y2 } : { x, y };
     }
     if (t !== '.' && t !== 'f' && t !== 'w' && t !== 'k' && t !== 'o' && t !== 'n') return null;   // 나무·바위 너머로는 못 던져요
@@ -4261,14 +4104,14 @@ function rawToCook() { for (const id in C.COOKS) if (count(id) > 0) return id; r
 function nearFire() { return nearTile('F', C.CAMPFIRE_RADIUS); }
 
 // =====================================================================
-//  파기: 땅을 둥글게 파내요 (조준 점이 땅을 가리킬 때 행동 버튼)
-//   - 조준 점이 벽(발보다 높은 땅)을 가리키면 앞으로 굴을 파요
-//   - 바닥을 가리키면 발 앞 땅을 아래로 파요 (파고 들어가기를 되풀이하면 비탈길로 내려가요)
+//  파기: 땅을 둥글게 파내요 (파기 버튼, G 키)
+//   - 걸으면서(조이스틱을 밀면서) 파면 앞으로 굴을 파요
+//   - 가만히 서서 파면 발 앞 땅을 아래로 파요 (파고 들어가기를 되풀이하면 비탈길로 내려가요)
 //   - 단단한 재료는 여러 번 쳐야 하고, 칠 때마다 구멍이 조금씩 커져요
 //   - 다 파면 그 안에 있던 돌·광물이 나와요
 // =====================================================================
 function digShape() {
-  const p = G.player, R = C.DIG_RADIUS, [fx, fy] = aimDir();   // 조준하는 쪽으로 파요
+  const p = G.player, R = C.DIG_RADIUS, fx = p.fx, fy = p.fy;
   const at = (d, h) => [p.x + fx * d, p.y + fy * d, p.z + h];
   if (buried(p)) return { a: [p.x, p.y, p.z + 0.45], b: [p.x, p.y, p.z + 1.0], r: 0.5, self: true };   // 파묻혔으면 내 둘레를
   // 위로: 1인칭·'뒤에서' 시점으로 올려다보고 파면 앞쪽 위로 비스듬한 오르막 (걷거나 점프해서 올라가요)
@@ -4276,8 +4119,7 @@ function digShape() {
   if (aimView() && cam.look > U.look) return { a: at(U.near, U.nearH), b: at(U.far, U.farH), r: U.r, h: U.up };
   // 앞으로: 몸 앞에 서 있는 기둥 (발보다 조금 아래부터 점프해도 머리가 안 닿는 높이까지)
   const fwd = { a: at(C.DIG_REACH, -0.25 + R), b: at(C.DIG_REACH, C.DIG_HEADROOM - R), r: R };
-  const aim = G.aim;   // 조준 점이 발보다 높은 땅(벽)을 가리키면 앞으로
-  if (aim && aim.kind === 'ground' && aim.z > p.z + C.AIM.wall && countShape(fwd).solid >= 3) return fwd;
+  if (p.moving && countShape(fwd).solid >= 3) return fwd;
   // 아래로: 발 앞에서 앞쪽 아래로 비스듬한 비탈길 (걸어서 다시 올라올 수 있는 기울기, 머리 위도 넉넉히)
   const D = C.DIG_DOWN;
   return { a: at(D.near, D.nearH), b: at(D.far, D.farH), r: D.r, h: D.up, down: true };
@@ -4337,8 +4179,14 @@ function doDig() {
   if ((spot.counts.gravel || 0) >= 3 && !s.self && Math.random() < C.TERRAIN.gravelFall) {
     const mx = (s.b[0] + p.x) / 2, my = (s.b[1] + p.y) / 2;
     addStroke({ t: 'f', a: [mx, my, p.z + 0.5], b: [mx, my, p.z + 1.4], r: 0.75 });
-    toast(buried(p) ? '자갈이 무너져 파묻혔어요! 행동 버튼으로 파내세요' : '자갈이 무너져 내렸어요!');
+    toast(buried(p) ? '자갈이 무너져 파묻혔어요! 파기 버튼으로 파내세요' : '자갈이 무너져 내렸어요!');
   }
+}
+function tryDig() {
+  if (mode !== 'play' || G.actionCd > 0 || G.sleepT > 0) return;
+  doDig();
+  G.actionCd = C.ACTION_COOLDOWN;
+  G.target = findTarget();
 }
 
 </script>
@@ -5904,27 +5752,6 @@ function updateAirMap(on) {
 function cutHides(x, y, z) {
   return G.under && R3.cutY !== null && z > R3.cutY && Math.hypot(x - G.player.x, y - G.player.y) < R3.cutR + 0.6;
 }
-// 화면 누르기: 누른 점에서 카메라 쪽 줄을 맵 좌표로 바꿔서 tapAt(actions.js)에 넘겨요
-const _tv = new THREE.Vector3();
-function tapScreen(sx, sy) {
-  if (!R3 || !G) return;
-  const camera = R3.camera, o = camera.position;
-  const d = _tv.set(sx / W * 2 - 1, 1 - sy / H * 2, 0.5).unproject(camera).sub(o).normalize();
-  const len = o.distanceTo(_sv.set(G.player.x, G.player.z, G.player.y)) + 8;
-  tapAt([o.x, o.z, o.y], [d.x, d.z, d.y], len, camera.near);   // 3D (X, 높이, Z) → 맵 (x, y, 높이)
-}
-// 조준 점: 1인칭은 화면 가운데, 3인칭·뒤에서는 조준 줄이 닿은 자리(G.aim)를 화면 위치로 바꿔서 그 자리에 놓아요
-const crossEl = $('cross');
-function placeCross(camera) {
-  let on = mode === 'play' && (cam.fp || !!G.aim), x = 50, y = 50, unit = '%';
-  if (on && !cam.fp) {
-    const v = _sv.set(G.aim.x, G.aim.z, G.aim.y).project(camera);
-    if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) on = false;   // 화면 밖
-    x = Math.round((v.x + 1) / 2 * W); y = Math.round((1 - v.y) / 2 * H); unit = 'px';
-  }
-  crossEl.classList.toggle('on', on);
-  if (on) { crossEl.style.left = x + unit; crossEl.style.top = y + unit; }
-}
 // 위에서 보는 3인칭 카메라. 30도보다 낮추면(땅 위만) 캐릭터 뒤로 내려오며 다가오고,
 //  카메라가 땅에 닿으면 그 자리(캐릭터 뒤 땅 가까이)에 머문 채 고개만 들어 올려다봐요 (캐릭터는 화면 아래쪽에 보여요)
 //  R3.lowK: 0 = 멀리서 내려다보기(예전 그대로), 1 = 가까이(수평 이하). 화각·흐림·안개·가까운 면이 그만큼 바뀌어요
@@ -6236,11 +6063,10 @@ function draw(now) {
     } else if (tg.drop) {
       const d = tg.drop;
       R3.markRing.visible = true; R3.markRing.position.set(d.x, d.z + 0.03, d.y); R3.markRing.scale.set(0.4, 1, 0.4);
-    } else if (tg.tx !== undefined) {
+    } else {
       R3.markSquare.visible = true; R3.markSquare.position.set(tg.tx, objGround(tg.tx, tg.ty, G.player.z) + 0.03, tg.ty);
     }
   }
-  placeCross(camera);
 
   // 3D 세상은 그림판에 먼저 그리고, 색 보정을 입혀서 화면에 옮겨요
   renderer.setRenderTarget(R3.post.rt);
@@ -6437,7 +6263,7 @@ function moveBagSlot(a, b) {
 
 function openBag() {
   mode = 'bag';
-  keyAction = touchAction = false;
+  keyAction = touchAction = keyDig = touchDig = false;
   for (const k in keys) keys[k] = false;
   endJoystick(); endCamDrag();
   bagSel = -1;
@@ -6477,7 +6303,7 @@ function openChest(key) {
   if (!G.boxes[key]) G.boxes[key] = [];
   chestKey = key;
   mode = 'chest';
-  keyAction = touchAction = false;
+  keyAction = touchAction = keyDig = touchDig = false;
   for (const k in keys) keys[k] = false;
   endJoystick(); endCamDrag();
   renderChest();
@@ -6582,7 +6408,7 @@ function showScreen(id) {
 }
 function beginPlay() {
   mode = 'play';
-  keyAction = touchAction = false;
+  keyAction = touchAction = keyDig = touchDig = false;
   endJoystick(); endCamDrag();
   showScreen(null);
   refreshQuick();
@@ -6648,7 +6474,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveG
 // =====================================================================
 const keys = {};
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-let keyAction = false, touchAction = false, touchJump = false;
+let keyAction = false, touchAction = false, touchJump = false, keyDig = false, touchDig = false;
 const ACTION_KEYS = ['e', 'j', 'f'];
 function jumpHeld() { return keys[' '] || touchJump; }
 
@@ -6679,6 +6505,7 @@ window.addEventListener('keydown', e => {
 
   keys[k] = true;
   if (ACTION_KEYS.includes(k)) { keyAction = true; if (!e.repeat) tryAction(); }
+  if (k === 'g') { keyDig = true; if (!e.repeat) tryDig(); }
   if (k === 'shift' && !e.repeat && canSprint()) setRunButton(true);
   if (!e.repeat && (k === 'i' || k === 'b' || k === 'tab')) openBag();
   if (!e.repeat && k >= '0' && k <= '9') useQuickSlot((Number(k) + 9) % 10);   // 1~9, 0 = 빠른 슬롯 1~10번
@@ -6689,11 +6516,12 @@ window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
   keys[k] = false;
   if (ACTION_KEYS.includes(k)) keyAction = false;
+  if (k === 'g') keyDig = false;
   if (k === 'shift' && G) setRunButton(false);
 });
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
-  keyAction = false; touchAction = false; touchJump = false; endJoystick(); endCamDrag();
+  keyAction = false; touchAction = false; touchJump = false; keyDig = false; touchDig = false; endJoystick(); endCamDrag();
 });
 
 // 카메라 돌리기: 화면 오른쪽(버튼 말고 빈 곳)을 끌면 돌아요
@@ -6707,21 +6535,6 @@ function turnCamera(dYaw, dPitch) {
   else cam.pitch = clamp(cam.pitch + dPitch, G && G.under ? C.CAMERA_PITCH_MIN : C.LOW_CAM.pitchMin, C.CAMERA_PITCH_MAX);   // 땅 위에서는 낮춰서 올려다볼 수 있어요
 }
 function endCamDrag() { camDrag.id = null; }
-// 짧게 누르기(탭): 화면 어디든 짧게 누르고 떼면 누른 곳을 골라요 (js/render.js tapScreen → actions.js tapAt)
-const taps = new Map();
-canvas.addEventListener('pointerdown', e => { if (mode === 'play') taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0 }); });
-canvas.addEventListener('pointermove', e => {
-  const tp = taps.get(e.pointerId);
-  if (!tp) return;
-  tp.moved = Math.max(tp.moved, Math.hypot(e.clientX - tp.x, e.clientY - tp.y));
-  if (tp.moved > C.TAP.move && e.pointerId === camDrag.id && G) G.lock = null;   // 화면을 끌어 카메라를 돌리면 고른 것이 풀려요 (조준 점이 카메라를 따라가요)
-});
-canvas.addEventListener('pointerup', e => {
-  const tp = taps.get(e.pointerId);
-  taps.delete(e.pointerId);
-  if (tp && mode === 'play' && e.timeStamp - tp.t < C.TAP.time && tp.moved < C.TAP.move) tapScreen(e.clientX, e.clientY);
-});
-canvas.addEventListener('pointercancel', e => taps.delete(e.pointerId));
 canvas.addEventListener('pointerdown', e => {
   if (mode !== 'play' || camDrag.id !== null || e.clientX <= W * 0.55) return;
   camDrag.id = e.pointerId; camDrag.x = e.clientX; camDrag.y = e.clientY;
@@ -6765,12 +6578,19 @@ function endJoystick() {
 canvas.addEventListener('pointerup', e => { if (e.pointerId === joy.id) endJoystick(); });
 canvas.addEventListener('pointercancel', e => { if (e.pointerId === joy.id) endJoystick(); });
 
-// 행동 버튼: 조준 점이 가리키는 것에 맞는 행동 (나무 → 베기, 땅 → 파기 …). 누르고 있으면 반복
+// 행동 버튼: 누르고 있으면 반복
 const actionBtn = $('actionBtn');
 actionBtn.addEventListener('pointerdown', e => { e.preventDefault(); actionBtn.setPointerCapture(e.pointerId); touchAction = true; tryAction(); });
 actionBtn.addEventListener('pointerup', () => { touchAction = false; });
 actionBtn.addEventListener('pointercancel', () => { touchAction = false; });
 actionBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+// 파기 버튼: 누르고 있으면 반복
+const digBtn = $('digBtn');
+digBtn.addEventListener('pointerdown', e => { e.preventDefault(); digBtn.setPointerCapture(e.pointerId); touchDig = true; tryDig(); });
+digBtn.addEventListener('pointerup', () => { touchDig = false; });
+digBtn.addEventListener('pointercancel', () => { touchDig = false; });
+digBtn.addEventListener('contextmenu', e => e.preventDefault());
 
 // 점프 버튼: 누르고 있으면 땅에 닿을 때마다 다시 뛰어요
 const jumpBtn = $('jumpBtn');
@@ -6788,11 +6608,11 @@ $('runBtn').addEventListener('click', () => {
 
 $('musicBtn').addEventListener('click', toggleMusic);
 $('bagBtn').addEventListener('click', () => { if (mode === 'play') openBag(); });
+$('xBagBtn').addEventListener('click', closeBag);
+$('xChestBtn').addEventListener('click', closeChest);
 $('equipBtn').addEventListener('click', toggleEquip);
 viewBtn.addEventListener('click', toggleView);
 $('closeBagBtn').addEventListener('click', closeBag);
-$('xBagBtn').addEventListener('click', closeBag);
-$('xChestBtn').addEventListener('click', closeChest);
 $('closeChestBtn').addEventListener('click', closeChest);
 $('newBtn').addEventListener('click', startNew);
 $('continueBtn').addEventListener('click', continueGame);
@@ -6824,8 +6644,6 @@ function update(dt) {
   if (p.sprint && !canSprint()) { p.sprint = false; setRunButton(false); toast('너무 배고파서 달릴 수 없어요'); }
   const sprinting = p.sprint && p.moving;
   if (len <= 0.01) moveYawHold = null;   // 손을 떼면 지금 카메라 방향으로 움직여요
-  if (len > 0.01 && G.lock && G.lock.walk) G.lock.walk = G.lock.act = false;   // 조이스틱을 쓰면 저절로 걸어가기를 그만둬요
-  else if (len <= 0.01 && G.lock && G.lock.walk && G.sleepT <= 0) autoWalk(dt);   // 눌러서 고른 물건까지 걸어가요
   if (len > 0.01) {
     const yaw = (moveYawHold ?? cam.yaw) * Math.PI / 180, cs = Math.cos(yaw), sn = Math.sin(yaw);
     const wx = m.x * cs + m.y * sn, wy = m.y * cs - m.x * sn;
@@ -6841,8 +6659,6 @@ function update(dt) {
 
   // 1인칭·굴 속 가까운 3인칭: 몸은 늘 보는 쪽을 봐요 (옆걸음질·뒷걸음질을 해도 앞에 있는 것을 줍고 파요)
   if (aimView() && G.sleepT <= 0) { const yaw = cam.yaw * Math.PI / 180; p.fx = -Math.sin(yaw); p.fy = -Math.cos(yaw); }
-  // 3인칭: 서 있으면 조준 점 쪽(카메라가 보는 쪽)을 봐요 (걸을 때는 가는 쪽)
-  else if (!p.moving && G.sleepT <= 0) [p.fx, p.fy] = aimDir();
 
   // 점프와 떨어지기 (높이 계산은 js/world.js)
   updatePlayerHeight(dt, jumpHeld(), sprinting);
@@ -6873,11 +6689,10 @@ function update(dt) {
   checkHand();
   G.swingT = Math.max(0, G.swingT - dt);
   updateFishing(dt);
-  autoPick();   // 지나가며 줍기
   G.target = findTarget();
   G.actionCd -= dt;
-  updateLock();   // 눌러서 고른 물건: 닿으면 행동, 멀면 걸어가기
   if (keyAction || touchAction) tryAction();
+  if (keyDig || touchDig) tryDig();
 
   // 자원 재생, 밀 자라기
   updateRegrow(dt);
