@@ -512,6 +512,10 @@ const CONFIG = {
     focusSharp: 24,          // 흐림: 눈에서 이만큼(칸)까지는 또렷하고 (도트가 뭉개지지 않게 넉넉히)
     focusRange: 40,          //  거기서 이만큼(칸) 더 멀어지면 가장 흐려요
     blur: 2.2,               //  가장 흐릴 때 번지는 점 수 (3인칭 POST.blur보다 적게: 먼 풍경이 뭉개지지 않게)
+    light: { sky: 1.5, sun: 1.25 },   // 1인칭·뒤에서: 하늘빛·햇빛을 이만큼 곱해요 (눈높이에서는 잎의 그늘진 쪽이 보여서 3인칭보다 어두워 보이는 걸 맞춰요, 땅속에서는 점점 1로)
+    saturation: 1.08,        // 1인칭·뒤에서 채도 (3인칭 POST.saturation은 0.92: 어두운 쪽 색이 바래 보이지 않게 조금 높여요)
+    vignette: 0.46,          // 1인칭·뒤에서 가장자리 어둡게 (3인칭 POST.vignette보다 조금 세게)
+    tilt: 0.5,               // 1인칭·뒤에서 화면 위·아래 끝을 흐리는 정도 (3인칭의 미니어처 흐림 느낌, 0 = 끔, 하늘은 빼요)
     shadowAhead: 9,          // 그림자를 그리는 네모를 바라보는 쪽으로 이만큼(칸) 옮겨요 (앞쪽 그림자가 멀리까지)
     aimCone: 0.5,            // 행동 대상 고르기: 바라보는 방향에서 이 각도(라디안, 약 30도) 안은 그대로
     aimWeight: 3,            //  그 밖은 벗어난 각도 1라디안마다 이만큼(칸) 멀리 있는 것처럼 쳐요
@@ -5910,7 +5914,7 @@ function makePost() {
       uOutline: { value: P.outline }, uSat: { value: P.saturation }, uCon: { value: P.contrast },
       uShadow: { value: new THREE.Color(P.shadowTint) }, uShadowMix: { value: P.shadowMix },
       uLight: { value: new THREE.Color(P.lightTint) }, uLightMix: { value: P.lightMix },
-      uVig: { value: P.vignette }, uLevels: { value: P.levels },
+      uVig: { value: P.vignette }, uLevels: { value: P.levels }, uTilt: { value: 0 },
       uFocus: { value: C.CAMERA_DIST }, uSharp: { value: P.focusSharp }, uRange: { value: P.focusRange }, uBlur: { value: P.blur },
       ...SLAB, uCapOn: { value: 0 }, uCutY: CUT_Y, uCamPos: { value: new THREE.Vector3() }, uInvVP: { value: new THREE.Matrix4() },
       uFogN: { value: 20 }, uFogF: { value: 50 },
@@ -5923,7 +5927,7 @@ function makePost() {
       uniform sampler2D tColor, tDepth;
       uniform vec2 uRes; uniform float uNear, uFar, uOutline, uSat, uCon, uShadowMix, uLightMix, uVig, uLevels;
       uniform vec3 uShadow, uLight, uRayColor;
-      uniform vec2 uRayDir; uniform float uRays, uTime, uFocus, uSharp, uRange, uBlur;
+      uniform vec2 uRayDir; uniform float uRays, uTime, uFocus, uSharp, uRange, uBlur, uTilt;
       uniform float uCapOn, uCutY; uniform vec3 uCamPos; uniform mat4 uInvVP;
       uniform float uFogN, uFogF;
       ${CAP_GRAIN_GLSL}
@@ -5938,6 +5942,8 @@ function makePost() {
         vec2 px = 1.0 / uRes; float d = depthAt(vUv), edge = 0.0;
         // 미니어처 흐림: 플레이어(초점)에서 앞뒤로 멀수록 둘레 점 12개를 섞어 흐리게
         float coc = smoothstep(0.0, uRange, abs(d - uFocus) - uSharp) * (uCapOn < 0.5 && texture2D(tDepth, vUv).x > 0.9999 ? 0.0 : 1.0);   // 하늘은 흐리지 않아요 (별·구름이 또렷하게)
+        // 1인칭·뒤에서: 화면 위·아래 끝도 살짝 흐려서 3인칭의 미니어처 느낌을 내요 (하늘은 빼요)
+        if (uTilt > 0.0 && texture2D(tDepth, vUv).x < 0.9999) coc = max(coc, smoothstep(0.55, 1.0, abs(vUv.y - 0.5) * 2.0) * uTilt);
         vec3 c = texture2D(tColor, vUv).rgb;
         if (coc > 0.02) {
           vec3 sum = c; float n = 1.0;
@@ -6734,6 +6740,10 @@ function updateSky(dt) {
   R3.sun.intensity *= 1 - k2;
   R3.hemi.color.lerp(S.clight, k2); R3.hemi.groundColor.lerp(_c2.set('#2a2630'), k2);
   R3.hemi.intensity += (L.sky - R3.hemi.intensity) * k2;
+  if (aimView()) {   // 1인칭·뒤에서: 눈높이에서는 잎의 그늘진 쪽이 보여서 어두워 보여요. 땅 위 빛을 조금 더 줘서 3인칭과 비슷한 밝기로 맞춰요
+    const w = 1 - k2;
+    R3.hemi.intensity *= 1 + (C.FP.light.sky - 1) * w; R3.sun.intensity *= 1 + (C.FP.light.sun - 1) * w;
+  }
   // 안개 거리는 카메라에서 재요: 3인칭은 땅속 안개 거리에 카메라 거리를 더하고, 1인칭은 눈이 곧 카메라예요
   const close = aimView(), cd = cam.fp ? 0 : close ? C.BACK.dist : C.CAMERA_DIST;
   let fn = close ? C.FP.fogNear : C.FOG_NEAR, ff = close ? C.FP.fogFar : C.FOG_FAR;
@@ -7009,6 +7019,7 @@ function draw(now) {
     // 흐림: 3인칭은 플레이어 둘레만 또렷한 미니어처, 1인칭은 가까운 곳이 또렷하고 먼 곳이 흐려요
     pu.uSharp.value = close ? C.FP.focusSharp : C.POST.focusSharp; pu.uRange.value = close ? C.FP.focusRange : C.POST.focusRange;
     pu.uBlur.value = close ? C.FP.blur : C.POST.blur;
+    pu.uSat.value = close ? C.FP.saturation : C.POST.saturation; pu.uVig.value = close ? C.FP.vignette : C.POST.vignette; pu.uTilt.value = close ? C.FP.tilt : 0;
     R3.objSig = null; R3.grassKey = null; R3.cutY = null;   // 땅속 창(3인칭만)이 바뀌니 물건과 풀도 다시 놓아요
   }
 
