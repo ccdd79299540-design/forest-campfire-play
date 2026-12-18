@@ -159,6 +159,23 @@ button { font-family: inherit; cursor: pointer; }
 .cl:empty { display: none; }
 #actionBtn.lbl .ci, #jumpBtn.lbl .ci { margin-top: -2px; margin-bottom: 2px; }
 
+/* 버튼 배치 바꾸기: 버튼마다 점선 테두리, 고른 버튼은 노란 테두리. 위쪽에 크기 막대와 완료 버튼 */
+#hud.layout #joyBase, #hud.layout #actionBtn, #hud.layout #jumpBtn, #hud.layout #digBtn,
+#hud.layout #runBtn, #hud.layout #bagBtn, #hud.layout #equipBtn { pointer-events: auto; outline: 2px dashed rgba(255,255,255,.8); outline-offset: 3px; cursor: move; touch-action: none; }
+#hud.layout .sel { outline: 3px solid #ffcf7a !important; }
+#hud.layout #quick, #hud.layout #viewBtn, #hud.layout #musicBtn { opacity: .35; }
+#layoutBar {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); z-index: 30;
+  width: min(340px, calc(100% - 20px)); display: none; flex-direction: column; gap: 8px;
+  background: rgba(20,30,18,.9); border: 2px solid #6c8f4e; border-radius: 12px; padding: 10px 12px; color: #fff; font-size: 13px; text-align: center;
+}
+#layoutBar.on { display: flex; }
+#layoutBar .row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#layoutBar input { flex: 1; min-width: 0; }
+#layoutWhich { min-width: 58px; font-weight: bold; color: #ffcf7a; }
+#layoutPct { min-width: 40px; }
+#layoutBar .btn { margin: 0; flex: 1; padding: 8px 0; font-size: 15px; }
+
 /* ---------- 시작 / 가방 / 결과 화면 ---------- */
 .screen {
   position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
@@ -273,6 +290,13 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   <button id="actionBtn" aria-label="행동"></button>
   <div id="quick"></div>
 </div>
+
+<!-- 버튼 배치 바꾸기: 버튼을 끌어서 옮기고, 눌러서 고른 뒤 크기를 바꿔요 -->
+<div id="layoutBar">
+  <p>버튼을 <b>끌어서 옮기고</b>, 눌러서 고른 뒤 아래 막대로 <b>크기</b>를 바꿔요</p>
+  <div class="row"><span id="layoutWhich">모든 버튼</span><input type="range" id="layoutSize"><span id="layoutPct">100%</span></div>
+  <div class="row"><button class="btn sub" id="layoutReset">처음대로</button><button class="btn" id="layoutDone">완료</button></div>
+</div>
 <div id="toast"></div>
 <div id="hurtFlash"></div>
 <div id="frost"></div>
@@ -305,6 +329,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <div id="bagItems"></div>
     <h2>만들기</h2>
     <div id="bagRecipes"></div>
+    <button class="btn sub" id="layoutBtn">버튼 위치·크기 바꾸기</button>
     <button class="btn sub" id="closeBagBtn">닫기</button>
   </div>
 </div>
@@ -908,7 +933,13 @@ const CONFIG = {
   // 기타
   SAVE_INTERVAL: 5,          // 자동 저장 간격 (초)
   TOAST_TIME: 1.6,           // 안내 문구가 보이는 시간 (초)
-  JOYSTICK_RADIUS: 50,       // 조이스틱이 움직이는 반경 (픽셀)
+  JOYSTICK_RADIUS: 50,       // 조이스틱이 움직이는 반경 (픽셀, 조이스틱 크기를 바꾸면 같이 커지고 작아져요)
+  // 조작 버튼 배치 바꾸기 (가방 창 아래 '버튼 배치' 버튼): 끌어서 옮기고, 고른 버튼 크기를 바꿔요. 이 기기에 따로 기억해요
+  CONTROLS: {
+    key: 'forest-campfire-controls',   // 기억해 두는 자리 이름 (게임 저장과 따로라서 새로 시작해도 그대로예요)
+    sizeMin: 0.6, sizeMax: 1.8, sizeStep: 0.05,   // 크기: 처음 크기의 60% ~ 180%
+    edge: 0.04,              // 버튼 가운데가 화면 끝에서 이만큼(화면 크기에 대한 비율) 안쪽에만 놓여요
+  },
 };
 
 // =====================================================================
@@ -2230,7 +2261,7 @@ let camBack = false;
 let moveYawHold = null;
 // 보는 쪽으로 몸을 돌리는 시점인지 (1인칭, 뒤에서): 끌어서 둘러보고, 바라보는 쪽 대상을 먼저 골라요
 function aimView() { return cam.fp || camBack; }
-let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'result'
+let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'layout'(버튼 배치 바꾸기) | 'result'
 let G = null;         // 지금 플레이 중인 게임의 모든 데이터
 
 function emptyBag() { return Array(C.BAG_SLOTS).fill(null); }   // 36칸짜리 빈 가방
@@ -3877,7 +3908,7 @@ function playBar(t) {
 function tickMusic() {
   const ctx = music.ctx;
   if (!ctx || ctx.state !== 'running') return;
-  const playing = music.on && (mode === 'play' || mode === 'bag' || mode === 'chest');
+  const playing = music.on && (mode === 'play' || mode === 'bag' || mode === 'chest' || mode === 'layout');
   const target = playing ? C.MUSIC.volume : 0;
   if (target !== music.target) {   // 켜야 할지 꺼야 할지가 바뀌면 천천히 맞춰요
     const g = music.master.gain, now = ctx.currentTime;
@@ -6960,7 +6991,14 @@ function renderEquip() {
 }
 function toggleEquip() {
   if (mode !== 'play') return;
-  if (equipPop.classList.toggle('on')) renderEquip();
+  if (equipPop.classList.toggle('on')) { renderEquip(); placeEquipPop(); }
+}
+// 장비 목록은 장비 버튼 옆에 열려요 (버튼이 화면 오른쪽이면 왼쪽에, 왼쪽이면 오른쪽에)
+function placeEquipPop() {
+  const r = equipBtn.getBoundingClientRect(), st = equipPop.style;
+  st.bottom = Math.max(4, innerHeight - r.bottom) + 'px'; st.top = 'auto';
+  if (r.left + r.width / 2 > innerWidth / 2) { st.right = (innerWidth - r.left + 6) + 'px'; st.left = 'auto'; }
+  else { st.left = (r.right + 6) + 'px'; st.right = 'auto'; }
 }
 // 키보드 T: 가진 도구를 차례로 손에 들어요 (마지막 다음은 빈손)
 function cycleHand() {
@@ -7162,6 +7200,89 @@ function setupControlIcons() {
   }
 }
 setupControlIcons();
+// =====================================================================
+//  조작 버튼 배치 바꾸기 (CONFIG.CONTROLS)
+//   버튼마다 { x, y: 가운데 자리(화면 너비·높이에 대한 비율), s: 크기 배율 }을 기억해요
+//   x, y가 없으면 css에 적힌 처음 자리 그대로예요. 화면 크기가 바뀌어도 비율이라 비슷한 자리에 있어요
+// =====================================================================
+const CTL_IDS = ['joyBase', 'actionBtn', 'jumpBtn', 'digBtn', 'runBtn', 'bagBtn', 'equipBtn'];
+const CTL_NAMES = { joyBase: '방향키', actionBtn: '행동', jumpBtn: '점프', digBtn: '파기', runBtn: '달리기', bagBtn: '가방', equipBtn: '장비' };
+let ctlLayout = {};
+try { ctlLayout = JSON.parse(localStorage.getItem(C.CONTROLS.key)) || {}; } catch (e) { ctlLayout = {}; }
+const ctlScale = id => (ctlLayout[id] && ctlLayout[id].s) || 1;
+const joyOnRight = () => !!(ctlLayout.joyBase && ctlLayout.joyBase.x > 0.5);   // 방향키를 오른쪽에 두면 오른쪽 절반을 눌러 움직여요
+function applyCtl(id) {
+  const st = $(id).style, L = ctlLayout[id] || {}, s = L.s || 1;
+  if (L.x != null) {
+    st.left = (L.x * innerWidth) + 'px'; st.top = (L.y * innerHeight) + 'px'; st.right = st.bottom = 'auto';
+    st.transform = `translate(-50%, -50%) scale(${s})`;
+  } else { st.left = st.top = st.right = st.bottom = ''; st.transform = s !== 1 ? `scale(${s})` : ''; }
+}
+function applyAllCtl() { CTL_IDS.forEach(applyCtl); }
+function saveCtl() { try { localStorage.setItem(C.CONTROLS.key, JSON.stringify(ctlLayout)); } catch (e) { /* 저장이 막힌 브라우저 */ } }
+applyAllCtl();
+window.addEventListener('resize', applyAllCtl);
+
+let ctlSel = null, ctlDrag = null;
+const layoutSize = $('layoutSize');
+layoutSize.min = C.CONTROLS.sizeMin; layoutSize.max = C.CONTROLS.sizeMax; layoutSize.step = C.CONTROLS.sizeStep;
+function startLayout() {
+  if (mode !== 'play') return;
+  mode = 'layout';
+  keyAction = touchAction = keyDig = touchDig = touchJump = false;
+  for (const k in keys) keys[k] = false;
+  endJoystick(); endCamDrag();
+  equipPop.classList.remove('on');
+  ctlSel = null; ctlDrag = null;
+  $('hud').classList.add('layout'); $('layoutBar').classList.add('on');
+  showCtlSel();
+}
+function endLayout() {
+  if (mode !== 'layout') return;
+  mode = 'play'; ctlDrag = null;
+  $('hud').classList.remove('layout'); $('layoutBar').classList.remove('on');
+  CTL_IDS.forEach(id => $(id).classList.remove('sel'));
+  saveCtl();
+}
+// 고른 버튼 표시와 크기 막대 (아무것도 안 골랐으면 모든 버튼 크기를 한꺼번에 바꿔요)
+function showCtlSel() {
+  CTL_IDS.forEach(id => $(id).classList.toggle('sel', id === ctlSel));
+  const all = CTL_IDS.map(ctlScale), most = all.sort((a, b) => all.filter(v => v === b).length - all.filter(v => v === a).length)[0];
+  const s = ctlSel ? ctlScale(ctlSel) : most;   // 아무것도 안 골랐으면 가장 많은 버튼의 크기를 보여 줘요
+  $('layoutWhich').textContent = ctlSel ? CTL_NAMES[ctlSel] : '모든 버튼';
+  layoutSize.value = s; $('layoutPct').textContent = Math.round(s * 100) + '%';
+}
+layoutSize.addEventListener('input', () => {
+  const s = +layoutSize.value;
+  for (const id of ctlSel ? [ctlSel] : CTL_IDS) { (ctlLayout[id] = ctlLayout[id] || {}).s = s; applyCtl(id); }
+  $('layoutPct').textContent = Math.round(s * 100) + '%';
+});
+$('layoutReset').addEventListener('click', () => { ctlLayout = {}; applyAllCtl(); ctlSel = null; showCtlSel(); saveCtl(); toast('버튼을 처음 자리와 크기로 되돌렸어요'); });
+$('layoutDone').addEventListener('click', endLayout);
+$('layoutBtn').addEventListener('click', () => { closeBag(); startLayout(); });
+// 배치 바꾸는 동안에는 버튼을 눌러도 원래 일(행동·점프…)을 하지 않고 끌려요 (이벤트를 맨 먼저 가로채요)
+window.addEventListener('pointerdown', e => {
+  if (mode !== 'layout' || e.target.closest('#layoutBar')) return;
+  e.stopPropagation(); e.preventDefault();
+  const el = e.target.closest(CTL_IDS.map(i => '#' + i).join(','));
+  ctlSel = el ? el.id : null; showCtlSel();
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  ctlDrag = { id: el.id, pid: e.pointerId, dx: r.left + r.width / 2 - e.clientX, dy: r.top + r.height / 2 - e.clientY };
+}, true);
+window.addEventListener('pointermove', e => {
+  if (mode !== 'layout' || !ctlDrag || e.pointerId !== ctlDrag.pid) return;
+  e.stopPropagation();
+  const E = C.CONTROLS.edge, L = ctlLayout[ctlDrag.id] = ctlLayout[ctlDrag.id] || {};
+  L.x = clamp((e.clientX + ctlDrag.dx) / innerWidth, E, 1 - E);
+  L.y = clamp((e.clientY + ctlDrag.dy) / innerHeight, E, 1 - E);
+  applyCtl(ctlDrag.id);
+}, true);
+const endCtlDrag = e => { if (ctlDrag && e.pointerId === ctlDrag.pid) { ctlDrag = null; saveCtl(); } };
+window.addEventListener('pointerup', endCtlDrag, true);
+window.addEventListener('pointercancel', endCtlDrag, true);
+window.addEventListener('click', e => { if (mode === 'layout' && !e.target.closest('#layoutBar')) { e.stopPropagation(); e.preventDefault(); } }, true);
+
 function setCtlLabel(btn, text) {
   const l = btn.querySelector('.cl');
   if (l.textContent !== text) { l.textContent = text; btn.classList.toggle('lbl', !!text); }
@@ -7340,6 +7461,7 @@ window.addEventListener('keydown', e => {
   if (mode === 'result' && (k === 'enter' || k === ' ')) { respawn(); return; }
   if (mode === 'bag' && (k === 'i' || k === 'b' || k === 'tab' || k === 'escape')) { closeBag(); return; }
   if (mode === 'chest' && (k === 'i' || k === 'b' || k === 'tab' || k === 'escape' || k === 'e')) { closeChest(); return; }
+  if (mode === 'layout' && (k === 'escape' || k === 'enter')) { endLayout(); return; }   // 버튼 배치 끝내기
   if (mode !== 'play') return;
 
   keys[k] = true;
@@ -7375,7 +7497,7 @@ function turnCamera(dYaw, dPitch) {
 }
 function endCamDrag() { camDrag.id = null; }
 canvas.addEventListener('pointerdown', e => {
-  if (mode !== 'play' || camDrag.id !== null || e.clientX <= W * 0.55) return;
+  if (mode !== 'play' || camDrag.id !== null || inJoyZone(e.clientX)) return;
   camDrag.id = e.pointerId; camDrag.x = e.clientX; camDrag.y = e.clientY;
   canvas.setPointerCapture(e.pointerId);
 });
@@ -7389,29 +7511,31 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => { if (e.pointerId === camDrag.id) endCamDrag(); });
 canvas.addEventListener('pointercancel', e => { if (e.pointerId === camDrag.id) endCamDrag(); });
 
-// 조이스틱: 화면 왼쪽 아무 곳이나 눌러서 끌면 이동
+// 조이스틱: 화면 왼쪽(방향키를 오른쪽에 옮겼으면 오른쪽) 아무 곳이나 눌러서 끌면 이동
+//  누른 자리로 조이스틱이 옮겨 오고, 손을 떼면 정해 둔 자리(ui.js applyCtl)로 돌아가요. 크기를 바꿨으면 움직이는 반경도 같이 바뀌어요
 const joyBase = $('joyBase'), joyKnob = $('joyKnob');
+const inJoyZone = x => joyOnRight() ? x >= W * 0.45 : x <= W * 0.55;
 canvas.addEventListener('pointerdown', e => {
-  if (mode !== 'play' || joy.id !== null || e.clientX > W * 0.55) return;
+  if (mode !== 'play' || joy.id !== null || !inJoyZone(e.clientX)) return;
   joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
   canvas.setPointerCapture(e.pointerId);
-  joyBase.style.left = (e.clientX - 55) + 'px';
-  joyBase.style.top = (e.clientY - 55) + 'px';
-  joyBase.style.bottom = 'auto';
+  const st = joyBase.style;
+  st.left = e.clientX + 'px'; st.top = e.clientY + 'px'; st.right = st.bottom = 'auto';
+  st.transform = `translate(-50%, -50%) scale(${ctlScale('joyBase')})`;
   joyKnob.style.transform = '';
 });
 canvas.addEventListener('pointermove', e => {
   if (e.pointerId !== joy.id) return;
   let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
-  const len = Math.hypot(dx, dy), max = C.JOYSTICK_RADIUS;
+  const s = ctlScale('joyBase'), len = Math.hypot(dx, dy), max = C.JOYSTICK_RADIUS * s;
   if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyKnob.style.transform = `translate(${dx / s}px, ${dy / s}px)`;   // 조이스틱이 s배로 커져 있어서 안쪽 이동은 s로 나눠요
   joy.x = dx / max; joy.y = dy / max;
   if (Math.hypot(joy.x, joy.y) < 0.15) joy.x = joy.y = 0; // 살짝 건드린 건 무시
 });
 function endJoystick() {
   joy.id = null; joy.x = joy.y = 0;
-  joyBase.style.left = ''; joyBase.style.top = ''; joyBase.style.bottom = '';
+  applyCtl('joyBase');
   joyKnob.style.transform = '';
 }
 canvas.addEventListener('pointerup', e => { if (e.pointerId === joy.id) endJoystick(); });
