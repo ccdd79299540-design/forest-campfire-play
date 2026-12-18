@@ -1023,7 +1023,9 @@ const CONFIG = {
   PILE: { rise: 0.4, r: 0.75, spread: 0.2 },
   // 양동이로 바닥에 뿌린 물·용암 웅덩이: 크기는 흙·돌 더미(PILE)가 땅에 닿은 넓이와 같고, 땅에 스며들지 않고 그대로 남아요
   //  max = 맵에 남길 수 있는 웅덩이 수(넘으면 오래된 것부터 사라져요), ahead = 바라보는 쪽으로 이만큼 떨어진 자리에 뿌려요(칸), reach = 푸는 거리(칸), lift = 땅에서 뜨는 높이, wobble = 가장자리 울퉁불퉁한 정도
-  POOL: { max: 60, ahead: 0.9, reach: 2.2, lift: { w: 0.05, l: 0.08 }, wobble: 0.09 },
+  POOL: { max: 60, ahead: 0.9, reach: 2.2, lift: { w: 0.05, l: 0.08 }, wobble: 0.09,
+    water: { scale: 0.72, dome: 0.22 } },   // 물 웅덩이: scale = 흙·돌 더미 넓이의 몇 배로 좁게, dome = 가운데가 땅에서 이만큼 볼록 솟아 깊어 보여요 (칸)
+ 
   DIG_START: 0.35,           // 첫 번에 파이는 크기 (다 팠을 때의 몇 배). 칠수록 다 판 크기까지 커져요
   // 가방
   BAG_SLOTS: 36,                 // 가방 칸 수
@@ -3021,13 +3023,13 @@ function pitField(x, y) { return lavaZone(x, y) ? 9 : (TR.pit - smoothNoise(x, y
 function lavaAt(x, y, z) { return (z < TR.lavaLevel && lavaZone(x, y)) || poolAt(x, y, z) === 'l'; }
 // ---------- 양동이로 뿌린 물·용암 웅덩이 (G.pools: { k: 'w'|'l', x, y, z(땅 높이), ang(긴 쪽 방향), s(모양 씨앗) }) ----------
 //  크기는 흙·돌 더미가 땅에 닿은 넓이(CONFIG.PILE)와 같아요. 가장자리는 둥글게 울퉁불퉁해요
-function poolAxes() {
-  const P = C.PILE, hw = P.rise < P.r ? Math.sqrt(P.r * P.r - (P.r - P.rise) * (P.r - P.rise)) : P.r;
-  return [hw + P.spread, hw];   // [긴 쪽 반지름, 짧은 쪽 반지름]
+function poolAxes(k) {
+  const P = C.PILE, hw = P.rise < P.r ? Math.sqrt(P.r * P.r - (P.r - P.rise) * (P.r - P.rise)) : P.r, s = k === 'w' ? C.POOL.water.scale : 1;   // 물 웅덩이는 더 좁게
+  return [(hw + P.spread) * s, hw * s];   // [긴 쪽 반지름, 짧은 쪽 반지름]
 }
 function poolWob(q, th) { return 1 + C.POOL.wobble * Math.sin(3 * th + q.s * 6.28) + C.POOL.wobble * 0.55 * Math.sin(5 * th + q.s * 17); }
 function poolInside(q, x, y) {
-  const [a, b] = poolAxes(), dx = x - q.x, dy = y - q.y, ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+  const [a, b] = poolAxes(q.k), dx = x - q.x, dy = y - q.y, ca = Math.cos(q.ang), sa = Math.sin(q.ang);
   const u = (dx * ca + dy * sa) / a, v = (-dx * sa + dy * ca) / b;
   return Math.hypot(u, v) < poolWob(q, Math.atan2(v, u));
 }
@@ -4412,7 +4414,7 @@ function useBucket(id, slot) {
     return;
   }
   // 뿌리기: 바라보는 쪽 조금 앞 땅에 (흙·돌 더미와 같은 크기, 방향은 무작위로 조금 돌려서 모양이 다 달라요)
-  const [fx, fy] = facing(), [a] = poolAxes(), d = a + C.POOL.ahead, x = p.x + fx * d, y = p.y + fy * d;
+  const [fx, fy] = facing(), [a] = poolAxes(k), d = a + C.POOL.ahead, x = p.x + fx * d, y = p.y + fy * d;
   const gz = groundBelow(x, y, p.z + 1.0), t = tileAt(Math.floor(x), Math.floor(y));
   if (p.inWater || ((t === 'W' || t === '~') && p.z > -3) || Math.abs(gz - p.z) > 1.2 || solidAt(x, y, gz + 0.4)) { toast('여기에는 뿌릴 수 없어요 (평평한 땅 앞에서 눌러 보세요)'); return; }
   G.pools.push({ k, x, y, z: gz, ang: Math.random() * Math.PI, s: Math.random() });
@@ -5566,13 +5568,14 @@ function buildPools() {
   R3.poolKey = key;
   if (!R3.poolGroup) { R3.poolGroup = new THREE.Group(); R3.scene.add(R3.poolGroup); }
   for (const m of [...R3.poolGroup.children]) { R3.poolGroup.remove(m); m.geometry.dispose(); }
-  const SEG = 24, RINGS = [0, 0.45, 0.8, 1], [a, b] = poolAxes();
+  const SEG = 24, RINGS = [0, 0.45, 0.8, 1];
   for (const q of G.pools) {
+    const [a, b] = poolAxes(q.k);
     const pos = [], shore = [], idx = [], lift = C.POOL.lift[q.k], ca = Math.cos(q.ang), sa = Math.sin(q.ang);
     for (let r = 0; r < RINGS.length; r++) for (let s = 0; s < (r ? SEG : 1); s++) {
       const th = s / SEG * Math.PI * 2, w = RINGS[r] * poolWob(q, th), u = a * w * Math.cos(th), v = b * w * Math.sin(th);
       const x = q.x + u * ca - v * sa, y = q.y + u * sa + v * ca;
-      const hz = groundBelow(x, y, q.z + 1.2) + (r === RINGS.length - 1 ? lift * 0.3 : lift);
+      const hz = groundBelow(x, y, q.z + 1.2) + (r === RINGS.length - 1 ? lift * 0.3 : lift) + (q.k === 'w' ? C.POOL.water.dome * (1 - RINGS[r] * RINGS[r]) : 0);   // 물은 가운데가 볼록 솟아 깊어 보여요
       pos.push(x, hz, y); shore.push(RINGS[r]);
     }
     const at = (r, s) => r ? 1 + (r - 1) * SEG + (s % SEG) : 0;
@@ -5580,7 +5583,7 @@ function buildPools() {
     for (let r = 1; r < RINGS.length - 1; r++) for (let s = 0; s < SEG; s++) idx.push(at(r, s), at(r, s + 1), at(r + 1, s), at(r, s + 1), at(r + 1, s + 1), at(r + 1, s));
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('shore', new THREE.Float32BufferAttribute(q.k === 'w' ? shore.map(v => v * 0.3) : shore.map(() => 0), 1));
+    g.setAttribute('shore', new THREE.Float32BufferAttribute(shore.map(() => 0), 1));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));   // 늘 위쪽을 봐요 (물은 빛을 받아요)
     g.setIndex(idx);
     const mesh = new THREE.Mesh(g, q.k === 'w' ? R3.waterMat : R3.lavaMat);
