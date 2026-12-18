@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 20:41</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:29</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -628,12 +628,12 @@ const CONFIG = {
   // 마무리 색 보정: 3D 그림을 다 그린 뒤 화면 전체에 한 번 더 입히는 효과
   POST: {
     outline: 0.2,            // 물건 테두리를 어둡게 하는 정도 (0 = 끔)
-    saturation: 0.92,        // 채도 (1 = 그대로, 작을수록 차분한 자연색)
+    saturation: 0.86,        // 채도 (1 = 그대로, 작을수록 차분한 자연색)
     contrast: 1.1,           // 대비 (1 = 그대로)
-    shadowTint: '#3e3a5a',   // 어두운 곳에 섞는 색 (살짝 보랏빛 그늘)
-    shadowMix: 0.16,         // 그늘 색을 섞는 정도
+    shadowTint: '#2a3868',   // 어두운 곳에 섞는 색 (차가운 남색 그늘)
+    shadowMix: 0.3,          // 그늘 색을 섞는 정도
     lightTint: '#ffd08a',    // 밝은 곳에 섞는 색 (따뜻한 햇빛)
-    lightMix: 0.2,           // 햇빛 색을 섞는 정도
+    lightMix: 0.26,          // 햇빛 색을 섞는 정도
     // 미니어처 흐림: 플레이어 둘레만 또렷하고, 카메라 가까운 것(앞 나무)과 먼 곳은 흐려져요
     focusSharp: 3.5,         // 플레이어 거리에서 앞뒤로 이만큼(칸)은 또렷해요
     focusRange: 7,           // 또렷한 곳에서 이만큼(칸) 멀어지면 가장 흐려요
@@ -649,9 +649,10 @@ const CONFIG = {
   DAWN_START: 1110,          // 새벽 시작 (1200이 되면 다음 날 아침)
   START_TIME: 40,            // 새 게임은 아침 이 시각에 시작해요
   // 하늘빛: 해(sun)·하늘빛(sky, ground)·안개(fog) 색과 세기. 시간과 날씨에 따라 이 사이를 부드럽게 오가요
+  SUN_LOW: 3.4, SUN_SWING: 3.8,   // 해 높이(수평 9칸 기준): 아침·저녁 3.4+0 ~ 한낮 3.4+3.8. 낮게 걸려서 그림자가 길어요 (예전: 8 + 8)
   SKY: {
     //  zenith = 머리 위 하늘 색 (하늘 아래쪽 지평선은 안개 색 fog와 같아서 먼 땅이 하늘에 자연스럽게 녹아요)
-    day:   { sun: '#ffd9a0', sunI: 2.6,  sky: '#fff0d0', ground: '#5a4a6a', skyI: 1.3,  fog: '#c8bcd8', zenith: '#7ea4d4' },
+    day:   { sun: '#ffc882', sunI: 2.9,  sky: '#c4d0ec', ground: '#4a4a6e', skyI: 1.4,   fog: '#c8bcd8', zenith: '#7ea4d4' },
     dusk:  { sun: '#ff8a50', sunI: 1.6,  sky: '#ffb890', ground: '#4a3050', skyI: 0.9,  fog: '#d8988a', zenith: '#5a5c9e' },
     night: { sun: '#7a90d0', sunI: 0.85, sky: '#5a6aa0', ground: '#26264a', skyI: 1.0,  fog: '#1a1e34', zenith: '#070a18' },
     rain:  { sun: '#c8ccd8', sunI: 0.9,  sky: '#b8c0d0', ground: '#3a3a48', skyI: 0.9,  fog: '#8a8e9c', zenith: '#6c7282' },
@@ -7063,7 +7064,7 @@ function sunDirection() {
   if (day) { const s = t >= C.DAWN_START ? t - C.DAWN_START : t + (C.DAY_LENGTH - C.DAWN_START); f = s / (C.NIGHT_START + C.DAY_LENGTH - C.DAWN_START); }
   else f = (t - C.NIGHT_START) / (C.DAWN_START - C.NIGHT_START);
   const a = (f - 0.5) * 2 * Math.PI / 3, cs = Math.cos(a), sn = Math.sin(a);
-  const height = 8 + 8 * Math.cos(a);   // 한가운데일 때 가장 높이
+  const height = C.SUN_LOW + C.SUN_SWING * Math.cos(a);   // 한가운데일 때 가장 높이 (낮을수록 그림자가 길어요)
   return { x: (baseX * cs - baseZ * sn) * 9, y: height, z: (baseX * sn + baseZ * cs) * 9 };
 }
 
