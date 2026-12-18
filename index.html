@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:06</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:36</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -5719,57 +5719,70 @@ const tube = (rt, rb, h, seg = 7) => new THREE.CylinderGeometry(rt, rb, h, seg);
 const ball = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
 function pivotAt(parent, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; }
 
-// 주인공: 실제 사람 비율(키 약 1.12, 머리가 작고 다리가 길어요), 올리브색 외투 + 빨간 목도리 + 등에 멘 배낭과 담요
+// 주인공: 실제 사람 비율(키 약 1.12) — 두건 달린 회녹색 망토, 검은 줄무늬가 있는 흰 가면, 갈색 튜닉과 허리띠(주머니 둘),
+//   붕대 감은 팔, 천을 감은 장화를 신은 방랑자. 사진 속 캐릭터의 분위기를 3D 도형으로 다시 만든 모습이에요.
 //   팔다리는 "위쪽 관절(엉덩이·어깨)"과 "가운데 관절(무릎·팔꿈치)" 두 마디라서 걸을 때 무릎이 굽어요
-const SHIRT = '#e4dfd0', COAT_SHIRT = '#a8743e';   // 흰 티셔츠 (가죽 옷을 가지면 가죽색)
-const PANTS = '#5a6038', BOOT = '#3a2a1e', SKIN = '#e0b48c', HAIR = '#241810';
+const SHIRT = '#6e4c30', COAT_SHIRT = '#8a5a34';   // 갈색 튜닉 (가죽 옷을 가지면 더 밝은 가죽색)
+const PANTS = '#44301f', BOOT = '#2c1f16', SKIN = '#d8b08c', HAIR = '#241810';
+const CLOAK = '#4a5a4c', CLOAK_DK = '#38463a', MASK = '#ece8dc', WRAP = '#d8d0b8', LEATHER = '#5a3c24';
 function makePlayerModel() {
   const g = new THREE.Group(), parts = {};
   const coat = [];                                  // 옷 색이 바뀌는 조각들
-  // 다리: 엉덩이 축 → 허벅지 → 무릎 축 → 정강이 → 장화
+  // 다리: 엉덩이 축 → 허벅지 → 무릎 축 → 정강이 → 천을 감은 장화
   parts.legs = [-1, 1].map(s => {
     const hip = pivotAt(g, s * 0.072, 0.53, 0);
     part(hip, tube(0.066, 0.054, 0.27), PANTS, 0, -0.135, 0);
     const knee = pivotAt(hip, 0, -0.27, 0);
     part(knee, ball(0.054, 6, 4), PANTS, 0, 0, 0);
     part(knee, tube(0.052, 0.044, 0.22), PANTS, 0, -0.11, 0);
-    part(knee, tube(0.05, 0.056, 0.08), BOOT, 0, -0.215, 0);          // 장화 목
-    part(knee, ball(0.06, 7, 5), BOOT, 0, -0.245, 0.025, 1, 0.55, 1.45);   // 장화 앞코
+    part(knee, tube(0.056, 0.058, 0.13), BOOT, 0, -0.17, 0);                       // 장화 목
+    part(knee, tube(0.06, 0.06, 0.018), WRAP, 0, -0.14, 0);                        // 정강이에 감은 천
+    part(knee, tube(0.06, 0.06, 0.018), WRAP, 0, -0.18, 0);
+    part(knee, ball(0.062, 7, 5), BOOT, 0, -0.245, 0.028, 1, 0.55, 1.5);           // 장화 앞코
     hip.userData.knee = knee;
     return hip;
   });
   part(g, ball(0.115, 8, 5), PANTS, 0, 0.54, 0, 1.12, 0.6, 0.78);       // 엉덩이
-  // 몸통: 아래가 살짝 넓은 외투, 가슴 쪽은 둥글게
+  // 몸통: 갈색 튜닉
   const body = new THREE.Group(); body.position.y = 0.53; g.add(body); parts.torso = body;
-  parts.body = part(body, tube(0.15, 0.142, 0.3, 8), SHIRT, 0, 0.15, 0, 1, 1, 0.72); coat.push(parts.body);
-  coat.push(part(body, tube(0.155, 0.158, 0.06, 8), SHIRT, 0, 0.02, 0, 1, 1, 0.76));   // 외투 밑단
-  coat.push(part(body, ball(0.15, 8, 5), SHIRT, 0, 0.29, 0, 1, 0.45, 0.72));          // 어깨 둥근 부분
-  part(body, new THREE.BoxGeometry(0.03, 0.2, 0.012), '#3c4a2a', -0.075, 0.19, 0.1);  // 배낭 멜빵
-  part(body, new THREE.BoxGeometry(0.03, 0.2, 0.012), '#3c4a2a', 0.075, 0.19, 0.1);
-  // 팔: 어깨 축 → 윗팔 → 팔꿈치 축 → 아랫팔 → 손
+  parts.body = part(body, tube(0.145, 0.138, 0.3, 8), SHIRT, 0, 0.15, 0, 1, 1, 0.72); coat.push(parts.body);
+  coat.push(part(body, tube(0.15, 0.152, 0.07, 8), SHIRT, 0.0, 0.0, 0, 1, 1, 0.76));   // 튜닉 밑단
+  // 허리띠 + 버클 + 주머니 둘
+  part(body, tube(0.152, 0.152, 0.035, 9), LEATHER, 0, 0.05, 0, 1, 1, 0.76);
+  part(body, new THREE.BoxGeometry(0.05, 0.04, 0.012), '#c8c0a8', 0, 0.05, 0.116);        // 버클
+  part(body, new THREE.BoxGeometry(0.075, 0.07, 0.05), LEATHER, -0.125, 0.0, 0.07);       // 주머니
+  part(body, new THREE.BoxGeometry(0.075, 0.07, 0.05), LEATHER, 0.125, 0.0, 0.07);
+  // 망토: 어깨를 덮는 어깨받이 + 등 뒤로 길게 늘어진 천 (끝은 찢어진 모양)
+  const cloak = [];
+  cloak.push(part(body, tube(0.17, 0.22, 0.12, 9), CLOAK, 0, 0.27, -0.01, 1.05, 1, 0.9));   // 어깨받이
+  cloak.push(part(body, new THREE.BoxGeometry(0.3, 0.5, 0.03), CLOAK, 0, 0.0, -0.13));        // 등 뒤 천
+  cloak.push(part(body, new THREE.BoxGeometry(0.34, 0.2, 0.03), CLOAK_DK, 0, -0.27, -0.14));  // 아랫단
+  for (let k = -2; k <= 2; k++) cloak.push(part(body, new THREE.BoxGeometry(0.05, 0.1 + ((k * 7) & 3) * 0.03, 0.025), CLOAK_DK, k * 0.065, -0.4, -0.145));   // 찢어진 끝
+  parts.cloak = cloak;
+  // 팔: 어깨 축 → 윗팔 → 팔꿈치 축 → 아랫팔 → 손 (한쪽 아랫팔에는 붕대)
   parts.arms = [-1, 1].map(s => {
     const sh = pivotAt(body, s * 0.178, 0.285, 0);
     const up = part(sh, tube(0.05, 0.043, 0.2), SHIRT, 0, -0.1, 0); coat.push(up);
     coat.push(part(sh, ball(0.055, 6, 5), SHIRT, 0, 0, 0));
     const el = pivotAt(sh, 0, -0.2, 0); el.rotation.x = -0.25;   // 팔꿈치는 늘 살짝 굽혀요
-    coat.push(part(el, tube(0.043, 0.038, 0.17), SHIRT, 0, -0.085, 0));
-    part(el, ball(0.036, 6, 4), SKIN, 0, -0.19, 0, 0.9, 1.15, 1);     // 손
+    if (s > 0) { part(el, tube(0.045, 0.04, 0.17), WRAP, 0, -0.085, 0); part(el, tube(0.047, 0.047, 0.02), '#b8b09a', 0, -0.05, 0); }   // 붕대
+    else coat.push(part(el, tube(0.043, 0.038, 0.17), SHIRT, 0, -0.085, 0));
+    part(el, ball(0.04, 6, 4), LEATHER, 0, -0.19, 0, 0.95, 1.15, 1);     // 가죽 장갑
     sh.userData.elbow = el;
     if (s < 0) parts.grip = pivotAt(el, 0, -0.19, 0);   // 오른손: 손에 든 도구를 여기에 붙여요
     return sh;
   });
-  // 머리: 목 → 둥근 머리 → 머리카락 → 눈
+  // 머리: 목 → 두건 속 → 흰 가면(검은 줄무늬 틈) → 두건
   const head = new THREE.Group(); head.position.y = 0.36; body.add(head); parts.head = head;
-  part(head, tube(0.038, 0.042, 0.06, 6), SKIN, 0, 0.0, 0.005);
-  part(head, ball(0.098, 9, 7), SKIN, 0, 0.1, 0.008, 0.94, 1.08, 1);
-  part(head, ball(0.104, 9, 6), HAIR, 0, 0.128, -0.022, 0.97, 0.98, 1);   // 머리카락(뒤통수와 정수리)
-  part(head, ball(0.06, 7, 4), HAIR, 0, 0.18, 0.055, 1.35, 0.5, 0.8);    // 앞머리
-  // 배낭: 둥근 몸통 + 앞주머니 + 위에 말아 묶은 담요
-  part(body, new THREE.CapsuleGeometry(0.1, 0.12, 3, 8), '#4e5a34', 0, 0.14, -0.155, 1.15, 1, 0.62);
-  part(body, new THREE.CapsuleGeometry(0.06, 0.04, 2, 7), '#424c2a', 0, 0.08, -0.215, 1.2, 1, 0.5);
-  const roll = part(body, tube(0.052, 0.052, 0.32, 8), '#8a7a58', 0, 0.3, -0.16); roll.rotation.z = Math.PI / 2;
-  part(body, new THREE.BoxGeometry(0.02, 0.11, 0.11), '#4a3220', -0.08, 0.3, -0.16);   // 담요 끈
-  part(body, new THREE.BoxGeometry(0.02, 0.11, 0.11), '#4a3220', 0.08, 0.3, -0.16);
+  part(head, tube(0.04, 0.045, 0.06, 6), SKIN, 0, 0.0, 0.005);
+  part(head, ball(0.092, 9, 7), '#1a1612', 0, 0.1, 0.0, 0.96, 1.08, 1);                 // 두건 속 어둠
+  part(head, ball(0.088, 9, 7), MASK, 0, 0.1, 0.048, 0.86, 1.12, 0.74);                    // 흰 가면
+  for (const x of [-0.034, 0, 0.034]) part(head, new THREE.BoxGeometry(0.012, 0.085, 0.014), '#1c1c20', x, 0.095, 0.108);   // 가면의 검은 줄무늬
+  const hood = [];
+  hood.push(part(head, ball(0.122, 10, 7), CLOAK, 0, 0.128, -0.062, 1.02, 1.0, 0.84));      // 두건 덩어리
+  const tip = part(head, new THREE.ConeGeometry(0.075, 0.16, 7), CLOAK, 0, 0.25, -0.09); tip.rotation.x = -0.55; hood.push(tip);   // 두건 뾰족한 끝
+  hood.push(part(head, tube(0.13, 0.15, 0.07, 10), CLOAK_DK, 0, 0.0, -0.01, 1.05, 1, 0.95));   // 목둘레 두건 자락
+  parts.hood = hood;
   parts.coat = coat;
   g.userData.parts = parts;
   return g;
