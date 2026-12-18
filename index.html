@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/19 00:34</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/19 00:59</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -5198,6 +5198,19 @@ function groundJ(wx, wy) {
   return WORLD.ground[ty * MAP_W + tx];
 }
 // 땅 위 도트 그림 한 장 (16×16칸): 풀·모래·눈 색, 낙엽, 꽃, 자갈
+// 점 하나하나에 쓰는 무작위 수: 기본 `hash`는 가까운 점끼리 비스듬한 줄이 생겨서(자갈 점이 줄지어 보였어요) 한 번 더 섞어요
+function dotRand(x, y, n) {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(n + 1, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+// 땅 그림 색 얼룩용 부드러운 무작위 (기본 `smoothNoise`는 `hash`를 써서 잔 얼룩이 비스듬한 사다리 모양 줄로 보여요)
+function texNoise(x, y, scale, n) {
+  const fx = x / scale, fy = y / scale, ix = Math.floor(fx), iy = Math.floor(fy);
+  const tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+  const a = dotRand(ix, iy, n), b = dotRand(ix + 1, iy, n), c = dotRand(ix, iy + 1, n), d = dotRand(ix + 1, iy + 1, n);
+  return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
+}
 function paintColumnTexture(cx, cy) {
   // 캔버스를 거치지 않고 점 색 배열을 바로 그림판(DataTexture)으로 보내요 (휴대폰에서 덜 끊겨요)
   const S = TEXEL, N = COL_TILES, size = N * S, px = new Uint8Array(size * size * 4);
@@ -5210,19 +5223,21 @@ function paintColumnTexture(cx, cy) {
     if (tx >= MAP_W || ty >= MAP_H) continue;
     const wx = x0 + (BX + 1) / S, wy = y0 + (BY + 1) / S, gr = groundJ(wx, wy);
     let pal = GROUND_PAL[gr], dirt = false;
-    if (gr === GROUND.grass && smoothNoise(wx, wy, 3.5, 1) + (hash(BX + x0 * S, BY + y0 * S, 2) - 0.5) * 0.1 > 0.6) pal = OLIVE;
+    if (gr === GROUND.grass && texNoise(wx, wy, 3.5, 1) + (hash(BX + x0 * S, BY + y0 * S, 2) - 0.5) * 0.1 > 0.6) pal = OLIVE;
     if (WORLD.tiles[ty][tx] === 'n') pal = GROUND_PAL[GROUND.snow];
     if (clearings.length) {
-      const edge = smoothNoise(wx, wy, 1, 3) * 0.9;
+      const edge = texNoise(wx, wy, 1, 3) * 0.9;
       for (const [qx, qy] of clearings) if (Math.hypot(wx - qx, wy - qy) - edge < 1.4) { pal = DIRT; dirt = true; }
     }
-    const blot = smoothNoise(wx, wy, 2.2, 5) * 0.65 + smoothNoise(wx, wy, 0.6, 6) * 0.35, shift = blot > 0.64 ? 1 : blot < 0.36 ? -1 : 0;
-    const vb = hash(BX / 2 + x0 * S, BY / 2 + y0 * S, 4);
+    const blot = texNoise(wx, wy, 2.2, 5) * 0.7 + texNoise(wx * 0.8 + wy * 0.6, wy * 0.8 - wx * 0.6, 1.4, 6) * 0.3,   // 두 번째 얼룩은 비스듬히 돌려서 칸 줄에 맞춘 네모 줄무늬가 안 생기게
+      shift = blot > 0.64 ? 1 : blot < 0.36 ? -1 : 0;
+    const vb = dotRand(BX / 2 + x0 * S / 2, BY / 2 + y0 * S / 2, 4);
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
       const X = BX + i, Y = BY + j;
-      if (dirt && hash(X + x0 * S, Y + y0 * S, 9) < 0.025) { set(X, Y, GRAVEL); continue; }   // 흙 위 자갈
-      const v = dirt ? vb : hash(X + x0 * S, Y + y0 * S, 4);
-      const idx = Math.max(0, Math.min(3, (v < 0.12 ? 0 : v > 0.97 ? 3 : v > 0.86 ? 2 : 1) + shift));
+      if (dirt && dotRand(X + x0 * S, Y + y0 * S, 9) < 0.025) { set(X, Y, GRAVEL); continue; }   // 흙 위 자갈
+      const v = dirt ? vb : dotRand(X + x0 * S, Y + y0 * S, 4);
+      // 맨땅은 칸마다 색을 흩뿌리면 줄무늬처럼 보여서, 잔 점은 드물게만 찍어요
+      const idx = dirt ? (v < 0.04 ? 0 : v > 0.97 ? 2 : 1) : Math.max(0, Math.min(3, (v < 0.12 ? 0 : v > 0.97 ? 3 : v > 0.86 ? 2 : 1) + shift));
       set(X, Y, pal[idx]);
     }
   }
