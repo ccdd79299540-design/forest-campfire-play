@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:29</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:41</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -482,6 +482,12 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 const CONFIG = {
   // 화면 (진짜 3D 픽셀아트: 3D 세상을 작은 그림으로 그린 뒤 크게 늘려서 도트처럼 보여요)
   VIEW_PIXELS: 420,          // 3D 그림의 짧은 쪽 점 수 (작을수록 도트가 굵어요, 클수록 또렷하지만 휴대폰이 힘들어요)
+  DECAL: {                 // 바닥 데칼 (땅 겉에 깔리는 얼룩·금·낙엽)
+    cell: 1 / 16,          // 무늬 점 크기(칸)
+    patchFreq: 0.32, patchAt: 0.6, patchMix: 0.75, dirt: [0.34, 0.2, 0.1],   // 흙 얼룩
+    crackFreq: 0.9, crackW: 0.02, crackDark: 0.4,                               // 갈라진 금
+    leaf: 0.012, speck: 0.03,                                                   // 낙엽·어두운 점 (칸 점마다 확률)
+  },
   GROUND_JITTER: 0.7,        // 1인칭에서 눈 가까운 땅 그림을 읽는 자리를 흩는 정도 (땅 그림 점 수, 클수록 낙엽 네모 가장자리가 잘게 흩어져요, 0 = 끔)
   GROUND_TEXEL: 32,          // 땅 그림에서 한 칸을 몇 점으로 그릴지 (클수록 땅이 곱고 자세해요)
   CAMERA_YAW: 45,            // 카메라가 맵을 바라보는 방향 (도, 45 = 대각선)
@@ -627,6 +633,7 @@ const CONFIG = {
   },
   // 마무리 색 보정: 3D 그림을 다 그린 뒤 화면 전체에 한 번 더 입히는 효과
   POST: {
+    rim: 0.18,               // 물건 위쪽 가장자리에 밝은 선을 넣는 정도 (0 = 끔)
     outline: 0.2,            // 물건 테두리를 어둡게 하는 정도 (0 = 끔)
     saturation: 0.86,        // 채도 (1 = 그대로, 작을수록 차분한 자연색)
     contrast: 1.1,           // 대비 (1 = 그대로)
@@ -5223,6 +5230,9 @@ function setGroundFilter(tex) {
   tex.generateMipmaps = mip; tex.minFilter = mip ? THREE.NearestMipmapNearestFilter : THREE.NearestFilter;
   tex.needsUpdate = true;
 }
+const DECAL_GLSL = `float decalHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float decalNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(decalHash(i), decalHash(i + vec2(1.0, 0.0)), f.x), mix(decalHash(i + vec2(0.0, 1.0)), decalHash(i + 1.0), f.x), f.y); }`;
 // 땅 재질: 땅 겉(평평한 곳)은 도트 그림, 나머지는 점마다 칠한 색. 땅속에서 잘라 낸 단면은 캄캄하게
 function makeTerrainMat(tex) {
   const m = lambert('#ffffff', { map: tex, vertexColors: true, side: THREE.DoubleSide });
@@ -5230,7 +5240,7 @@ function makeTerrainMat(tex) {
     sh.uniforms.uCut = { value: CUT_COLOR }; sh.uniforms.uCapColor = CAP_COLOR; sh.uniforms.uCaveAmb = CAVE_AMB; sh.uniforms.uCutY = CUT_Y; sh.uniforms.uDot = DOT; sh.uniforms.uRock = ROCK; Object.assign(sh.uniforms, SLAB); useXray(sh);
     sh.vertexShader = 'attribute float top;\nattribute float sky;\nattribute vec4 ore;\nattribute float ao;\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec4 vOre;\nvarying float vAO;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vTop = top; vSky = sky; vOre = ore; vAO = ao; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = 'uniform vec3 uCut;\nuniform vec3 uCapColor;\nuniform vec3 uCaveAmb;\nuniform float uCutY;\n' + CAP_GRAIN_GLSL + '\n' + DOT_GLSL + '\n' + ROCK_GLSL + '\n' + SLAB_GLSL + '\n' + XRAY_GLSL + '\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform vec3 uCut;\nuniform vec3 uCapColor;\nuniform vec3 uCaveAmb;\nuniform float uCutY;\n' + DECAL_GLSL + '\n' + CAP_GRAIN_GLSL + '\n' + DOT_GLSL + '\n' + ROCK_GLSL + '\n' + SLAB_GLSL + '\n' + XRAY_GLSL + '\nvarying float vTop;\nvarying float vSky;\nvarying vec3 vWP;\n' + sh.fragmentShader
       // 햇빛은 하늘빛만큼만, 하늘빛(반구 빛)은 땅속 빛과 섞어요
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin
         .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vSky;')
@@ -5252,6 +5262,20 @@ function makeTerrainMat(tex) {
         float ds = dotScale(vWP);
         // 땅 그림이 아닌 곳(비탈·굴 벽·천장)은 바위 도트 무늬: 땅속일수록 또렷하게 (땅 위 비탈은 살짝만)
         diffuseColor.rgb = vTop > dth ? texelColor.rgb : rockColor(vColor, vWP, vWN, ds, mix(0.35, 1.0, 1.0 - vSky));
+        // 바닥 데칼: 평평한 땅 겉에 흙 얼룩·갈라진 금·낙엽 자국을 점 크기로 깔아요 (밋밋한 땅 없애기)
+        if (vTop > dth && vSky > 0.6 && vWN.y > 0.85) {
+          vec2 dq = vWP.xz;
+          float dc = ${C.DECAL.cell.toFixed(4)} * ds;
+          vec2 dcell = floor(dq / dc);
+          float bl = decalNoise(dq * ${C.DECAL.patchFreq.toFixed(3)}), bl2 = decalNoise(dq * ${(C.DECAL.patchFreq * 2.7).toFixed(3)} + 9.0);
+          float dpat = smoothstep(${C.DECAL.patchAt.toFixed(2)}, ${(C.DECAL.patchAt + 0.05).toFixed(2)}, bl * 0.75 + bl2 * 0.25);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${C.DECAL.dirt.map(v => v.toFixed(3)).join(',')}) * (0.85 + 0.3 * decalHash(dcell)), dpat * ${C.DECAL.patchMix.toFixed(2)});
+          float cr = abs(decalNoise(dq * ${C.DECAL.crackFreq.toFixed(3)}) - 0.5);
+          diffuseColor.rgb *= 1.0 - step(cr, ${C.DECAL.crackW.toFixed(3)}) * ${C.DECAL.crackDark.toFixed(2)} * step(0.5, decalNoise(dq * 0.21 + 4.0));
+          float lf = decalHash(dcell + 31.0);
+          if (lf > 1.0 - ${C.DECAL.leaf.toFixed(4)}) diffuseColor.rgb = mix(vec3(0.62, 0.36, 0.12), vec3(0.72, 0.58, 0.16), decalHash(dcell + 7.0));
+          else if (lf < ${C.DECAL.speck.toFixed(4)}) diffuseColor.rgb *= 0.72;
+        }
         // 1인칭: 눈 가까이에서 땅 그림 한 점이 화면 여러 점으로 커지면, 그 안에 3인칭 크기의 잔 점무늬를 더해요
         if (uDot.z > 0.5 && ds < 0.75) {
           float g = dotHash(floor(vWP * 32.0 / ds) + 0.5);
@@ -5687,7 +5711,7 @@ function pivotAt(parent, x, y, z) { const p = new THREE.Group(); p.position.set(
 // 주인공: 실제 사람 비율(키 약 1.12, 머리가 작고 다리가 길어요), 올리브색 외투 + 빨간 목도리 + 등에 멘 배낭과 담요
 //   팔다리는 "위쪽 관절(엉덩이·어깨)"과 "가운데 관절(무릎·팔꿈치)" 두 마디라서 걸을 때 무릎이 굽어요
 const SHIRT = '#56663a', COAT_SHIRT = '#a8743e';
-const PANTS = '#353a48', BOOT = '#3a2a1e', SKIN = '#e0b48c', HAIR = '#4e2e18';
+const PANTS = '#5a6038', BOOT = '#3a2a1e', SKIN = '#e0b48c', HAIR = '#4e2e18';
 function makePlayerModel() {
   const g = new THREE.Group(), parts = {};
   const coat = [];                                  // 옷 색이 바뀌는 조각들
@@ -6110,7 +6134,7 @@ function makePost() {
     uniforms: {
       tColor: { value: rt.texture }, tDepth: { value: rt.depthTexture },
       uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: 0.5 }, uFar: { value: 120 },
-      uOutline: { value: P.outline }, uSat: { value: P.saturation }, uCon: { value: P.contrast },
+      uOutline: { value: P.outline }, uRim: { value: P.rim }, uSat: { value: P.saturation }, uCon: { value: P.contrast },
       uShadow: { value: new THREE.Color(P.shadowTint) }, uShadowMix: { value: P.shadowMix },
       uLight: { value: new THREE.Color(P.lightTint) }, uLightMix: { value: P.lightMix },
       uVig: { value: P.vignette }, uLevels: { value: P.levels }, uTilt: { value: 0 },
@@ -6132,6 +6156,7 @@ function makePost() {
       ${CAP_GRAIN_GLSL}
       ${SLAB_GLSL}
       float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+      uniform float uRim;
       float vn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
       float depthAt(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, uNear, uFar); }
       vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -6169,6 +6194,10 @@ function makePost() {
         }
         edge *= (1.0 - coc) * (1.0 - smoothstep(uFogN, uFogF, d));   // 안개 속 먼 것은 테두리도 안개에 묻혀요
         c *= 1.0 - edge * uOutline;
+        // 모서리 하이라이트: 물건의 위쪽 가장자리(지붕 턱·돌·나무 윗면)에 밝은 선 한 줄
+        { float up = step(0.45 + d * 0.03, depthAt(vUv + vec2(0.0, px.y)) - d) * step(depthAt(vUv - vec2(0.0, px.y)) - d, 0.3);
+          up *= (1.0 - coc) * (1.0 - smoothstep(uFogN, uFogF, d)) * (1.0 - edge);
+          c += (vec3(1.0, 0.92, 0.78) - c) * up * uRim; }
         // 햇빛 줄기: 해가 있는 쪽에서 비스듬히 들어오는 밝은 띠
         if (uRays > 0.0) {
           vec2 sp = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
