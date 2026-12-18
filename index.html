@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 22:28</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 22:42</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -481,7 +481,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 // =====================================================================
 const CONFIG = {
   // 화면 (진짜 3D 픽셀아트: 3D 세상을 작은 그림으로 그린 뒤 크게 늘려서 도트처럼 보여요)
-  VIEW_PIXELS: 270,          // 3D 그림의 짧은 쪽 점 수 (작을수록 도트가 굵어요, 클수록 또렷하지만 휴대폰이 힘들어요)
+  VIEW_PIXELS: 420,          // 3D 그림의 짧은 쪽 점 수 (작을수록 도트가 굵어요, 클수록 또렷하지만 휴대폰이 힘들어요)
   DECAL: {                 // 바닥 데칼 (땅 겉에 깔리는 얼룩·금·낙엽)
     cell: 1 / 16,          // 무늬 점 크기(칸)
     patchFreq: 0.32, patchAt: 0.6, patchMix: 0.75, dirt: [0.34, 0.2, 0.1],   // 흙 얼룩
@@ -489,8 +489,8 @@ const CONFIG = {
     leaf: 0.006, speck: 0,                                                   // 낙엽·어두운 점 (칸 점마다 확률)
   },
   GROUND_JITTER: 0.7,        // 1인칭에서 눈 가까운 땅 그림을 읽는 자리를 흩는 정도 (땅 그림 점 수, 클수록 낙엽 네모 가장자리가 잘게 흩어져요, 0 = 끔)
-  GROUND_TEXEL: 24,          // 땅 그림에서 한 칸을 몇 점으로 그릴지: 3인칭 화면에서 한 칸이 약 24도트라 그림 한 점 = 화면 도트 한 개 (더 크면 점이 무작위로 뽑혀 지글거려요)
-  DOT_NOISE: 0.3,            // 풀·잎·나무 표면에 점마다 넣는 밝기 차이를 몇 배로 줄일지 (1 = 예전, 작을수록 영상 게임처럼 평평한 면)
+  GROUND_TEXEL: 32,          // 땅 그림에서 한 칸을 몇 점으로 그릴지 (클수록 땅이 곱고 자세해요)
+  DOT_NOISE: 1,              // 풀·잎·나무 표면에 점마다 넣는 밝기 차이 배율 (1 = 그대로)
   CAMERA_YAW: 45,            // 카메라가 맵을 바라보는 방향 (도, 45 = 대각선)
   CAMERA_PITCH: 62,          // 카메라가 내려다보는 각도 (도, 90이면 바로 위)
   CAMERA_DIST: 32,           // 카메라와 플레이어 사이 거리 (칸)
@@ -581,9 +581,6 @@ const CONFIG = {
     edge: 1.5,               //  VIEW_RADIUS보다 이만큼(칸) 안쪽에서 다 바뀌어요 (나무 잎이 옆 칸으로 삐져나와도 구멍이 안 나게)
     camFar: 180,             // 카메라가 그리는 가장 먼 거리 (칸)
   },
-  GRASS_BLADE_W: 0.042,       // 풀잎 한 장의 폭(칸): 가늘수록 영상 게임처럼 가는 풀 한 줄기가 보여요
-  GRASS_BLADES: [[0, 0.62, 0], [1.6, 0.46, 0.01], [3.1, 0.56, 0], [4.7, 0.42, 0.01]],   // 풀 한 포기의 잎들 [방향, 키, 기울기]: 곧게 선 세로줄 (영상 게임처럼)
-  GRASS_SWAY: 0.05,          // 풀이 바람에 휘는 정도 (클수록 한쪽으로 비스듬히 누워요. 영상 게임처럼 곧게 서 있게 작게)
   GRASS_RADIUS: 16,          // 플레이어 둘레 이만큼(칸)에만 흔들리는 풀을 심어요
   FLOWER_CHANCE: 0.06,       // 풀 포기 하나에 들꽃이 필 확률
 
@@ -649,10 +646,10 @@ const CONFIG = {
     // 미니어처 흐림: 플레이어 둘레만 또렷하고, 카메라 가까운 것(앞 나무)과 먼 곳은 흐려져요
     focusSharp: 3.5,         // 플레이어 거리에서 앞뒤로 이만큼(칸)은 또렷해요
     focusRange: 7,           // 또렷한 곳에서 이만큼(칸) 멀어지면 가장 흐려요
-    blur: 0.8,               // 가장 흐릴 때 번지는 점 수
+    blur: 4.2,               // 가장 흐릴 때 번지는 점 수
     vignette: 0.32,          // 화면 가장자리를 어둡게 하는 정도
-    dither: 0,               // 색 단계 사이를 점무늬로 섞는 정도 (1 = 옛날 방식, 0 = 깔끔한 색 띠)
-    levels: 40,              // 색 단계 수 (작을수록 도트 그림처럼 색이 뚝뚝 끊겨요)
+    dither: 1,               // 색 단계 사이를 점무늬로 섞는 정도 (1 = 옛날 방식, 0 = 깔끔한 색 띠)
+    levels: 64,              // 색 단계 수 (작을수록 도트 그림처럼 색이 뚝뚝 끊겨요)
   },
 
   // 낮과 밤: 하루 20분 = 낮 10분 → 저녁 1.5분 → 밤 7분 → 새벽 1.5분 (초)
@@ -4943,7 +4940,7 @@ function stylize(mat, o) {
         if (px < k * ${ST.amount.toFixed(2)}) discard; }` : ''}
       { vec3 q = floor(vWP / (${o.cell.toFixed(3)} * dotScale(vWP)${o.needle ? ' * vec3(1.0, uDot.z > 0.5 ? 2.4 : 1.0, 1.0)' : ''}));   // 바늘잎: 1인칭에서는 세로로 긴 점 (잎이 촘촘히 난 결)
         float h = uDot.z > 0.5 ? dotHash(q) : fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-        diffuseColor.rgb *= 1.0 + (h - 0.5) * ${(o.amount * C.DOT_NOISE).toFixed(3)};
+        diffuseColor.rgb *= 1.0 + (h - 0.5) * ${o.amount.toFixed(3)};
         ${o.bark ? `{ // 나무껍질: 옆면에 세로로 긴 결 (면 방향을 따라 가로로 나누고, 칸마다 세로로 길게)
           vec3 fn = normalize(cross(dFdx(vWP), dFdy(vWP)));
           if (abs(fn.y) < 0.6) {
@@ -5192,7 +5189,7 @@ function paintColumnTexture(cx, cy) {
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
       const X = BX + i, Y = BY + j;
       if (dirt && hash(X + x0 * S, Y + y0 * S, 9) < 0.025) { set(X, Y, GRAVEL); continue; }   // 흙 위 자갈
-      const v = vb;   // 2×2점 덩어리마다 같은 색 (점마다 무작위로 바꾸면 체크무늬처럼 지글거려요)
+      const v = dirt ? vb : hash(X + x0 * S, Y + y0 * S, 4);
       const idx = Math.max(0, Math.min(3, (v < 0.12 ? 0 : v > 0.97 ? 3 : v > 0.86 ? 2 : 1) + shift));
       set(X, Y, pal[idx]);
     }
@@ -5209,7 +5206,7 @@ function paintColumnTexture(cx, cy) {
       const leaves = gr === GROUND.grass ? 5 : jungle ? 6 : 0;   // 가을 숲 바닥에는 떨어진 단풍잎, 밀림 바닥에는 초록·갈색 잎
       for (let i = 0; i < leaves; i++) {
         const [X, Y] = P(10 + i, 20 + i), f = hash(tx, ty, 30 + i), c = jungle ? (f < 0.6 ? leafJ : leafB) : f < 0.4 ? leafO : f < 0.75 ? leafY : leafR;
-        const k = Math.max(1, Math.round(TEXEL / 16)), dx = f > 0.5 ? k : 0, dy = f > 0.5 ? 0 : k;
+        const k = TEXEL / 16, dx = f > 0.5 ? k : 0, dy = f > 0.5 ? 0 : k;
         for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { set(X + a, Y + b, c); set(X + dx + a, Y + dy + b, c); }
       }
       const fl = gr === GROUND.plains ? 0.55 : gr === GROUND.grass ? 0.2 : 0;
@@ -6027,7 +6024,7 @@ function initScene() {
   R3.branch = makeMany(new THREE.BoxGeometry(0.07, 1, 0.07), stylize(lambert('#4a3020'), { cell: 0.04, amount: 0, fade: 1, bark: true }), n * 3, false);
   R3.vine = makeMany(new THREE.BoxGeometry(0.045, 1, 0.045), stylize(lambert('#2e5a22'), { cell: 0.05, amount: 0.3, wind: 0.02, seeThrough: true, fade: 1 }), n * 3, false);   // 밀림 덩굴
   // 풀 포기: 가는 잎 4장 (뿌리 쪽은 어둡고 끝은 밝아요). 바람에 흔들려요
-  R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0, sway: C.GRASS_SWAY, seeThrough: true, near: true }), 16000, true);
+  R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.2, sway: 0.25, seeThrough: true, near: true }), 16000, true);
   R3.grass.castShadow = false;
   // 들꽃: 풀 포기의 가장 긴 잎 끝에 붙은 작은 꽃 (풀과 똑같이 흔들려요)
   // 꽃: 납작한 꽃잎 두 장을 열십자로 겹치고 가운데에 어두운 꽃술 (가까이서 봐도 네모 덩어리가 아니라 꽃 모양)
@@ -6534,18 +6531,14 @@ function treeKind(tx, ty) {
 }
 // 풀 포기 모양: 뿌리에서 바깥쪽으로 기울어진 가는 잎 4장 (세모)
 function makeTuftGeometry() {
-  // 풀잎 한 장 = 곧게 선 가는 막대: 서로 직각인 납작한 판 두 장(십자)이라 어느 쪽에서 봐도 화면에서 약 1도트 굵기의 세로줄로 보여요
   const pos = [], colr = [], nor = [];
-  const w = C.GRASS_BLADE_W / 2;
-  for (const [a, h, lean] of C.GRASS_BLADES) {
-    const cx = Math.cos(a), cz = Math.sin(a), bx = cx * 0.06, bz = cz * 0.06, tx = bx + cx * lean, tz = bz + cz * lean;
-    for (const [ux, uz] of [[1, 0], [0, 1]]) {
-      const A = [bx - ux * w, 0, bz - uz * w], B = [bx + ux * w, 0, bz + uz * w], T1 = [tx - ux * w, h, tz - uz * w], T2 = [tx + ux * w, h, tz + uz * w];
-      pos.push(...A, ...B, ...T2, ...A, ...T2, ...T1, ...B, ...A, ...T1, ...B, ...T1, ...T2);   // 앞면과 뒷면
-      const lo = 0.55, hi = 1.35;
-      for (let k = 0; k < 2; k++) colr.push(lo, lo, lo, lo, lo, lo, hi, hi, hi, lo, lo, lo, hi, hi, hi, hi, hi, hi);
-      for (let i = 0; i < 12; i++) nor.push(0, 1, 0);   // 땅과 같은 쪽으로 빛을 받아요
-    }
+  const blades = [[0, 0.46, 0.08], [1.6, 0.34, 0.14], [3.1, 0.4, 0.1], [4.4, 0.3, 0.16], [5.6, 0.38, 0.12]];   // [방향, 키, 기울기]
+  for (const [a, h, lean] of blades) {
+    const cx = Math.cos(a), cz = Math.sin(a), w = 0.05, bx = cx * 0.04, bz = cz * 0.04;
+    const A = [bx - cz * w, 0, bz + cx * w], B = [bx + cz * w, 0, bz - cx * w], T = [bx + cx * lean, h, bz + cz * lean];
+    pos.push(...A, ...B, ...T, ...B, ...A, ...T);   // 앞면과 뒷면 (둘 다 위에서 빛을 받게)
+    for (let k = 0; k < 2; k++) colr.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.4, 1.4, 1.4);
+    for (let i = 0; i < 6; i++) nor.push(0, 1, 0);   // 땅과 같은 쪽으로 빛을 받아요
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -6554,7 +6547,7 @@ function makeTuftGeometry() {
   return g;
 }
 // 풀 놓기: 플레이어가 다른 칸으로 가거나 0.5초가 지나면 다시 놓아요 (매 프레임 놓으면 휴대폰이 힘들어요)
-const GRASS_PER = { grass: 10, plains: 13, swamp: 8, sand: 0.15, jungle: 13 };
+const GRASS_PER = { grass: 7, plains: 9, swamp: 6, sand: 0.15, jungle: 10 };
 function placeGrass(t) {
   const P = G.player, px = Math.floor(P.x), py = Math.floor(P.y), key = px + ',' + py;
   if (R3.grassKey === key && t - R3.grassT < 0.5) return;
