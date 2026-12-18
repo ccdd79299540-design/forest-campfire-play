@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/19 00:59</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/19 01:18</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -1044,6 +1044,12 @@ const CONFIG = {
   STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
   QUICK_SLOTS: 10,               // 화면 아래 빠른 슬롯 칸 수 (가방의 1번 ~ 10번 칸을 그대로 보여 줘요)
   SWING_TIME: 0.6,                // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
+  JUMP_ANIM: {                   // 점프 모습 (render.js posePlayer)
+    blend: 14,                   // 땅↔공중 자세가 바뀌는 빠르기
+    landSpeed: 4.5,              // 착지 웅크림이 풀리는 빠르기 (1초에 줄어드는 양)
+    landLean: 0.3, landDip: 0.14,// 착지할 때 몸 숙임, 몸이 내려가는 깊이(칸)
+    runScale: 1.25,              // 달리다 뛰면 다리를 더 크게 벌려요
+  },
   ANIM: {                        // 사람 움직임 (걷기·달리기·휘두르기). 휘두르기 자세는 render.js SWING_KEYS
     walkStride: 0.78, runStride: 1.25,   // 한 걸음이 나아가는 거리(칸): 발이 땅에서 미끄러지지 않게 걸음 속도를 정해요
     walkSwing: 0.5, runSwing: 0.95,      // 다리가 앞뒤로 벌어지는 크기 (라디안)
@@ -7235,14 +7241,22 @@ function swingPose(k) {
   return a.slice(1).map((v, n) => lerp(v, b[n + 1], u));
 }
 function posePlayer(pp, p, t, dt, holding) {
-  const A = C.ANIM, run = p.sprint && p.moving;
+  const A = C.ANIM, J = C.JUMP_ANIM, run = p.sprint && p.moving;
   // 걸음 위상: 움직인 거리에 맞춰 나아가요 (멈춰 있으면 그대로)
   const moved = pp.lx === undefined ? 0 : Math.hypot(p.x - pp.lx, p.y - pp.ly); pp.lx = p.x; pp.ly = p.y;
   const stride = lerp(A.walkStride, A.runStride, pp.rb || 0);
   if (p.moving && p.vz === 0 && moved < 1) pp.ph = (pp.ph || 0) + moved * Math.PI / stride;
   pp.wb = (pp.wb || 0) + ((p.moving && p.vz === 0 ? 1 : 0) - (pp.wb || 0)) * Math.min(1, dt * A.blend);   // 걷기 섞임 (0 = 서 있기)
   pp.rb = (pp.rb || 0) + ((run ? 1 : 0) - (pp.rb || 0)) * Math.min(1, dt * A.runBlend);                    // 달리기 섞임 (0 = 걷기, 1 = 달리기)
-  const rb = pp.rb, wb = pp.wb, ph = pp.ph || 0, amp = lerp(A.walkSwing, A.runSwing, rb) * wb;
+  // 점프: 공중에 떠 있는 동안 pp.air (0~1)가 부드럽게 올라가고, 땅에 닿으면 떨어진 세기만큼 pp.land가 1에서 줄어들며 무릎을 굽혀 충격을 받아요
+  const airborne = p.vz !== 0 && !p.inShaft && !p.inWater;
+  if (airborne) pp.minVz = Math.min(pp.minVz || 0, p.vz);
+  else if (pp.air > 0.5 && pp.minVz < -1.5) { pp.land = clamp(-pp.minVz / 9, 0.35, 1); pp.minVz = 0; }
+  else if (!airborne) pp.minVz = 0;
+  pp.air = (pp.air || 0) + ((airborne ? 1 : 0) - (pp.air || 0)) * Math.min(1, dt * J.blend);
+  pp.land = Math.max(0, (pp.land || 0) - dt * J.landSpeed);
+  const air = pp.air, land = pp.land * (1 - air);
+  const rb = pp.rb, wb = pp.wb * (1 - air) * (1 - land * 0.7), ph = pp.ph || 0, amp = lerp(A.walkSwing, A.runSwing, rb) * wb;
   const breath = Math.sin(t * 1.7) * (1 - wb);
   const sw = G.swingT > 0 ? swingPose(1 - G.swingT / C.SWING_TIME) : null;
   const crouch = sw ? sw[5] : 0;
@@ -7255,6 +7269,17 @@ function posePlayer(pp, p, t, dt, holding) {
     l.rotation.x = -f * amp + (sw ? (i ? 0.3 : -0.25) * crouch * 2 : 0);   // 앞으로 나가면 음수 (휘두를 때는 한 발 앞으로 디뎌요)
     l.userData.knee.rotation.x = 0.06 + wb * (A.stance * (1 - swingPhase) + kneeMax * Math.pow(swingPhase, 1.4)) + crouch * (i ? 0.9 : 0.7);
     l.rotation.z = 0;
+  });
+  // 점프 다리: 올라갈 때는 한쪽 무릎을 높이 들고 다른 다리는 뒤로 접고, 떨어질 때는 다리를 아래로 펴서 착지를 준비해요. 착지하면 무릎을 굽혀요
+  const up = clamp(0.5 + 0.5 * p.vz / C.JUMP_SPEED, 0, 1), jr = run ? J.runScale : 1;
+  if (air > 0.01 || land > 0.01) pp.legs.forEach((l, i) => {
+    const lead = i === 0 ? 1 : -1;                                          // 도구 든 쪽(0번) 다리가 앞으로 나가요
+    const hipA = lerp(lead * 0.3 - 0.1, lead * -0.8 * jr + 0.1, up), kneeA = lerp(0.25 + (i ? 0.1 : 0), (lead > 0 ? 1.25 : 0.95) * jr, up);
+    const hipL = -0.45, kneeL = 1.05;                                       // 착지: 두 다리를 앞으로 모으고 무릎을 굽혀요
+    const k = air, m = land;
+    l.rotation.x = l.rotation.x * (1 - k - m) + hipA * k + hipL * m;
+    l.userData.knee.rotation.x = l.userData.knee.rotation.x * (1 - k - m) + kneeA * k + kneeL * m;
+    l.rotation.z = lead * -0.06 * k;
   });
   const tool = pp.heldId != null && pp.tool;
   const f0 = hips[0];                                                  // 도구 든 쪽 다리 (이쪽 팔은 반대로 흔들려요)
@@ -7269,6 +7294,14 @@ function posePlayer(pp, p, t, dt, holding) {
     a.rotation.z = 0;
     if (i === 0 && tool && !sw) { a.rotation.x = -0.35 + f0 * amp * 0.28; el.rotation.x = -0.5 - wb * 0.1 - rb * wb * 0.6; }   // 도구는 옆구리 쪽에 편하게 들어요
   });
+  // 점프 팔: 올라갈 때 팔을 앞위로 들어 올리고, 떨어질 때는 옆으로 벌려 균형을 잡아요. 착지할 때는 앞으로 내려요
+  if (!sw && (air > 0.01 || land > 0.01)) pp.arms.forEach((a, i) => {
+    const el = a.userData.elbow, side = i === 0 ? -1 : 1, held = i === 0 && tool;
+    const ax = lerp(-0.25, held ? -0.7 : -1.35, up) * air - 0.45 * land, az = side * 0.55 * (1 - up) * air, ex = lerp(-0.5, held ? -0.8 : -0.7, up) * air - 0.5 * land;
+    a.rotation.x = a.rotation.x * (1 - air - land) + ax;
+    a.rotation.z = a.rotation.z * (1 - air) + az;
+    el.rotation.x = el.rotation.x * (1 - air - land) + ex;
+  });
   let toolPitch = -0.05;
   if (sw) {
     const arm = pp.arms[0], el = arm.userData.elbow, la = pp.arms[1];
@@ -7279,7 +7312,7 @@ function posePlayer(pp, p, t, dt, holding) {
   if (pp.tool) pp.tool.rotation.x = toolPitch - pp.arms[0].rotation.x - pp.arms[0].userData.elbow.rotation.x;
   const tors = pp.torso;
   const lean = sw ? sw[3] : 0, twist = sw ? sw[4] : 0;
-  tors.rotation.x = wb * lerp(A.walkLean, A.runLean, rb) + lean + breath * 0.015;
+  tors.rotation.x = wb * lerp(A.walkLean, A.runLean, rb) + lean + breath * 0.015 + air * (lerp(-0.05, 0.16, up) + 0.1 * rb) + land * J.landLean;
   tors.rotation.y = -f0 * lerp(A.twist, A.runTwist, rb) * wb + twist;     // 걸을 때 어깨가 골반과 반대로 돌아요
   tors.rotation.z = Math.sin(ph) * A.sway * wb;                            // 체중 이동으로 몸이 좌우로 살짝 기울어요
   pp.head.rotation.x = -tors.rotation.x * 0.8;                             // 머리는 앞을 봐요 (몸이 숙이면 고개를 들어요)
@@ -7287,7 +7320,7 @@ function posePlayer(pp, p, t, dt, holding) {
   pp.head.rotation.z = -tors.rotation.z * 0.8;
   // 걸을 땐 다리가 지나갈 때 가장 높고(양발이 벌어질 때 가장 낮아요), 달릴 땐 두 발이 다 떠 있는 순간 가장 높아요
   const bobW = Math.abs(Math.cos(ph)) * A.bob, bobR = Math.abs(Math.sin(ph)) * A.runBob - A.runBob * 0.35;
-  return lerp(bobW, bobR, rb) * wb - crouch * 0.07;
+  return lerp(bobW, bobR, rb) * wb - crouch * 0.07 - land * J.landDip;
 }
 function placeCharacters(t) {
   for (const g of R3.models.values()) g.userData.seen = false;
