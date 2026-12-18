@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:46</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:50</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -580,6 +580,8 @@ const CONFIG = {
     edge: 1.5,               //  VIEW_RADIUS보다 이만큼(칸) 안쪽에서 다 바뀌어요 (나무 잎이 옆 칸으로 삐져나와도 구멍이 안 나게)
     camFar: 180,             // 카메라가 그리는 가장 먼 거리 (칸)
   },
+  GRASS_BLADE_W: 0.03,       // 풀잎 한 장의 폭(칸): 가늘수록 영상 게임처럼 가는 풀 한 줄기가 보여요
+  GRASS_BLADES: [[0, 0.5, 0.04], [0.9, 0.36, 0.07], [1.8, 0.44, 0.05], [2.7, 0.32, 0.08], [3.6, 0.48, 0.04], [4.5, 0.34, 0.09], [5.4, 0.42, 0.06]],   // 풀 한 포기의 잎들 [방향, 키, 기울기]
   GRASS_RADIUS: 16,          // 플레이어 둘레 이만큼(칸)에만 흔들리는 풀을 심어요
   FLOWER_CHANCE: 0.06,       // 풀 포기 하나에 들꽃이 필 확률
 
@@ -633,6 +635,7 @@ const CONFIG = {
   },
   // 마무리 색 보정: 3D 그림을 다 그린 뒤 화면 전체에 한 번 더 입히는 효과
   POST: {
+    tilt: 0.55,              // 3인칭에서 화면 위·아래 끝을 흐리는 정도 (틸트시프트 미니어처 느낌, 0 = 끔)
     rim: 0.18,               // 물건 위쪽 가장자리에 밝은 선을 넣는 정도 (0 = 끔)
     outline: 0.2,            // 물건 테두리를 어둡게 하는 정도 (0 = 끔)
     saturation: 0.86,        // 채도 (1 = 그대로, 작을수록 차분한 자연색)
@@ -6530,9 +6533,9 @@ function treeKind(tx, ty) {
 // 풀 포기 모양: 뿌리에서 바깥쪽으로 기울어진 가는 잎 4장 (세모)
 function makeTuftGeometry() {
   const pos = [], colr = [], nor = [];
-  const blades = [[0, 0.46, 0.08], [1.6, 0.34, 0.14], [3.1, 0.4, 0.1], [4.4, 0.3, 0.16], [5.6, 0.38, 0.12]];   // [방향, 키, 기울기]
+  const blades = C.GRASS_BLADES;   // [방향, 키, 기울기]
   for (const [a, h, lean] of blades) {
-    const cx = Math.cos(a), cz = Math.sin(a), w = 0.05, bx = cx * 0.04, bz = cz * 0.04;
+    const cx = Math.cos(a), cz = Math.sin(a), w = C.GRASS_BLADE_W, bx = cx * 0.05, bz = cz * 0.05;
     const A = [bx - cz * w, 0, bz + cx * w], B = [bx + cz * w, 0, bz - cx * w], T = [bx + cx * lean, h, bz + cz * lean];
     pos.push(...A, ...B, ...T, ...B, ...A, ...T);   // 앞면과 뒷면 (둘 다 위에서 빛을 받게)
     for (let k = 0; k < 2; k++) colr.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.4, 1.4, 1.4);
@@ -6545,7 +6548,7 @@ function makeTuftGeometry() {
   return g;
 }
 // 풀 놓기: 플레이어가 다른 칸으로 가거나 0.5초가 지나면 다시 놓아요 (매 프레임 놓으면 휴대폰이 힘들어요)
-const GRASS_PER = { grass: 7, plains: 9, swamp: 6, sand: 0.15, jungle: 10 };
+const GRASS_PER = { grass: 10, plains: 13, swamp: 8, sand: 0.15, jungle: 13 };
 function placeGrass(t) {
   const P = G.player, px = Math.floor(P.x), py = Math.floor(P.y), key = px + ',' + py;
   if (R3.grassKey === key && t - R3.grassT < 0.5) return;
@@ -7252,7 +7255,7 @@ function draw(now) {
     // 흐림: 3인칭은 플레이어 둘레만 또렷한 미니어처, 1인칭은 가까운 곳이 또렷하고 먼 곳이 흐려요
     pu.uSharp.value = close ? C.FP.focusSharp : C.POST.focusSharp; pu.uRange.value = close ? C.FP.focusRange : C.POST.focusRange;
     pu.uBlur.value = close ? C.FP.blur : C.POST.blur;
-    pu.uSat.value = close ? C.FP.saturation : C.POST.saturation; pu.uVig.value = close ? C.FP.vignette : C.POST.vignette; pu.uTilt.value = close ? C.FP.tilt : 0;
+    pu.uSat.value = close ? C.FP.saturation : C.POST.saturation; pu.uVig.value = close ? C.FP.vignette : C.POST.vignette; pu.uTilt.value = close ? C.FP.tilt : C.POST.tilt;
     R3.objSig = null; R3.grassKey = null; R3.cutY = null;   // 땅속 창(3인칭만)이 바뀌니 물건과 풀도 다시 놓아요
   }
 
