@@ -85,12 +85,13 @@ button { font-family: inherit; cursor: pointer; }
 .slot .cnt { position: absolute; bottom: -1px; right: 1px; font-size: 8px; font-weight: bold; line-height: 1; text-shadow: 0 0 2px #000; }
 .slot .dur { left: 2px; right: 2px; bottom: 1px; }
 #equipBtn {
-  position: absolute; right: 30px; bottom: calc(env(safe-area-inset-bottom) + 200px);
-  width: 76px; height: 42px; border-radius: 10px; pointer-events: auto; padding: 0 4px;
-  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 15px;
-  display: flex; align-items: center; justify-content: center; gap: 3px;
+  position: absolute; right: 30px; bottom: calc(env(safe-area-inset-bottom) + 198px);
+  width: 76px; height: 48px; border-radius: 10px; pointer-events: auto; padding: 0 4px;
+  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff;
+  flex-direction: row; gap: 4px;
 }
-#equipBtn .icon { width: 22px; height: 22px; }
+#equipBtn .ch:empty { display: none; }
+#equipBtn .ch .icon { width: 22px; height: 22px; }   /* 손에 든 도구 */
 #equipPop {
   position: absolute; right: 112px; bottom: calc(env(safe-area-inset-bottom) + 200px);
   display: none; flex-direction: column; gap: 4px; pointer-events: auto; z-index: 5;
@@ -111,6 +112,10 @@ button { font-family: inherit; cursor: pointer; }
   width: 110px; height: 110px; border-radius: 50%;
   background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.3);
 }
+#joyBase::before {   /* 방향키 도트 그림 (20점 × 4배) */
+  content: ''; position: absolute; inset: 0; background: var(--ico) center / 80px 80px no-repeat;
+  image-rendering: pixelated; opacity: .6;
+}
 #joyKnob {
   position: absolute; left: 28px; top: 28px; width: 50px; height: 50px; border-radius: 50%;
   background: rgba(255,255,255,.5);
@@ -119,30 +124,40 @@ button { font-family: inherit; cursor: pointer; }
   position: absolute; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 84px);
   width: 96px; height: 96px; border-radius: 50%; pointer-events: auto;
   background: rgba(232,137,46,.9); border: 3px solid rgba(255,255,255,.7);
-  color: #fff; font-size: 17px; font-weight: bold; touch-action: none;
+  color: #fff; touch-action: none;
 }
 #actionBtn.dim { background: rgba(110,110,110,.65); border-color: rgba(255,255,255,.35); }
 #jumpBtn {
   position: absolute; right: 126px; bottom: calc(env(safe-area-inset-bottom) + 92px);
   width: 70px; height: 70px; border-radius: 50%; pointer-events: auto; touch-action: none;
-  background: rgba(70,130,210,.85); border: 3px solid rgba(255,255,255,.6); color: #fff; font-size: 14px; font-weight: bold;
+  background: rgba(70,130,210,.85); border: 3px solid rgba(255,255,255,.6); color: #fff;
 }
 #digBtn {
   position: absolute; right: 129px; bottom: calc(env(safe-area-inset-bottom) + 172px);
   width: 64px; height: 64px; border-radius: 50%; pointer-events: auto; touch-action: none;
-  background: rgba(140,96,56,.9); border: 3px solid rgba(255,255,255,.6); color: #fff; font-size: 14px; font-weight: bold;
+  background: rgba(140,96,56,.9); border: 3px solid rgba(255,255,255,.6); color: #fff;
 }
+#digBtn .cl { position: absolute; left: 9px; top: 6px; font-size: 18px; }   /* 똑바로 위·아래로 팔 때 화살표 */
 #runBtn {
   position: absolute; right: 116px; bottom: calc(env(safe-area-inset-bottom) + 252px);
-  width: 76px; height: 42px; border-radius: 10px; pointer-events: auto;
-  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 15px;
+  width: 76px; height: 48px; border-radius: 10px; pointer-events: auto;
+  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff;
 }
 #runBtn.on { background: rgba(232,137,46,.9); border-color: #fff; }
 #bagBtn {
   position: absolute; right: 30px; bottom: calc(env(safe-area-inset-bottom) + 252px);
-  width: 76px; height: 42px; border-radius: 10px; pointer-events: auto;
-  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 15px;
+  width: 76px; height: 48px; border-radius: 10px; pointer-events: auto;
+  background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.45); color: #fff;
 }
+/* 조작 버튼 공통: 가운데에 도트 그림(20점 × 2배 = 40px, 점이 고르게 보이게 정수 배), 그 아래에 작은 글자 */
+#actionBtn, #jumpBtn, #digBtn, #runBtn, #bagBtn, #equipBtn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0;
+}
+#equipBtn { flex-direction: row; }
+.ci { width: 40px; height: 40px; image-rendering: pixelated; flex: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); pointer-events: none; }
+.cl { font-size: 12px; font-weight: bold; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none; white-space: nowrap; }
+.cl:empty { display: none; }
+#actionBtn.lbl .ci, #jumpBtn.lbl .ci { margin-top: -2px; margin-bottom: 2px; }
 
 /* ---------- 시작 / 가방 / 결과 화면 ---------- */
 .screen {
@@ -249,13 +264,13 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   <button id="viewBtn" aria-label="시점 바꾸기 (3인칭/뒤에서/1인칭)">3인칭</button>
   <div id="cross"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
-  <button id="bagBtn">가방</button>
-  <button id="equipBtn">장비</button>
+  <button id="bagBtn" aria-label="가방"></button>
+  <button id="equipBtn" aria-label="장비"></button>
   <div id="equipPop"></div>
-  <button id="runBtn">달리기</button>
-  <button id="jumpBtn">점프</button>
-  <button id="digBtn">파기</button>
-  <button id="actionBtn">행동</button>
+  <button id="runBtn" aria-label="달리기"></button>
+  <button id="jumpBtn" aria-label="점프"></button>
+  <button id="digBtn" aria-label="파기"></button>
+  <button id="actionBtn" aria-label="행동"></button>
   <div id="quick"></div>
 </div>
 <div id="toast"></div>
@@ -1963,6 +1978,164 @@ SPRITES.bread = { w: 16, h: 16, rows: [
 ] };
 // 배탈 난 허기 칸 (초록빛)
 for (const n of ['food', 'foodHalf', 'foodEmpty']) SPRITES[n.replace('food', 'foodSick')] = { w: 9, h: 9, base: n, swap: { j: '&', J: '*', z: '&' } };
+
+// 조작 버튼 그림 (20×20, 흰색 W 한 가지): 방향키·점프·행동(손)·파기(삽)·가방·달리기·장비(곡괭이와 도끼)
+Object.assign(SPRITES, {
+  ctlMove: { w: 20, h: 20, rows: [
+    '.........WW.........',
+    '........WWWW........',
+    '.......WWWWWW.......',
+    '......WWWWWWWW......',
+    '....................',
+    '....................',
+    '...W............W...',
+    '..WW............WW..',
+    '.WWW............WWW.',
+    'WWWW............WWWW',
+    'WWWW............WWWW',
+    '.WWW............WWW.',
+    '..WW............WW..',
+    '...W............W...',
+    '....................',
+    '....................',
+    '......WWWWWWWW......',
+    '.......WWWWWW.......',
+    '........WWWW........',
+    '.........WW.........',
+  ]},
+  ctlJump: { w: 20, h: 20, rows: [
+    '.........WW.........',
+    '........WWWW........',
+    '.......WWWWWW.......',
+    '......WWWWWWWW......',
+    '.....WWWWWWWWWW.....',
+    '....WWWWWWWWWWWW....',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '.......WWWWWW.......',
+    '.......WWWWWW.......',
+    '.......WWWWWW.......',
+    '.......WWWWWW.......',
+    '.......WWWWWW.......',
+    '.......WWWWWW.......',
+    '.......WWWWWW.......',
+    '....................',
+    '....................',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '....................',
+  ]},
+  ctlAct: { w: 20, h: 20, rows: [
+    '.........WW.........',
+    '......WW.WW.WW......',
+    '......WW.WW.WW......',
+    '......WW.WW.WW.WW...',
+    '......WW.WW.WW.WW...',
+    '......WW.WW.WW.WW...',
+    '......WW.WW.WW.WW...',
+    '......WW.WW.WW.WW...',
+    '......WW.WW.WW.WW...',
+    '.WW...WWWWWWWWWWW...',
+    '.WWW..WWWWWWWWWWW...',
+    '..WWW.WWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '....WWWWWWWWWWWWW...',
+    '.....WWWWWWWWWWW....',
+    '.....WWWWWWWWWWW....',
+    '......WWWWWWWWW.....',
+    '......WWWWWWWWW.....',
+    '....................',
+  ]},
+  ctlDig: { w: 20, h: 20, rows: [
+    '............WWWWWWWW',
+    '............WWWWWWWW',
+    '............WW....WW',
+    '............WWW..WWW',
+    '.............WWWWWW.',
+    '..............WWWW..',
+    '.............WWW....',
+    '............WWW.....',
+    '...........WWW......',
+    '..........WWW.......',
+    '.........WWW........',
+    '....W...WWW.........',
+    '...WWW.WWW..........',
+    '..WWWWWWW...........',
+    '.WWWWWWW............',
+    'WWWWWWWWW...........',
+    'WWWWWWWWW...........',
+    'WWWWWWWW............',
+    'WWWWWWW.............',
+    'WWWWWW..............',
+  ]},
+  ctlBag: { w: 20, h: 20, rows: [
+    '.......WWWWWW.......',
+    '......WWWWWWWW......',
+    '......WW....WW......',
+    '......WW....WW......',
+    '....WWWWWWWWWWWW....',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '...WWWWWWWWWWWWWW...',
+    '..WWWWWWWWWWWWWWWW..',
+    '.WWW............WWW.',
+    '.WWW.WWWWWWWWWW.WWW.',
+    '.WWW.WWWWWWWWWW.WWW.',
+    '.WWW.WWWWWWWWWW.WWW.',
+    '.WWW.WWWWWWWWWW.WWW.',
+    '.WWW............WWW.',
+    '..WWWWWWWWWWWWWWWW..',
+    '....................',
+  ]},
+  ctlRun: { w: 20, h: 20, rows: [
+    '............WWW.....',
+    '...........WWWWW....',
+    '...........WWWWW....',
+    '............WWW.....',
+    '....................',
+    '.....WWWWWWWW.......',
+    '....WWWWWWWWWW......',
+    '...WWW...WWWWWW...WW',
+    '...WW....WWWWWWWWWWW',
+    '...WW...WWWWW..WWWW.',
+    '.......WWWWW........',
+    '.......WWWW.........',
+    '......WWWWWWWWW.....',
+    '......WWWWWWWWW.....',
+    '.....WWW.....WWW....',
+    '..WWWWW......WWW....',
+    '.WWWWW.......WWW....',
+    'WWW...........WWW...',
+    'WW............WWW...',
+    '....................',
+  ]},
+  ctlEquip: { w: 20, h: 20, rows: [
+    '.....WWWW...........',
+    '...WWWWW........WW..',
+    '..WWW........WWWWWWW',
+    '.WWWW.........WWWWWW',
+    '.WW.WW.......WW.WWWW',
+    'WW...WW.....WW..WWWW',
+    'WW....WW....WW...WWW',
+    'WW.....WW..WW.....WW',
+    'W.......WWWW........',
+    '.........WW.........',
+    '........WWWW........',
+    '.......WW..WW.......',
+    '......WW....WW......',
+    '.....WW......WW.....',
+    '....WW........WW....',
+    '....WW.........WW...',
+    '...WW...........WW..',
+    '..WW.............WW.',
+    '.WW...............WW',
+    '....................',
+  ]},
+});
 
 // 열매가 열린 덤불 = 덤불 + 빨간 열매 점
 // 도구 등급별 아이콘: 돌 도구 그림의 머리 색만 바꿔요 (나무 → 구리 → 철 → 다이아몬드)
@@ -6978,6 +7151,22 @@ function iconRow(el, value, max, name) {
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } // 바뀔 때만 다시 그려요
 }
 
+// 조작 버튼 그림 (js/sprites.js의 ctl… 도트 그림): 버튼마다 그림 하나 + 작은 글자 칸 하나
+//  글자는 바뀔 때만 다시 써요. 방향키 그림은 조이스틱 바탕에 깔아요
+const CTL_ICONS = { joyBase: 'ctlMove', jumpBtn: 'ctlJump', actionBtn: 'ctlAct', digBtn: 'ctlDig', bagBtn: 'ctlBag', runBtn: 'ctlRun', equipBtn: 'ctlEquip' };
+function setupControlIcons() {
+  for (const id in CTL_ICONS) {
+    const el = $(id), url = SPR[CTL_ICONS[id]].url;
+    if (id === 'joyBase') { el.style.setProperty('--ico', `url(${url})`); continue; }   // 조이스틱 바탕 (css #joyBase::before)
+    el.innerHTML = `<img class="ci" src="${url}" alt=""><span class="cl"></span>` + (id === 'equipBtn' ? '<span class="ch"></span>' : '');
+  }
+}
+setupControlIcons();
+function setCtlLabel(btn, text) {
+  const l = btn.querySelector('.cl');
+  if (l.textContent !== text) { l.textContent = text; btn.classList.toggle('lbl', !!text); }
+}
+
 function updateHUD() {
   const p = G.player;
   iconRow($('hearts'), Math.ceil(p.hp), C.MAX_HP, 'heart');
@@ -6986,10 +7175,11 @@ function updateHUD() {
   const bubbles = p.air < C.AIR_MAX ? Math.ceil(p.air / C.AIR_MAX * 10) : 0;
   const bEl = $('bubbles'), bHtml = `<img src="${SPR.bubble.url}" alt="">`.repeat(bubbles);
   if (bEl.dataset.html !== bHtml) { bEl.innerHTML = bHtml; bEl.dataset.html = bHtml; }
-  jumpBtn.textContent = waterUnder(p) === 'deep' ? '헤엄' : p.inShaft ? '오르기' : '점프';
+  // 점프 버튼: 평소에는 그림만, 물속·굴 속에서는 그림 아래에 '헤엄'·'오르기'가 붙어요
+  setCtlLabel(jumpBtn, waterUnder(p) === 'deep' ? '헤엄' : p.inShaft ? '오르기' : '');
   // 파기 버튼: 똑바로 위·아래로 팔 때는 화살표가 붙어요
-  const dd = digDir(), dl = dd === 'up' ? '파기↑' : dd === 'down' ? '파기↓' : '파기';
-  if (digBtn.textContent !== dl) digBtn.textContent = dl;
+  const dd = digDir();
+  setCtlLabel(digBtn, dd === 'up' ? '↑' : dd === 'down' ? '↓' : '');
   // 잘 때 화면이 까매졌다가 밝아져요
   $('sleepFade').style.opacity = G.sleepT > 0 ? (1 - G.sleepT / C.SLEEP_FADE).toFixed(2) : 0;
   $('frost').style.opacity = (p.freeze / C.FREEZE_TIME).toFixed(2);              // 얼수록 화면 가장자리가 하얘져요
@@ -6999,16 +7189,16 @@ function updateHUD() {
   $('xpLevel').textContent = xp.level;
   $('timer').textContent = (G.under ? `땅속 ${Math.max(1, Math.round(depthBelowSurface(G.player)))}칸 · ` : '') + formatClock(G.time);
   refreshQuick();
-  // 장비 버튼: 손에 든 도구 그림 (빈손이면 글자만)
-  const h = G.bag[G.hand], eq = h ? iconHTML(h.id) + '장비' : '장비';
-  if (equipBtn.dataset.html !== eq) { equipBtn.innerHTML = eq; equipBtn.dataset.html = eq; }
+  // 장비 버튼: 곡괭이·도끼 그림 + 손에 든 도구 그림 (빈손이면 장비 그림만)
+  const h = G.bag[G.hand], eq = h ? iconHTML(h.id) : '', held = equipBtn.querySelector('.ch');
+  if (held.dataset.html !== eq) { held.innerHTML = eq; held.dataset.html = eq; }
   if (mode !== 'play') equipPop.classList.remove('on');
   // 시점 버튼 글자와 1인칭 조준점
   const vl = cam.fp ? '1인칭' : camBack ? '뒤에서' : '3인칭';
   if (viewBtn.textContent !== vl) viewBtn.textContent = vl;
   $('hud').classList.toggle('fp', cam.fp);
   const t = G.target;
-  actionBtn.textContent = t ? t.label : '행동';
+  setCtlLabel(actionBtn, t ? t.label : '');   // 손 그림 아래에 할 수 있는 일(줍기·베기…)이 나와요
   actionBtn.classList.toggle('dim', !t || !t.ok);
 }
 
