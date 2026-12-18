@@ -1021,6 +1021,9 @@ const CONFIG = {
   // 흙·돌 쌓기: 빠른 슬롯이나 가방에서 흙·돌을 쓰면 발밑에 둥그스름하게 깔려서 1개마다 rise칸 올라서요
   //  r = 깔리는 더미의 둥근 굵기 (클수록 넓고 낮게 퍼져요), spread = 더미를 옆으로 늘이는 길이 (반쯤, 방향은 무작위)
   PILE: { rise: 0.4, r: 0.75, spread: 0.2 },
+  // 양동이로 바닥에 뿌린 물·용암 웅덩이: 크기는 흙·돌 더미(PILE)가 땅에 닿은 넓이와 같고, 땅에 스며들지 않고 그대로 남아요
+  //  max = 맵에 남길 수 있는 웅덩이 수(넘으면 오래된 것부터 사라져요), ahead = 바라보는 쪽으로 이만큼 떨어진 자리에 뿌려요(칸), reach = 푸는 거리(칸), lift = 땅에서 뜨는 높이, wobble = 가장자리 울퉁불퉁한 정도
+  POOL: { max: 60, ahead: 0.9, reach: 2.2, lift: { w: 0.05, l: 0.08 }, wobble: 0.09 },
   DIG_START: 0.35,           // 첫 번에 파이는 크기 (다 팠을 때의 몇 배). 칠수록 다 판 크기까지 커져요
   // 가방
   BAG_SLOTS: 36,                 // 가방 칸 수
@@ -1060,6 +1063,7 @@ const CONFIG = {
     { id: 'box',        at: 'bench', need: { log: 6 } },                      // 나무 상자
     { id: 'coat',       at: 'bench', need: { hide: 2, stick: 1 } },           // 가죽 옷
     { id: 'bed',        at: 'bench', need: { hide: 2, log: 3 } },             // 침대
+    { id: 'bucket',     at: 'bench', need: { ironIngot: 3 } },                // 양동이 (물·용암을 푸고 바닥에 뿌려요)
     // 화로 근처 (한 번 쓸 때마다 석탄 1개가 들어요)
     { id: 'copperIngot', at: 'furnace', need: { copperOre: 1, coal: 1 }, xp: 1 },  // 구리 주괴
     { id: 'ironIngot',   at: 'furnace', need: { ironOre: 1, coal: 1 }, xp: 1 },    // 철 주괴
@@ -1146,6 +1150,10 @@ const ITEMS = {
   stick:      { name: '나뭇가지', icon: 'stick' },
   stone:      { name: '돌',       icon: 'stone', pile: 'c' },   // pile = 쓰면 발밑에 쌓아요 (CONFIG.PILE), 'c'는 돌 조각
   dirt:       { name: '흙',       icon: 'dirt', pile: 'e' },    // 'e'는 흙
+  // 양동이: bucket = 'empty'(빈 것: 물·용암을 푸요) / 'w'·'l'(물·용암이 든 것: 바닥에 뿌려요)
+  bucket:      { name: '양동이',        icon: 'bucket', bucket: 'empty' },
+  bucketWater: { name: '물 양동이',     icon: 'bucketWater', bucket: 'w' },
+  bucketLava:  { name: '용암 양동이',   icon: 'bucketLava', bucket: 'l' },
   log:        { name: '통나무',   icon: 'log' },
   berry:      { name: '열매',     icon: 'berry', food: 'BERRY' },
   rawMeat:    { name: '날고기',   icon: 'meat', food: 'RAW_MEAT' },
@@ -2349,6 +2357,26 @@ for (const t in TIER_SWAP) {
 }
 SPRITES.ironOre = { w: 16, h: 16, base: 'copperOre', swap: { '2': 'V', '3': 'i' } };     // 철 광석: 구리 광석 그림의 점 색만 바꿔요
 SPRITES.ironIngot = { w: 16, h: 16, base: 'copperIngot', swap: { '1': '4', '2': '5', '3': '6' } };
+SPRITES.bucket = { w: 16, h: 16, rows: [
+  '................',
+  '.....KKKKKK.....',
+  '....K......K....',
+  '...K........K...',
+  '...K........K...',
+  '.KKKKKKKKKKKKKK.',
+  '.KkkkkkkkkkkkkK.',
+  '.K655555555544K.',
+  '.K655555555544K.',
+  '..K6555555544K..',
+  '..K6555555544K..',
+  '..K6555555544K..',
+  '...K65555544K...',
+  '...K65555544K...',
+  '...KKKKKKKKKK...',
+  '................',
+] };
+SPRITES.bucketWater = { w: 16, h: 16, base: 'bucket', change: { 6: '.K++99++99++99K.' } };
+SPRITES.bucketLava = { w: 16, h: 16, base: 'bucket', change: { 6: '.KoOYOoOYOOoYOK.' } };
 SPRITES.bushBerry = { w: 16, h: 16, base: 'bush', dots: [[4, 5], [9, 6], [5, 8], [11, 9], [7, 10]] };
 // 가죽 옷을 입은 플레이어 = 옷 색만 바꾼 그림
 for (const n of ['d0', 'd1', 'u0', 'u1', 's0', 's1']) {
@@ -2489,6 +2517,7 @@ function newGameData(diff) {
   };
   g.player.x = g.spawn.x; g.player.y = g.spawn.y;
   g.animals = WORLD.animals.map(a => makeAnimal(a.type, a.x, a.y));
+  g.pools = [];             // 양동이로 뿌린 물·용암 웅덩이 (js/terrain.js)
   g.strokes = [];           // 파낸 자리와 무너진 자갈 (js/terrain.js). 땅 모양은 처음 맵 + 이 기록이에요
   g.deep = {};              // 땅속에 놓은 물건 ("x,y" → { c: 글자, z: 높이 }). 땅 위 칸과 따로 있어요
   g.objZ = {};              // 놓은 물건의 높이 ("x,y" → 높이). 땅속 동굴에 놓은 횃불·상자도 그 자리에 있어요
@@ -2507,6 +2536,7 @@ function saveGame() {
   const p = G.player;
   const data = {
     v: 9, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
+    pools: G.pools.map(q => [q.k, Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, Math.round(q.z * 100) / 100, Math.round(q.ang * 100) / 100, Math.round(q.s * 100) / 100]), gaveBucket: !!G.gaveBucket,
     tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops, hand: G.hand, ping: G.ping,
     strokes: G.strokes.map(s => s.h ? [s.t, ...s.a, ...s.b, s.r, s.h] : [s.t, ...s.a, ...s.b, s.r]),   // 파낸 자리 (짧게 숫자만, h는 있을 때만)
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
@@ -2544,6 +2574,8 @@ function loadSave() {
     if (data.dayTime !== undefined) { g.dayTime = data.dayTime; g.day = data.day || 1; }   // 예전 저장은 1일째 아침부터
     if (data.weather) g.weather = data.weather;
     if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; cam.back = !!data.cam.back; cam.zoom = clamp(data.cam.zoom ?? 1, C.ZOOM.min, C.ZOOM.max); }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
+    g.pools = (data.pools || []).map(([k, x, y, z, ang, s]) => ({ k, x, y, z, ang, s }));   // 예전 저장에는 웅덩이가 없어요
+    g.gaveBucket = !!data.gaveBucket;
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
     g.crops = data.crops || {};
@@ -2986,7 +3018,25 @@ function caveAtGrid(i, j, k) {   // 격자 점의 동굴 값 (굵은 격자 8점
 function lavaZone(x, y) { return smoothNoise(x, y, 26, 311) > TR.lavaZone; }
 function pitField(x, y) { return lavaZone(x, y) ? 9 : (TR.pit - smoothNoise(x, y, 6, 312)) * 12; }   // 0보다 작으면 구덩이 안
 // 그 자리 빈 곳이 용암인지 (용암 동굴의 낮은 곳)
-function lavaAt(x, y, z) { return z < TR.lavaLevel && lavaZone(x, y); }
+function lavaAt(x, y, z) { return (z < TR.lavaLevel && lavaZone(x, y)) || poolAt(x, y, z) === 'l'; }
+// ---------- 양동이로 뿌린 물·용암 웅덩이 (G.pools: { k: 'w'|'l', x, y, z(땅 높이), ang(긴 쪽 방향), s(모양 씨앗) }) ----------
+//  크기는 흙·돌 더미가 땅에 닿은 넓이(CONFIG.PILE)와 같아요. 가장자리는 둥글게 울퉁불퉁해요
+function poolAxes() {
+  const P = C.PILE, hw = P.rise < P.r ? Math.sqrt(P.r * P.r - (P.r - P.rise) * (P.r - P.rise)) : P.r;
+  return [hw + P.spread, hw];   // [긴 쪽 반지름, 짧은 쪽 반지름]
+}
+function poolWob(q, th) { return 1 + C.POOL.wobble * Math.sin(3 * th + q.s * 6.28) + C.POOL.wobble * 0.55 * Math.sin(5 * th + q.s * 17); }
+function poolInside(q, x, y) {
+  const [a, b] = poolAxes(), dx = x - q.x, dy = y - q.y, ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+  const u = (dx * ca + dy * sa) / a, v = (-dx * sa + dy * ca) / b;
+  return Math.hypot(u, v) < poolWob(q, Math.atan2(v, u));
+}
+function poolFind(x, y, z) {
+  if (typeof G === 'undefined' || !G || !G.pools) return null;
+  for (const q of G.pools) if (z > q.z - 0.8 && z < q.z + 1.2 && poolInside(q, x, y)) return q;
+  return null;
+}
+function poolAt(x, y, z) { const q = poolFind(x, y, z); return q ? q.k : null; }
 
 // =====================================================================
 //  3) 밀도: 격자 점 (i, j, k) → 값 (> 0 이면 땅속)
@@ -4336,6 +4386,43 @@ function pileUnder(id, slot) {
   G.target = findTarget();
 }
 
+// ---------- 양동이: 물·용암을 푸고, 담은 것을 바닥에 뿌려요 (웅덩이는 땅에 스며들지 않고 그대로 남아요) ----------
+function facing() { const p = G.player, l = Math.hypot(p.fx, p.fy) || 1; return [p.fx / l, p.fy / l]; }
+// 푸는 자리 찾기: 바라보는 쪽 가까운 곳부터 웅덩이 → 호수 → 용암 동굴 순서로 (물·용암 웅덩이는 통째로 퍼 가요, 호수와 용암 동굴은 줄지 않아요)
+function findLiquid() {
+  const p = G.player, [fx, fy] = facing(), R = C.POOL.reach, LY = TR.lavaLevel;
+  for (let d = 0; d <= R; d += 0.4) {
+    const x = p.x + fx * d, y = p.y + fy * d;
+    const q = poolFind(x, y, p.z); if (q) return { k: q.k, pool: q };
+    const t = tileAt(Math.floor(x), Math.floor(y));
+    if ((t === 'W' || t === '~') && p.z > -3) return { k: 'w' };
+    if (lavaZone(x, y) && !solidAt(x, y, LY - 0.3) && Math.abs(p.z - LY) < 2.5) return { k: 'l' };
+  }
+  return null;
+}
+function useBucket(id, slot) {
+  const p = G.player, k = ITEMS[id].bucket;
+  if (k === 'empty') {
+    const f = findLiquid();
+    if (!f) { toast('푸을 물이나 용암이 가까이 없어요 (바라보는 쪽 앞에서 눌러 보세요)'); return; }
+    if (f.pool) { G.pools.splice(G.pools.indexOf(f.pool), 1); G.poolVer = (G.poolVer || 0) + 1; }
+    removeItem(id, 1, slot); addItem(f.k === 'w' ? 'bucketWater' : 'bucketLava', 1);
+    G.swingT = C.SWING_TIME;
+    toast(f.k === 'w' ? '물을 펐어요' : '용암을 펐어요');
+    return;
+  }
+  // 뿌리기: 바라보는 쪽 조금 앞 땅에 (흙·돌 더미와 같은 크기, 방향은 무작위로 조금 돌려서 모양이 다 달라요)
+  const [fx, fy] = facing(), [a] = poolAxes(), d = a + C.POOL.ahead, x = p.x + fx * d, y = p.y + fy * d;
+  const gz = groundBelow(x, y, p.z + 1.0), t = tileAt(Math.floor(x), Math.floor(y));
+  if (p.inWater || ((t === 'W' || t === '~') && p.z > -3) || Math.abs(gz - p.z) > 1.2 || solidAt(x, y, gz + 0.4)) { toast('여기에는 뿌릴 수 없어요 (평평한 땅 앞에서 눌러 보세요)'); return; }
+  G.pools.push({ k, x, y, z: gz, ang: Math.random() * Math.PI, s: Math.random() });
+  if (G.pools.length > C.POOL.max) G.pools.shift();
+  G.poolVer = (G.poolVer || 0) + 1;
+  removeItem(id, 1, slot); addItem('bucket', 1);
+  G.swingT = C.SWING_TIME;
+  toast(k === 'w' ? '물을 뿌렸어요' : '용암을 뿌렸어요! 가까이 가면 뜨거워요');
+}
+
 // 아이템 쓰기 (slot = 가방의 몇 번 칸에서 쓰는지: 그 칸에서 먼저 빼요)
 function useItem(id, fromBag, slot) {
   const it = ITEMS[id];
@@ -4343,6 +4430,7 @@ function useItem(id, fromBag, slot) {
   if (it.food) { eat(id, slot); if (fromBag) renderBag(); }
   else if (it.place) { if (fromBag) closeBag(); placeItem(id, slot); }
   else if (it.pile) { pileUnder(id, slot); if (fromBag) renderBag(); }
+  else if (it.bucket) { if (fromBag) closeBag(); useBucket(id, slot); }
   else if (it.tool) { holdSlot(G.hand === slot ? -1 : slot); if (fromBag) renderBag(); }
   else if (it.wear) toast('가지고만 있으면 자동으로 입어요 (덜 지쳐서 허기가 천천히 줄어요)');
   else toast('제작 재료예요');
@@ -5467,6 +5555,37 @@ function buildCaveDeco(list, group) {
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = mat === R3.decoMat;
     group.add(mesh);
+  }
+}
+// ---------- 양동이로 뿌린 물·용암 웅덩이 ----------
+//  가운데에서 바깥으로 4겹(가운데, 0.45, 0.8, 가장자리)의 둥근 부채꼴 그물이고, 점마다 그 아래 땅 높이에 붙어요 (땅이 비탈져도 땅을 따라 납작하게 깔려요)
+//  가장자리는 땅에 살짝 묻혀서 물은 얕은 물빛으로(shore), 용암은 가장자리까지 붉게 이어져요
+function buildPools() {
+  const key = G.pools.length + ':' + (G.poolVer || 0) + ':' + terrainVer;
+  if (R3.poolKey === key) return;
+  R3.poolKey = key;
+  if (!R3.poolGroup) { R3.poolGroup = new THREE.Group(); R3.scene.add(R3.poolGroup); }
+  for (const m of [...R3.poolGroup.children]) { R3.poolGroup.remove(m); m.geometry.dispose(); }
+  const SEG = 24, RINGS = [0, 0.45, 0.8, 1], [a, b] = poolAxes();
+  for (const q of G.pools) {
+    const pos = [], shore = [], idx = [], lift = C.POOL.lift[q.k], ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+    for (let r = 0; r < RINGS.length; r++) for (let s = 0; s < (r ? SEG : 1); s++) {
+      const th = s / SEG * Math.PI * 2, w = RINGS[r] * poolWob(q, th), u = a * w * Math.cos(th), v = b * w * Math.sin(th);
+      const x = q.x + u * ca - v * sa, y = q.y + u * sa + v * ca;
+      const hz = groundBelow(x, y, q.z + 1.2) + (r === RINGS.length - 1 ? lift * 0.3 : lift);
+      pos.push(x, hz, y); shore.push(RINGS[r]);
+    }
+    const at = (r, s) => r ? 1 + (r - 1) * SEG + (s % SEG) : 0;
+    for (let s = 0; s < SEG; s++) idx.push(0, at(1, s + 1), at(1, s));
+    for (let r = 1; r < RINGS.length - 1; r++) for (let s = 0; s < SEG; s++) idx.push(at(r, s), at(r, s + 1), at(r + 1, s), at(r, s + 1), at(r + 1, s + 1), at(r + 1, s));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('shore', new THREE.Float32BufferAttribute(q.k === 'w' ? shore.map(v => v * 0.3) : shore.map(() => 0), 1));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));   // 늘 위쪽을 봐요 (물은 빛을 받아요)
+    g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, q.k === 'w' ? R3.waterMat : R3.lavaMat);
+    mesh.frustumCulled = false; mesh.renderOrder = q.k === 'w' ? 2 : 1;
+    R3.poolGroup.add(mesh);
   }
 }
 function S_at(r, a, b, c) { return r.S[(clamp(c, 0, RZ - 1) * RX + b) * RX + a]; }
@@ -6621,6 +6740,7 @@ function placeObjects(t) {
   for (const k of MOVING_KINDS) R3[k].count = 0;
   const fires = R3.fireSpots.slice();
   for (const g of R3.chunks.values()) for (const sp of g.userData.lavaSpots) if (Math.abs(sp[0] - P.x) < 14 && Math.abs(sp[1] - P.y) < 14) fires.push(sp);   // 용암 불빛
+  for (const q of G.pools) if (q.k === 'l' && Math.abs(q.x - P.x) < 14 && Math.abs(q.y - P.y) < 14) fires.push([q.x, q.y, q.z + 0.5, 'lava', q.s * 50]);   // 뿌린 용암 웅덩이 불빛
   for (const [x, z, gy, kind, tx] of fires) {
     if (kind === 'fire') {
       const f = 1 + Math.sin(t * 14 + tx) * 0.12 + Math.sin(t * 23) * 0.06;
@@ -7106,6 +7226,7 @@ function draw(now) {
     dropAllChunks();
     R3.game = G; R3.objSig = null; R3.grassKey = null; R3.camY = null; R3.cutY = null;
   }
+  buildPools();
   updateChunks(R3.chunks.size ? 2 : 40);   // 처음에는 한꺼번에, 그다음은 한 프레임에 2조각씩
   TIME.value = t;
   const fires = placeObjects(t);
@@ -7806,6 +7927,7 @@ function beginPlay() {
   keyAction = touchAction = keyDig = touchDig = false;
   endJoystick(); endCamDrag();
   showScreen(null);
+  if (!G.gaveBucket) { G.gaveBucket = true; addItem('bucket', 1); toast('양동이를 하나 받았어요 (물·용암을 푸고 바닥에 뿌려 봐요)'); }   // 실험용으로 한 번 줘요
   refreshQuick();
 }
 // 시작 화면에서 고른 난이도
