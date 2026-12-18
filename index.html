@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:50</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/19 00:09</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -1043,7 +1043,7 @@ const CONFIG = {
   BAG_SLOTS: 36,                 // 가방 칸 수
   STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
   QUICK_SLOTS: 10,               // 화면 아래 빠른 슬롯 칸 수 (가방의 1번 ~ 10번 칸을 그대로 보여 줘요)
-  SWING_TIME: 0.42,               // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
+  SWING_TIME: 0.6,                // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
   ANIM: {                        // 사람 움직임 (걷기·휘두르기). 휘두르기 자세는 render.js SWING_KEYS
     walkStride: 0.78, runStride: 1.05,   // 한 걸음(발이 땅에 닿아 다음 발이 닿을 때까지)이 나아가는 거리(칸): 발이 땅에서 미끄러지지 않게 걸음 속도를 정해요
     walkSwing: 0.62, runSwing: 0.85,     // 다리가 앞뒤로 벌어지는 크기 (라디안)
@@ -7200,18 +7200,19 @@ function updateModel(key, make, x, z, dx, dz, moving, t, hitT, y) {
 const ease = u => u * u * (3 - 2 * u), lerp = (a, b, u) => a + (b - a) * u;
 // 휘두르기 키 자세: [시각(0~1), 어깨, 팔꿈치, 도구 각도, 몸 숙임, 몸 비틀기, 웅크림]  (도구 각도 0 = 똑바로 서 있음, 양수 = 앞으로 눕힘)
 const SWING_KEYS = [
-  [0.00, -0.35, -0.50, -0.05, 0.00, 0.00, 0.00],
-  [0.12, -0.80, -0.95, -0.50, -0.06, 0.16, 0.20],   // 준비: 살짝 웅크리며 뒤로
-  [0.50, -1.95, -1.15, -0.55, -0.16, 0.45, 0.00],   // 머리 위 뒤로 든 자세 (도끼 머리가 머리 뒤쪽 위에 와요)
-  [0.63, -1.15, -0.35, 1.75, 0.42, -0.30, 0.38],    // 내리친 자세 (빠르게): 도끼가 앞 아래를 향해요
-  [0.72, -1.12, -0.38, 1.7, 0.4, -0.28, 0.34],    // 맞은 뒤 잠깐 멈춤
-  [1.00, -0.35, -0.50, -0.05, 0.00, 0.00, 0.00],
+  [0.00, -0.35, -0.50, -0.05, 0.00, 0.00, 0.00, 0.00],
+  [0.10, -0.55, -0.80, -0.20, -0.02, 0.20, 0.10, -0.10],   // 준비: 도끼를 오른쪽 허리 아래에 두 손으로 들고 있어요
+  [0.30, -1.30, -1.10, -0.35, -0.10, 0.62, 0.05, -0.30],   // 들어 올리기: 오른쪽 위로 비스듬히, 몸이 오른쪽으로 돌아요
+  [0.50, -2.05, -1.25, -0.55, -0.20, 0.75, 0.00, -0.25],   // 꼭대기: 오른쪽 어깨 위 뒤에 도끼, 몸을 뒤로 젖혀요
+  [0.64, -1.10, -0.35, 1.75, 0.42, -0.45, 0.38, 0.22],     // 내리침 (빠르게): 오른쪽 위에서 왼쪽 아래로 몸을 비틀며 비스듬히
+  [0.74, -1.05, -0.40, 1.70, 0.40, -0.42, 0.34, 0.22],     // 맞은 뒤 잠깐 멈춤
+  [1.00, -0.35, -0.50, -0.05, 0.00, 0.00, 0.00, 0.00],
 ];
 function swingPose(k) {
   let a = SWING_KEYS[0], b = SWING_KEYS[1];
   for (let n = 1; n < SWING_KEYS.length; n++) { if (k <= SWING_KEYS[n][0]) { a = SWING_KEYS[n - 1]; b = SWING_KEYS[n]; break; } }
   let u = (k - a[0]) / (b[0] - a[0] || 1); u = clamp(u, 0, 1);
-  u = b === SWING_KEYS[3] ? u * u * (1.6 - 0.6 * u) : ease(u);   // 내리칠 때는 점점 빨라져요
+  u = b === SWING_KEYS[4] ? u * u * (1.6 - 0.6 * u) : ease(u);   // 내리칠 때는 점점 빨라져요
   return a.slice(1).map((v, n) => lerp(v, b[n + 1], u));
 }
 function posePlayer(pp, p, t, dt, holding) {
@@ -7248,8 +7249,8 @@ function posePlayer(pp, p, t, dt, holding) {
   if (sw) {
     const arm = pp.arms[0], el = arm.userData.elbow, la = pp.arms[1];
     arm.rotation.x = sw[0]; el.rotation.x = sw[1]; toolPitch = sw[2];
-    arm.rotation.z = 0;
-    if (tool) { la.rotation.x = sw[0] * 0.72 - 0.3; la.userData.elbow.rotation.x = sw[1] * 0.9 - 0.2; la.rotation.z = 0.2; la.userData.elbow.rotation.z = 0; }   // 왼손도 자루를 같이 잡아요
+    arm.rotation.z = sw[6];
+    if (tool) { la.rotation.x = sw[0] * 0.72 - 0.3; la.userData.elbow.rotation.x = sw[1] * 0.9 - 0.2; la.rotation.z = sw[6] * 0.6 + 0.2; la.userData.elbow.rotation.z = 0; }   // 왼손도 자루를 같이 잡아요
   } else pp.arms[1].rotation.z = 0;
   if (pp.tool) pp.tool.rotation.x = (sw ? toolPitch : toolPitch + 0) - pp.arms[0].rotation.x - pp.arms[0].userData.elbow.rotation.x + (sw ? 0 : 0);
   const tors = pp.torso;
