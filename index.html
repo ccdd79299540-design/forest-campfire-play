@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:41</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 21:46</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -644,9 +644,10 @@ const CONFIG = {
     // 미니어처 흐림: 플레이어 둘레만 또렷하고, 카메라 가까운 것(앞 나무)과 먼 곳은 흐려져요
     focusSharp: 3.5,         // 플레이어 거리에서 앞뒤로 이만큼(칸)은 또렷해요
     focusRange: 7,           // 또렷한 곳에서 이만큼(칸) 멀어지면 가장 흐려요
-    blur: 4.2,               // 가장 흐릴 때 번지는 점 수
+    blur: 2.4,               // 가장 흐릴 때 번지는 점 수
     vignette: 0.32,          // 화면 가장자리를 어둡게 하는 정도
-    levels: 64,              // 색 단계 수 (작을수록 도트 그림처럼 색이 뚝뚝 끊겨요)
+    dither: 0.45,            // 색 단계 사이를 점무늬로 섞는 정도 (1 = 옛날 방식, 0 = 깔끔한 색 띠)
+    levels: 28,              // 색 단계 수 (작을수록 도트 그림처럼 색이 뚝뚝 끊겨요)
   },
 
   // 낮과 밤: 하루 20분 = 낮 10분 → 저녁 1.5분 → 밤 7분 → 새벽 1.5분 (초)
@@ -6134,7 +6135,7 @@ function makePost() {
     uniforms: {
       tColor: { value: rt.texture }, tDepth: { value: rt.depthTexture },
       uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: 0.5 }, uFar: { value: 120 },
-      uOutline: { value: P.outline }, uRim: { value: P.rim }, uSat: { value: P.saturation }, uCon: { value: P.contrast },
+      uOutline: { value: P.outline }, uRim: { value: P.rim }, uDither: { value: P.dither }, uSat: { value: P.saturation }, uCon: { value: P.contrast },
       uShadow: { value: new THREE.Color(P.shadowTint) }, uShadowMix: { value: P.shadowMix },
       uLight: { value: new THREE.Color(P.lightTint) }, uLightMix: { value: P.lightMix },
       uVig: { value: P.vignette }, uLevels: { value: P.levels }, uTilt: { value: 0 },
@@ -6156,7 +6157,7 @@ function makePost() {
       ${CAP_GRAIN_GLSL}
       ${SLAB_GLSL}
       float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
-      uniform float uRim;
+      uniform float uRim, uDither;
       float vn(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
       float depthAt(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, uNear, uFar); }
       vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -6216,7 +6217,7 @@ function makePost() {
         // 화면 가장자리를 살짝 어둡게
         vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * uVig * 1.6;
         // 색 단계 (점무늬로 섞기)
-        c = floor(clamp(c, 0.0, 1.0) * uLevels + bayer(gl_FragCoord.xy)) / uLevels;
+        c = floor(clamp(c, 0.0, 1.0) * uLevels + 0.5 + (bayer(gl_FragCoord.xy) - 0.5) * uDither) / uLevels;
         gl_FragColor = vec4(c, 1.0);
       }`,
     depthTest: false, depthWrite: false,
