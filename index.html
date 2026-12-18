@@ -40,21 +40,29 @@ button { font-family: inherit; cursor: pointer; }
 #flash.on { opacity: .75; transition: none; }
 #sleepFade { position: fixed; inset: 0; pointer-events: none; z-index: 7; background: #05060c; opacity: 0; }
 #hurtFlash.on { opacity: 1; transition: none; }
-#timer {
+/* 오른쪽 위: 작은 지도는 오른쪽 끝, 그 바로 왼쪽에 시간·음악·시점 버튼을 세로로 */
+#topRight {
   position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: 10px;
-  background: rgba(0,0,0,.4); padding: 8px 12px; border-radius: 10px;
-  font-size: 15px; font-variant-numeric: tabular-nums;
+  display: flex; gap: 6px; align-items: flex-start;
+}
+#topBtns { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#miniMap, #bigMap { position: static; }   /* 맨 위 canvas 규칙(게임 화면용)을 지도에는 쓰지 않아요 */
+#miniMap {
+  display: block; width: 96px; height: 96px; border-radius: 6px; pointer-events: auto; cursor: pointer;
+  border: 2px solid rgba(255,255,255,.6); background: #0e140c; image-rendering: pixelated; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+}
+#timer {
+  background: rgba(0,0,0,.4); padding: 6px 8px; border-radius: 10px; white-space: nowrap;
+  font-size: 13px; font-variant-numeric: tabular-nums;
 }
 #musicBtn {
-  position: absolute; top: calc(env(safe-area-inset-top) + 54px); right: 10px;
-  width: 42px; height: 36px; border-radius: 10px; pointer-events: auto;
-  background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 18px;
+  width: 42px; height: 30px; border-radius: 10px; pointer-events: auto;
+  background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 17px;
 }
 #musicBtn.off { opacity: .45; text-decoration: line-through; }
 /* 시점 버튼(1인칭/3인칭)과 1인칭 가운데 조준점 */
 #viewBtn {
-  position: absolute; top: calc(env(safe-area-inset-top) + 98px); right: 10px;
-  width: 52px; height: 32px; border-radius: 10px; pointer-events: auto;
+  width: 52px; height: 30px; border-radius: 10px; pointer-events: auto;
   background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 13px; font-weight: bold;
 }
 #cross {
@@ -159,11 +167,25 @@ button { font-family: inherit; cursor: pointer; }
 .cl:empty { display: none; }
 #actionBtn.lbl .ci, #jumpBtn.lbl .ci { margin-top: -2px; margin-bottom: 2px; }
 
+/* 핑 표시: 세상 속 핑 자리(화면 밖이면 화면 끝)에 노란 핀과 거리 */
+#pingMark { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; }
+#pingMark.on { display: flex; }
+#pingMark .pin { width: 14px; height: 14px; background: #ffd84a; border: 2px solid #3a2a10; transform: rotate(45deg); margin-bottom: 4px; }
+#pingMark span { font-size: 12px; font-weight: bold; color: #ffd84a; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+/* 전체 지도 화면 */
+#mapScreen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10,20,10,.88); z-index: 20; padding: 12px; }
+#mapScreen.on { display: flex; }
+.mapPanel { position: relative; background: #2b3d24; border: 2px solid #6c8f4e; border-radius: 16px; padding: 14px; text-align: center; max-width: 100%; }
+#bigMap { display: block; margin: 6px auto; border-radius: 6px; border: 2px solid rgba(255,255,255,.5); image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+.mapHelp { font-size: 13px; color: #cfe3b8; margin: 4px 0; }
+.mapPanel .row { display: flex; gap: 8px; }
+.mapPanel .btn { margin-top: 6px; padding: 10px; font-size: 16px; }
+
 /* 버튼 배치 바꾸기: 버튼마다 점선 테두리, 고른 버튼은 노란 테두리. 위쪽에 크기 막대와 완료 버튼 */
 #hud.layout #joyBase, #hud.layout #actionBtn, #hud.layout #jumpBtn, #hud.layout #digBtn,
 #hud.layout #runBtn, #hud.layout #bagBtn, #hud.layout #equipBtn { pointer-events: auto; outline: 2px dashed rgba(255,255,255,.8); outline-offset: 3px; cursor: move; touch-action: none; }
 #hud.layout .sel { outline: 3px solid #ffcf7a !important; }
-#hud.layout #quick, #hud.layout #viewBtn, #hud.layout #musicBtn { opacity: .35; }
+#hud.layout #quick, #hud.layout #viewBtn, #hud.layout #musicBtn, #hud.layout #miniMap { opacity: .35; }
 #layoutBar {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); z-index: 30;
   width: min(340px, calc(100% - 20px)); display: none; flex-direction: column; gap: 8px;
@@ -276,9 +298,16 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <div class="icons" id="bubbles"></div>
     <div class="xp"><div class="xpFill" id="xpFill"></div><span id="xpLevel">0</span></div>
   </div>
-  <div id="timer">00:00</div>
-  <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
-  <button id="viewBtn" aria-label="시점 바꾸기 (3인칭/뒤에서/1인칭)">3인칭</button>
+  <!-- 오른쪽 위: 시간·음악·시점 버튼 + 작은 지도 (누르면 전체 지도) -->
+  <div id="topRight">
+    <div id="topBtns">
+      <div id="timer">00:00</div>
+      <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
+      <button id="viewBtn" aria-label="시점 바꾸기 (3인칭/뒤에서/1인칭)">3인칭</button>
+    </div>
+    <canvas id="miniMap" aria-label="지도 (누르면 전체 지도)"></canvas>
+  </div>
+  <div id="pingMark"><div class="pin"></div><span id="pingDist"></span></div>
   <div id="cross"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
   <button id="bagBtn" aria-label="가방"></button>
@@ -289,6 +318,18 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
   <button id="digBtn" aria-label="파기"></button>
   <button id="actionBtn" aria-label="행동"></button>
   <div id="quick"></div>
+</div>
+
+<!-- 전체 지도: 내가 어디 있는지 보고, 눌러서 핑을 찍어요 -->
+<div id="mapScreen">
+  <div class="mapPanel">
+    <button class="xBtn" id="xMapBtn" aria-label="지도 닫기">✕</button>
+    <h1 style="font-size:22px">지도</h1>
+    <p class="mapHelp">지도를 누르면 그곳에 <b>핑</b>을 찍어요 · 핑을 다시 누르면 지워져요</p>
+    <canvas id="bigMap"></canvas>
+    <p class="mapHelp" id="mapInfo"></p>
+    <div class="row"><button class="btn sub" id="clearPingBtn">핑 지우기</button><button class="btn" id="closeMapBtn">닫기</button></div>
+  </div>
 </div>
 
 <!-- 버튼 배치 바꾸기: 버튼을 끌어서 옮기고, 눌러서 고른 뒤 크기를 바꿔요 -->
@@ -934,6 +975,24 @@ const CONFIG = {
   SAVE_INTERVAL: 5,          // 자동 저장 간격 (초)
   TOAST_TIME: 1.6,           // 안내 문구가 보이는 시간 (초)
   JOYSTICK_RADIUS: 50,       // 조이스틱이 움직이는 반경 (픽셀, 조이스틱 크기를 바꾸면 같이 커지고 작아져요)
+  // 지도: 오른쪽 위 작은 지도(미니맵, 북쪽이 위)를 누르면 맵 전체 지도가 열려요. 전체 지도를 눌러 핑을 찍어요
+  MAP_VIEW: {
+    mini: 96,                // 작은 지도 한 변 크기 (화면 픽셀)
+    miniTiles: 40,           // 작은 지도에 보이는 칸 수 (한 변, 플레이어가 가운데)
+    refresh: 2,              // 지도 위 물건(나무·내가 놓은 것)을 다시 그리는 간격 (초)
+    big: 560,                // 전체 지도 한 변 최대 크기 (화면 픽셀, 화면이 작으면 더 작게)
+    pingNear: 4,             // 전체 지도에서 핑 둘레 이 거리(칸) 안을 누르면 핑을 지워요
+    pingReach: 2,            // 핑 찍은 곳에 이 거리(칸) 안으로 오면 핑이 사라져요
+    beamHeight: 40,          // 세상에 서는 핑 빛기둥 높이 (칸)
+    cone: 35,                // 작은 지도의 보는 방향 부채꼴 반쪽 각도 (도)
+    shade: 0.09,             // 언덕 그림자 세기 (높이 차 1칸마다)
+    colors: {                // 지도 색 (땅 색은 render.js GROUND_PAL에서 가져와요)
+      shallow: '#5c9ad2', deep: '#356aa8', tree: '#24481f', pine: '#24483e', jungleTree: '#163c19',
+      rock: '#8c8c96', bush: '#3f6c2e', cactus: '#4f7f3a', snow: '#e8f0ff',
+      mine: '#ff9a3a', bed: '#ff5a5a', outside: '#0e140c',
+      player: '#ffffff', ping: '#ffd84a',
+    },
+  },
   // 조작 버튼 배치 바꾸기 (가방 창 아래 '버튼 배치' 버튼): 끌어서 옮기고, 고른 버튼 크기를 바꿔요. 이 기기에 따로 기억해요
   CONTROLS: {
     key: 'forest-campfire-controls',   // 기억해 두는 자리 이름 (게임 저장과 따로라서 새로 시작해도 그대로예요)
@@ -2261,7 +2320,7 @@ let camBack = false;
 let moveYawHold = null;
 // 보는 쪽으로 몸을 돌리는 시점인지 (1인칭, 뒤에서): 끌어서 둘러보고, 바라보는 쪽 대상을 먼저 골라요
 function aimView() { return cam.fp || camBack; }
-let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'layout'(버튼 배치 바꾸기) | 'result'
+let mode = 'start';   // 'start' | 'play' | 'bag' | 'chest' | 'map'(전체 지도) | 'layout'(버튼 배치 바꾸기) | 'result'
 let G = null;         // 지금 플레이 중인 게임의 모든 데이터
 
 function emptyBag() { return Array(C.BAG_SLOTS).fill(null); }   // 36칸짜리 빈 가방
@@ -2320,6 +2379,7 @@ function newGameData(diff) {
   g.objZ = {};              // 놓은 물건의 높이 ("x,y" → 높이). 땅속 동굴에 놓은 횃불·상자도 그 자리에 있어요
   g.under = false;          // 땅속에 있는지 (매 프레임 계산)
   g.hand = -1;              // 손에 든 도구가 있는 가방 칸 번호 (-1 = 빈손)
+  g.ping = null;            // 지도에 찍은 핑 { x, y } (없으면 null)
   g.swingT = 0;             // 팔을 휘두르는 남은 시간
   g.crops = {};             // 심은 밀 ("x,y" → 자란 시간(초)). 밭(f)에 씨앗을 심으면 그 칸이 w가 돼요
   g.player.z = null;        // 처음 땅 높이는 게임을 시작할 때 계산해요 (enterWorld)
@@ -2332,7 +2392,7 @@ function saveGame() {
   const p = G.player;
   const data = {
     v: 9, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
-    tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops, hand: G.hand,
+    tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops, hand: G.hand, ping: G.ping,
     strokes: G.strokes.map(s => s.h ? [s.t, ...s.a, ...s.b, s.r, s.h] : [s.t, ...s.a, ...s.b, s.r]),   // 파낸 자리 (짧게 숫자만, h는 있을 때만)
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
     animals: G.animals.map(a => Object.assign({ type: a.type, x: a.x, y: a.y, hp: a.hp }, a.baby > 0 && { baby: Math.round(a.baby) }, a.breedCd > 0 && { breedCd: Math.round(a.breedCd) })),
@@ -2373,6 +2433,7 @@ function loadSave() {
     g.deep = data.deep || {};
     g.crops = data.crops || {};
     g.hand = data.hand ?? -1;
+    g.ping = data.ping && Number.isFinite(data.ping.x) ? { x: data.ping.x, y: data.ping.y } : null;   // 예전 저장에는 핑이 없어요
     g.strokes = (data.strokes || []).map(([t, ax, ay, az, bx, by, bz, r, h]) => h ? { t, a: [ax, ay, az], b: [bx, by, bz], r, h } : { t, a: [ax, ay, az], b: [bx, by, bz], r });
     g.fillCount = g.strokes.filter(s => FILL_MAT[s.t]).length;   // 채운 자리 수 (무너진 자갈·쌓은 흙·돌)
     if (data.v < 7) { g.player.z = null; leaveOldCaves(g, data); }   // 층으로 나뉜 지하가 있던 저장
@@ -3908,7 +3969,7 @@ function playBar(t) {
 function tickMusic() {
   const ctx = music.ctx;
   if (!ctx || ctx.state !== 'running') return;
-  const playing = music.on && (mode === 'play' || mode === 'bag' || mode === 'chest' || mode === 'layout');
+  const playing = music.on && (mode === 'play' || mode === 'bag' || mode === 'chest' || mode === 'layout' || mode === 'map');
   const target = playing ? C.MUSIC.volume : 0;
   if (target !== music.target) {   // 켜야 할지 꺼야 할지가 바뀌면 천천히 맞춰요
     const g = music.master.gain, now = ctx.currentTime;
@@ -5707,6 +5768,9 @@ function initScene() {
   // 낚시: 낚싯대(갈색 줄)와 낚싯줄(밝은 줄, 축 처져요), 빨강·하양 찌
   const lineOf = (n, hex) => { const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.LineBasicMaterial({ color: hex })); l.frustumCulled = false; l.visible = false; scene.add(l); return l; };
   R3.rodLine = lineOf(2, '#b08050'); R3.fishLine = lineOf(10, '#e8e4d8');
+  R3.pingBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, C.MAP_VIEW.beamHeight, 6).translate(0, C.MAP_VIEW.beamHeight / 2, 0),
+    new THREE.MeshBasicMaterial({ color: C.MAP_VIEW.colors.ping, transparent: true, opacity: 0.6, fog: false, depthWrite: false }));
+  R3.pingBeam.visible = false; R3.scene.add(R3.pingBeam);
   makeFarMeshes();
   R3.post = makePost();
   R3.skyDome = makeSky(); scene.add(R3.skyDome);
@@ -5960,6 +6024,46 @@ function makeFarMeshes() {
   R3.scene.add(R3.farGround);
 }
 // 먼 땅 그물과 맵 그림 (칸마다 한 점: 땅 종류 색, 물은 물빛)
+// 지도 그림: 칸 하나 = 점 하나 (MAP_W × MAP_H). 땅 색 + 언덕 그림자 + 물 + 나무·바위 + 내가 놓은 것
+//  땅과 물은 게임마다 한 번만 계산하고(mapBase), 물건은 부를 때마다 지금 칸(G.tiles)으로 다시 칠해요
+const MAP_IMG = { game: null, base: null, cv: null };
+function drawMapImage() {
+  const M = MAP_IMG, K = C.MAP_VIEW.colors;
+  if (!M.cv) { M.cv = document.createElement('canvas'); M.cv.width = MAP_W; M.cv.height = MAP_H; }
+  if (M.game !== G) {
+    M.game = G;
+    const base = new Uint8ClampedArray(MAP_W * MAP_H * 4);
+    for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
+      const ch = WORLD.tiles[ty][tx], v = hash(tx, ty, 777);
+      let c = ch === 'W' ? hexRGB(K.deep) : ch === '~' ? hexRGB(K.shallow) : GROUND_PAL[WORLD.ground[ty * MAP_W + tx]][v < 0.3 ? 1 : 2];
+      if (ch !== 'W' && ch !== '~') {   // 언덕 그림자: 북서쪽보다 높으면 밝게, 낮으면 어둡게 (해가 북서쪽에 있는 것처럼)
+        const d = worldHeight(tx, ty) - worldHeight(tx - 1, ty - 1), k = 1 + clamp(d * C.MAP_VIEW.shade, -0.3, 0.3);
+        c = c.map(x => x * k);
+      }
+      base.set([c[0], c[1], c[2], 255], (ty * MAP_W + tx) * 4);
+    }
+    M.base = base;
+  }
+  const img = new ImageData(new Uint8ClampedArray(M.base), MAP_W, MAP_H), d = img.data;
+  const OBJ = { T: null, R: hexRGB(K.rock), B: hexRGB(K.bush), c: hexRGB(K.cactus), n: hexRGB(K.snow),
+    H: hexRGB(K.mine), O: hexRGB(K.mine), F: hexRGB(K.mine), X: hexRGB(K.mine), i: hexRGB(K.mine), Z: hexRGB(K.bed) };
+  const tree = { snow: hexRGB(K.pine), mountain: hexRGB(K.pine), jungle: hexRGB(K.jungleTree) }, treeDef = hexRGB(K.tree);
+  for (let ty = 0; ty < MAP_H; ty++) for (let tx = 0; tx < MAP_W; tx++) {
+    const ch = G.tiles[ty][tx];
+    if (!(ch in OBJ)) continue;
+    const c = ch === 'T' ? tree[biomeAt(tx, ty)] || treeDef : OBJ[ch];
+    d.set(c, (ty * MAP_W + tx) * 4);
+  }
+  M.cv.getContext('2d').putImageData(img, 0, 0);
+  return M.cv;
+}
+// 핑 빛기둥: 핑 찍은 곳에 하늘까지 노란 빛기둥이 서요 (안개에 묻히지 않아요)
+function placePing() {
+  const b = R3.pingBeam, P = G.ping;
+  b.visible = !!P;
+  if (P) b.position.set(P.x, Math.max(surfaceH(P.x, P.y), C.WATER_Y), P.y);
+}
+
 function buildFarGround() {
   const F = C.FAR, st = F.step, lo = -F.skirt, nx = Math.round((MAP_W + 2 * F.skirt) / st) + 1, ny = Math.round((MAP_H + 2 * F.skirt) / st) + 1;
   const pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = [];
@@ -6808,6 +6912,7 @@ function draw(now) {
   updateSky(dt);
   updateFar(close || (R3.lowK || 0) > 0.3);
   placeWeather(t, dt);
+  placePing();
 
   // 카메라: 플레이어를 비스듬한 대각선 위에서 내려다봐요
   const p = G.player, yaw = cam.yaw * Math.PI / 180;
@@ -7288,6 +7393,112 @@ function setCtlLabel(btn, text) {
   if (l.textContent !== text) { l.textContent = text; btn.classList.toggle('lbl', !!text); }
 }
 
+// =====================================================================
+//  지도 (CONFIG.MAP_VIEW): 오른쪽 위 작은 지도(북쪽이 위, 내가 가운데) → 누르면 맵 전체 지도
+//   전체 지도를 누르면 그곳에 핑을 찍어요. 핑은 작은 지도·전체 지도·세상(노란 빛기둥 + 화면의 핀과 거리)에 보여요
+//   지도 그림은 render.js drawMapImage (칸 하나 = 점 하나)
+// =====================================================================
+const miniMap = $('miniMap'), bigMap = $('bigMap'), MV = C.MAP_VIEW, _pv = new THREE.Vector3();
+let mapDrawnAt = -1e9;
+function mapImage(force) {   // 나무를 베거나 물건을 놓은 것이 보이게 가끔(refresh초마다) 다시 그려요
+  const now = performance.now();
+  if (force || MAP_IMG.game !== G || now - mapDrawnAt > MV.refresh * 1000) { drawMapImage(); mapDrawnAt = now; }
+  return MAP_IMG.cv;
+}
+function fitCanvas(cv, css) {   // 화면 픽셀에 맞춰 또렷하게 (휴대폰은 한 점이 화면 픽셀 2~3개)
+  const r = Math.round(css * (window.devicePixelRatio || 1));
+  if (cv.width !== r) { cv.width = cv.height = r; }
+  cv.style.width = cv.style.height = css + 'px';
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  return [g, r, r / css];
+}
+const camDir = () => { const a = cam.yaw * Math.PI / 180; return [-Math.sin(a), -Math.cos(a)]; };   // 카메라가 보는 쪽 (맵 x, y)
+// 플레이어: 바라보는 쪽을 가리키는 흰 화살표 + 카메라가 보는 쪽 옅은 부채꼴
+function drawMe(g, x, y, r, cone) {
+  const [cx, cy] = camDir(), a = Math.atan2(cy, cx), w = MV.cone * Math.PI / 180;
+  g.fillStyle = 'rgba(255,255,255,.18)';
+  g.beginPath(); g.moveTo(x, y); g.arc(x, y, cone, a - w, a + w); g.closePath(); g.fill();
+  const p = G.player, f = Math.atan2(p.fy, p.fx);
+  g.save(); g.translate(x, y); g.rotate(f);
+  g.beginPath(); g.moveTo(r * 1.3, 0); g.lineTo(-r, r * 0.9); g.lineTo(-r * 0.45, 0); g.lineTo(-r, -r * 0.9); g.closePath();
+  g.fillStyle = MV.colors.player; g.strokeStyle = '#000'; g.lineWidth = Math.max(1, r * 0.3); g.stroke(); g.fill();
+  g.restore();
+}
+function drawPin(g, x, y, r) {   // 핑: 노란 마름모 핀 (아래 끝이 핑 자리)
+  g.save(); g.translate(x, y - r * 1.2);
+  g.beginPath(); g.moveTo(0, r * 1.2); g.lineTo(-r * 0.8, 0); g.lineTo(0, -r * 0.9); g.lineTo(r * 0.8, 0); g.closePath();
+  g.fillStyle = MV.colors.ping; g.strokeStyle = '#3a2a10'; g.lineWidth = Math.max(1, r * 0.3); g.stroke(); g.fill();
+  g.restore();
+}
+function drawMiniMap() {
+  const [g, S, dpr] = fitCanvas(miniMap, MV.mini), p = G.player, n = MV.miniTiles, k = S / n;
+  g.fillStyle = MV.colors.outside; g.fillRect(0, 0, S, S);
+  // 맵 안쪽만 잘라서 그려요 (맵 끝 너머는 어두운 색)
+  const sx = p.x - n / 2, sy = p.y - n / 2, x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(MAP_W, sx + n), y1 = Math.min(MAP_H, sy + n);
+  if (x1 > x0 && y1 > y0) g.drawImage(mapImage(), x0, y0, x1 - x0, y1 - y0, (x0 - sx) * k, (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k);
+  if (G.ping) {   // 작은 지도 밖이면 가장자리에 붙여서 어느 쪽인지 보여 줘요
+    const m = 7 * dpr, px = clamp(S / 2 + (G.ping.x - p.x) * k, m, S - m), py = clamp(S / 2 + (G.ping.y - p.y) * k, m * 1.8, S - 2);
+    drawPin(g, px, py, 5 * dpr);
+  }
+  drawMe(g, S / 2, S / 2, 4.5 * dpr, S * 0.42);
+}
+function openMap() {
+  if (mode !== 'play') return;
+  mode = 'map';
+  keyAction = touchAction = keyDig = touchDig = touchJump = false;
+  for (const k in keys) keys[k] = false;
+  endJoystick(); endCamDrag();
+  equipPop.classList.remove('on');
+  $('mapScreen').classList.add('on');
+  drawBigMap(true);
+}
+function closeMap() {
+  if (mode !== 'map') return;
+  mode = 'play';
+  $('mapScreen').classList.remove('on');
+}
+function drawBigMap(force) {
+  const css = Math.max(160, Math.floor(Math.min(innerWidth - 56, innerHeight - 230, MV.big)));
+  const [g, S, dpr] = fitCanvas(bigMap, css), k = S / MAP_W, p = G.player;
+  g.drawImage(mapImage(force), 0, 0, MAP_W, MAP_H, 0, 0, S, S);
+  // 지역 이름
+  g.font = `bold ${Math.round(11 * dpr)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(0,0,0,.65)'; g.fillStyle = 'rgba(255,255,255,.85)';
+  for (const r of C.REGIONS) { const t = C.BIOMES[r.biome].name; g.strokeText(t, r.x * k, r.y * k); g.fillText(t, r.x * k, r.y * k); }
+  if (G.ping) drawPin(g, G.ping.x * k, G.ping.y * k, 8 * dpr);
+  drawMe(g, p.x * k, p.y * k, 7 * dpr, 12 * k);
+  const here = C.BIOMES[biomeAt(Math.floor(p.x), Math.floor(p.y))].name;
+  $('mapInfo').textContent = `지금 ${here}${G.under ? ' 땅속' : ''}에 있어요` + (G.ping ? ` · 핑까지 ${Math.round(Math.hypot(G.ping.x - p.x, G.ping.y - p.y))}칸` : '');
+  $('clearPingBtn').disabled = !G.ping;
+}
+bigMap.addEventListener('pointerdown', e => {
+  if (mode !== 'map') return;
+  e.preventDefault();
+  const r = bigMap.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width * MAP_W, 0.5, MAP_W - 0.5), y = clamp((e.clientY - r.top) / r.height * MAP_H, 0.5, MAP_H - 0.5);
+  G.ping = G.ping && Math.hypot(G.ping.x - x, G.ping.y - y) < MV.pingNear ? null : { x, y };   // 지도 아래 글자에 핑까지 거리가 나와요
+  drawBigMap();
+});
+miniMap.addEventListener('click', openMap);
+$('xMapBtn').addEventListener('click', closeMap);
+$('closeMapBtn').addEventListener('click', closeMap);
+$('clearPingBtn').addEventListener('click', () => { G.ping = null; drawBigMap(); });
+window.addEventListener('resize', () => { if (mode === 'map') drawBigMap(); });
+// 세상 속 핑: 핑 자리 위에 노란 핀과 남은 거리. 화면 밖(등 뒤 포함)이면 그쪽 화면 끝에 붙어요. 가까이 가면 사라져요
+function updatePing() {
+  const el = $('pingMark'), P = G.ping, p = G.player;
+  if (P && Math.hypot(P.x - p.x, P.y - p.y) < MV.pingReach) { G.ping = null; toast('핑 찍은 곳에 왔어요'); }
+  if (!G.ping || !R3 || !R3.camera) { el.classList.remove('on'); return; }
+  const v = _pv.set(P.x, Math.max(surfaceH(P.x, P.y), C.WATER_Y) + 1.6, P.y).project(R3.camera);
+  let x = v.x, y = v.y;
+  if (v.z > 1) { x = -x; y = -y; const m = Math.max(Math.abs(x), Math.abs(y), 1e-3); x /= m; y /= m; }   // 등 뒤: 반대쪽 화면 끝으로
+  const off = v.z > 1 || Math.abs(x) > 0.88 || y < -0.8 || y > 0.75;
+  x = clamp(x, -0.88, 0.88); y = off ? clamp(y, -0.3, 0.72) : y;   // 화면 밖이면 화면 끝 (아래쪽 버튼에 가리지 않게 가운데보다 조금 아래까지만)
+  el.style.left = ((x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((0.5 - y * 0.5) * innerHeight) + 'px';
+  const t = Math.round(Math.hypot(P.x - p.x, P.y - p.y)) + '칸';
+  if ($('pingDist').textContent !== t) $('pingDist').textContent = t;
+  el.classList.add('on');
+}
+
 function updateHUD() {
   const p = G.player;
   iconRow($('hearts'), Math.ceil(p.hp), C.MAX_HP, 'heart');
@@ -7310,6 +7521,7 @@ function updateHUD() {
   $('xpLevel').textContent = xp.level;
   $('timer').textContent = (G.under ? `땅속 ${Math.max(1, Math.round(depthBelowSurface(G.player)))}칸 · ` : '') + formatClock(G.time);
   refreshQuick();
+  drawMiniMap(); updatePing();   // 작은 지도와 세상 속 핑
   // 장비 버튼: 곡괭이·도끼 그림 + 손에 든 도구 그림 (빈손이면 장비 그림만)
   const h = G.bag[G.hand], eq = h ? iconHTML(h.id) : '', held = equipBtn.querySelector('.ch');
   if (held.dataset.html !== eq) { held.innerHTML = eq; held.dataset.html = eq; }
@@ -7462,6 +7674,7 @@ window.addEventListener('keydown', e => {
   if (mode === 'bag' && (k === 'i' || k === 'b' || k === 'tab' || k === 'escape')) { closeBag(); return; }
   if (mode === 'chest' && (k === 'i' || k === 'b' || k === 'tab' || k === 'escape' || k === 'e')) { closeChest(); return; }
   if (mode === 'layout' && (k === 'escape' || k === 'enter')) { endLayout(); return; }   // 버튼 배치 끝내기
+  if (mode === 'map' && (k === 'escape' || k === 'n' || k === 'enter')) { closeMap(); return; }   // 전체 지도 닫기
   if (mode !== 'play') return;
 
   keys[k] = true;
@@ -7472,6 +7685,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && k >= '0' && k <= '9') useQuickSlot((Number(k) + 9) % 10);   // 1~9, 0 = 빠른 슬롯 1~10번
   if (!e.repeat && k === 't') cycleHand();                                     // 손에 들 도구 바꾸기
   if (!e.repeat && k === 'v') toggleView();                                    // 1인칭 ↔ 3인칭
+  if (!e.repeat && k === 'n') openMap();                                       // 전체 지도
 });
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
