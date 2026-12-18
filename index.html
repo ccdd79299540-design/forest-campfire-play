@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 22:42</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 22:51</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -1043,7 +1043,15 @@ const CONFIG = {
   BAG_SLOTS: 36,                 // 가방 칸 수
   STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
   QUICK_SLOTS: 10,               // 화면 아래 빠른 슬롯 칸 수 (가방의 1번 ~ 10번 칸을 그대로 보여 줘요)
-  SWING_TIME: 0.3,               // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
+  SWING_TIME: 0.42,               // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
+  ANIM: {                        // 사람 움직임 (걷기·휘두르기)
+    walkRate: 8.5, runRate: 12.5,    // 걸을 때 걸음 속도 (라디안/초, 클수록 발이 빨라요)
+    walkSwing: 0.52, runSwing: 0.85, // 다리가 앞뒤로 벌어지는 크기 (라디안)
+    knee: 0.85, blend: 9,            // 무릎 굽힘, 걷기·멈춤이 이어지는 빠르기
+    walkLean: 0.06, runLean: 0.22, twist: 0.14, bob: 0.035,   // 몸 숙임, 어깨 엇갈림, 위아래 출렁(칸)
+    windEnd: 0.45, hitEnd: 0.62,     // 휘두르기: 처음 45% 천천히 들기 → 17% 빠르게 내리치기 → 나머지 제자리로
+    raise: 2.55, hitAngle: 0.85,     // 팔을 드는 각도, 내리쳤을 때 팔 각도 (라디안)
+  },
   HOLD_TILT: 1.03,               // 손에 든 도구의 각도 (라디안): 팔을 내린 손에서 앞쪽 위로 비스듬히 서요 (클수록 앞으로 눕고 아래로 처져요)
   TOOL_SCALE: 0.78,              // 손에 든 도구 모형의 크기
 
@@ -5713,8 +5721,8 @@ function pivotAt(parent, x, y, z) { const p = new THREE.Group(); p.position.set(
 
 // 주인공: 실제 사람 비율(키 약 1.12, 머리가 작고 다리가 길어요), 올리브색 외투 + 빨간 목도리 + 등에 멘 배낭과 담요
 //   팔다리는 "위쪽 관절(엉덩이·어깨)"과 "가운데 관절(무릎·팔꿈치)" 두 마디라서 걸을 때 무릎이 굽어요
-const SHIRT = '#56663a', COAT_SHIRT = '#a8743e';
-const PANTS = '#5a6038', BOOT = '#3a2a1e', SKIN = '#e0b48c', HAIR = '#4e2e18';
+const SHIRT = '#e4dfd0', COAT_SHIRT = '#a8743e';   // 흰 티셔츠 (가죽 옷을 가지면 가죽색)
+const PANTS = '#5a6038', BOOT = '#3a2a1e', SKIN = '#e0b48c', HAIR = '#241810';
 function makePlayerModel() {
   const g = new THREE.Group(), parts = {};
   const coat = [];                                  // 옷 색이 바뀌는 조각들
@@ -5736,12 +5744,8 @@ function makePlayerModel() {
   parts.body = part(body, tube(0.15, 0.142, 0.3, 8), SHIRT, 0, 0.15, 0, 1, 1, 0.72); coat.push(parts.body);
   coat.push(part(body, tube(0.155, 0.158, 0.06, 8), SHIRT, 0, 0.02, 0, 1, 1, 0.76));   // 외투 밑단
   coat.push(part(body, ball(0.15, 8, 5), SHIRT, 0, 0.29, 0, 1, 0.45, 0.72));          // 어깨 둥근 부분
-  part(body, new THREE.BoxGeometry(0.018, 0.24, 0.01), '#3c4828', 0, 0.15, 0.106);   // 외투 여밈선
-  part(body, new THREE.BoxGeometry(0.03, 0.2, 0.012), '#4a3220', -0.075, 0.19, 0.1);  // 배낭 멜빵
-  part(body, new THREE.BoxGeometry(0.03, 0.2, 0.012), '#4a3220', 0.075, 0.19, 0.1);
-  // 목도리: 목에 두른 고리 + 앞으로 늘어진 끝
-  part(body, new THREE.TorusGeometry(0.075, 0.034, 5, 9), '#c0453a', 0, 0.335, 0.005, 1, 1, 0.9).rotation.x = Math.PI / 2;
-  part(body, new THREE.BoxGeometry(0.06, 0.13, 0.025), '#a8382e', 0.045, 0.25, 0.108).rotation.z = 0.12;
+  part(body, new THREE.BoxGeometry(0.03, 0.2, 0.012), '#3c4a2a', -0.075, 0.19, 0.1);  // 배낭 멜빵
+  part(body, new THREE.BoxGeometry(0.03, 0.2, 0.012), '#3c4a2a', 0.075, 0.19, 0.1);
   // 팔: 어깨 축 → 윗팔 → 팔꿈치 축 → 아랫팔 → 손
   parts.arms = [-1, 1].map(s => {
     const sh = pivotAt(body, s * 0.178, 0.285, 0);
@@ -5760,13 +5764,10 @@ function makePlayerModel() {
   part(head, ball(0.098, 9, 7), SKIN, 0, 0.1, 0.008, 0.94, 1.08, 1);
   part(head, ball(0.104, 9, 6), HAIR, 0, 0.128, -0.022, 0.97, 0.98, 1);   // 머리카락(뒤통수와 정수리)
   part(head, ball(0.06, 7, 4), HAIR, 0, 0.18, 0.055, 1.35, 0.5, 0.8);    // 앞머리
-  part(head, new THREE.BoxGeometry(0.016, 0.02, 0.02), '#1a1210', -0.034, 0.1, 0.094);   // 눈
-  part(head, new THREE.BoxGeometry(0.016, 0.02, 0.02), '#1a1210', 0.034, 0.1, 0.094);
-  part(head, ball(0.022, 5, 4), '#d49c78', 0, 0.075, 0.105);              // 코
   // 배낭: 둥근 몸통 + 앞주머니 + 위에 말아 묶은 담요
-  part(body, new THREE.CapsuleGeometry(0.1, 0.12, 3, 8), '#6a4a2c', 0, 0.14, -0.155, 1.15, 1, 0.62);
-  part(body, new THREE.CapsuleGeometry(0.06, 0.04, 2, 7), '#56391f', 0, 0.08, -0.215, 1.2, 1, 0.5);
-  const roll = part(body, tube(0.052, 0.052, 0.32, 8), '#8a6a4a', 0, 0.3, -0.16); roll.rotation.z = Math.PI / 2;
+  part(body, new THREE.CapsuleGeometry(0.1, 0.12, 3, 8), '#4e5a34', 0, 0.14, -0.155, 1.15, 1, 0.62);
+  part(body, new THREE.CapsuleGeometry(0.06, 0.04, 2, 7), '#424c2a', 0, 0.08, -0.215, 1.2, 1, 0.5);
+  const roll = part(body, tube(0.052, 0.052, 0.32, 8), '#8a7a58', 0, 0.3, -0.16); roll.rotation.z = Math.PI / 2;
   part(body, new THREE.BoxGeometry(0.02, 0.11, 0.11), '#4a3220', -0.08, 0.3, -0.16);   // 담요 끈
   part(body, new THREE.BoxGeometry(0.02, 0.11, 0.11), '#4a3220', 0.08, 0.3, -0.16);
   parts.coat = coat;
@@ -7158,10 +7159,58 @@ function updateModel(key, make, x, z, dx, dz, moving, t, hitT, y) {
   g.visible = !(hitT > 0 && Math.floor(hitT * 20) % 2);   // 맞으면 깜빡
   return g;
 }
+// 사람 움직임: 걸음걸이는 "걸음 위상(ph)"을 따라 다리·팔·몸통·머리가 함께 움직이고, 시작과 멈춤은 부드럽게 이어져요.
+//  도구를 휘두를 때는 몸 전체를 써요: 천천히 뒤로 들어 올림 → 빠르게 내리침 → 천천히 제자리 (숫자는 CONFIG.ANIM)
+const ease = u => u * u * (3 - 2 * u);
+function posePlayer(pp, p, t, dt, holding) {
+  const A = C.ANIM, run = p.sprint && p.moving;
+  pp.ph = (pp.ph || 0) + dt * (run ? A.runRate : A.walkRate) * (p.moving ? 1 : 0);
+  pp.wb = (pp.wb || 0) + ((p.moving && p.vz === 0 ? 1 : 0) - (pp.wb || 0)) * Math.min(1, dt * A.blend);   // 걷기 섞임 (0 = 서 있기)
+  const wb = pp.wb, ph = pp.ph, amp = (run ? A.runSwing : A.walkSwing) * wb;
+  const breath = Math.sin(t * 1.7) * (1 - wb);
+  let sw = 0, strike = 0, wind = 0;
+  if (G.swingT > 0) {
+    const k = 1 - G.swingT / C.SWING_TIME;
+    if (k < A.windEnd) { wind = ease(k / A.windEnd); sw = -wind; }
+    else if (k < A.hitEnd) { const u = (k - A.windEnd) / (A.hitEnd - A.windEnd); strike = u * u; sw = -(1 - strike) + 0; wind = 1 - strike; }
+    else { const u = (k - A.hitEnd) / (1 - A.hitEnd); strike = 1 - ease(u); wind = 0; }
+  }
+  const sing = Math.sin(ph), cos = Math.cos(ph);
+  pp.legs.forEach((l, i) => {
+    const sgn = i ? -1 : 1, ps = sgn * sing, pc = sgn * cos;
+    l.rotation.x = ps * amp + (strike + wind) * (i ? 0.28 : -0.2);                 // 앞뒤로 번갈아 내딛어요 (휘두를 때는 한 발 앞으로 디뎌요)
+    l.userData.knee.rotation.x = 0.04 + wb * Math.max(0, -pc) * A.knee + (strike + wind) * 0.22;   // 다리를 앞으로 내딛는 동안 무릎이 굽어요
+    l.rotation.z = 0;
+  });
+  const tool = pp.heldId != null;
+  pp.arms.forEach((a, i) => {
+    const sgn = i ? -1 : 1, el = a.userData.elbow, ps = sgn * sing;
+    a.rotation.x = -ps * amp * (i === 0 && tool ? 0.55 : 0.9) + breath * 0.02;      // 다리와 반대로 흔들어요 (도구 든 팔은 덜)
+    el.rotation.x = -0.22 - wb * (0.25 + Math.max(0, ps) * 0.5) - breath * 0.03;
+    if (i === 0 && tool && G.swingT <= 0 && !(G.fish && pp.heldId === 'fishingRod')) { a.rotation.x = -0.55 - ps * amp * 0.25; el.rotation.x = -0.55; }   // 도구를 든 팔은 앞으로 반쯤 굽혀 들어요
+  });
+  if (G.swingT > 0) {
+    const arm = pp.arms[0], el = arm.userData.elbow, k = 1 - G.swingT / C.SWING_TIME;
+    const hi = A.raise;
+    let a0;
+    if (k < A.windEnd) a0 = -0.55 + (-hi + 0.55) * wind;
+    else if (k < A.hitEnd) a0 = -hi + (hi - A.hitAngle) * strike;
+    else a0 = -A.hitAngle * strike - 0.55 * (1 - strike);
+    arm.rotation.x = a0; el.rotation.x = -0.35 - (k < A.hitEnd ? wind : 0) * 0.9 + strike * 0.5;
+    if (pp.heldId != null) { const l = pp.arms[1]; l.rotation.x = a0 * 0.7 - 0.3; l.userData.elbow.rotation.x = -0.8; l.rotation.z = 0.18; }   // 왼손도 도구를 같이 잡아요
+  } else pp.arms[1].rotation.z = 0;
+  const tors = pp.torso;
+  tors.rotation.x = wb * (run ? A.runLean : A.walkLean) - wind * 0.22 + strike * 0.4 + breath * 0.015;   // 걸을 때 살짝 숙이고, 들 때는 뒤로, 내리칠 때는 앞으로
+  tors.rotation.y = -sing * A.twist * wb + wind * 0.45 - strike * 0.35;                                    // 걸을 때 어깨가 엇갈리고, 휘두를 때 몸을 비틀어요
+  pp.head.rotation.x = -tors.rotation.x * 0.6;
+  pp.head.rotation.y = -tors.rotation.y * 0.5;
+  return Math.abs(sing) * A.bob * wb - strike * 0.05 - wind * 0.02;   // 한 걸음마다 몸이 위아래로 출렁 (내리칠 때는 무릎을 굽혀 낮아져요)
+}
 function placeCharacters(t) {
   for (const g of R3.models.values()) g.userData.seen = false;
   const p = G.player;
   const pm = updateModel('player', makePlayerModel, p.x, p.y, p.fx, p.fy, p.moving, t, 0, p.z);
+  const walkDt = Math.min(0.1, R3.lastT === undefined ? 0 : R3.lastT - (R3.poseT ?? R3.lastT)); R3.poseT = R3.lastT;
   const shirt = count('coat') > 0 ? COAT_SHIRT : SHIRT;    // 가죽 옷을 가지고 있으면 옷 색이 바뀌어요
   const pp = pm.userData.parts;
   if (pp.shirt !== shirt) { pp.shirt = shirt; pp.coat.forEach(m => m.material.color.set(shirt)); }
@@ -7180,16 +7229,11 @@ function placeCharacters(t) {
     pp.ghostKey = ghostKey;
     pm.traverse(o => { if (o.isMesh) { o.material.colorWrite = !ghost; o.material.depthWrite = !ghost; } });
   }
-  // 오른팔 자세: 휘두르는 중이면 위에서 앞으로 내리치고, 평소에는 팔을 내린 채 걷는 대로 흔들어요 (낚시 중에는 낚싯대를 조금 들어요)
-  const arm = pp.arms[0], el = arm.userData.elbow;
-  if (G.swingT > 0) {
-    const k = 1 - G.swingT / C.SWING_TIME, e = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65;   // 빠르게 올렸다가 내리쳐요
-    arm.rotation.x = -0.4 - e * 2.2; el.rotation.x = -0.3 - e * 0.4;
-  } else if (G.fish && hid === 'fishingRod') {
-    arm.rotation.x = -0.5; el.rotation.x = -0.7;
-  }
+  // 몸 전체 자세 (걷기·서 있기·휘두르기·낚시)
+  const bob = posePlayer(pp, p, t, walkDt, !!hid);
+  if (G.fish && hid === 'fishingRod' && G.swingT <= 0) { pp.arms[0].rotation.x = -0.5; pp.arms[0].userData.elbow.rotation.x = -0.7; }
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
-  pm.position.y = p.z - sink + (p.moving && p.vz === 0 ? Math.abs(Math.sin(t * 12)) * 0.04 : 0);   // 점프 높이 + 걸을 때 출렁
+  pm.position.y = p.z - sink + bob;   // 점프 높이 + 걸을 때 출렁
   pm.visible = !(p.hurtT > 0 && Math.floor(p.hurtT * 20) % 2);   // 다치면 깜빡
   R3.heart.count = 0; let hearts = 0;
   for (const a of G.animals.filter(a => !cutHides(a.x, a.y, a.z ?? 0))) {   // 땅속 창에 잘린 자리의 동물 모형은 치워요
