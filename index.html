@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:36</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:39</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -2558,7 +2558,7 @@ function saveGame() {
   const p = G.player;
   const data = {
     v: 9, time: G.time, treeHits: G.treeHits, regrow: G.regrow, boxes: G.boxes, bag: G.bag,
-    pools: G.pools.map(q => [q.k, Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, Math.round(q.z * 100) / 100, Math.round(q.ang * 100) / 100, Math.round(q.s * 100) / 100]), gaveBucket: !!G.gaveBucket,
+    pools: G.pools.map(q => [q.k, Math.round(q.x * 100) / 100, Math.round(q.y * 100) / 100, Math.round(q.z * 100) / 100, Math.round(q.ang * 100) / 100, Math.round(q.s * 100) / 100]), gaveBucket: !!G.gaveBucket, gaveBed: !!G.gaveBed,
     tiles: G.tiles.map(r => r.join('')), objZ: G.objZ, deep: G.deep, crops: G.crops, hand: G.hand, ping: G.ping,
     strokes: G.strokes.map(s => s.h ? [s.t, ...s.a, ...s.b, s.r, s.h] : [s.t, ...s.a, ...s.b, s.r]),   // 파낸 자리 (짧게 숫자만, h는 있을 때만)
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
@@ -2597,7 +2597,7 @@ function loadSave() {
     if (data.weather) g.weather = data.weather;
     if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; cam.back = !!data.cam.back; cam.zoom = clamp(data.cam.zoom ?? 1, C.ZOOM.min, C.ZOOM.max); }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
     g.pools = (data.pools || []).map(([k, x, y, z, ang, s]) => ({ k, x, y, z, ang, s }));   // 예전 저장에는 웅덩이가 없어요
-    g.gaveBucket = !!data.gaveBucket;
+    g.gaveBucket = !!data.gaveBucket; g.gaveBed = !!data.gaveBed;
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
     g.crops = data.crops || {};
@@ -4773,7 +4773,28 @@ function hardestIn(counts) {
   }
   return best;
 }
+// 침대 회수: 놓은 침대를 바라보고 파기 버튼을 누르면 가방으로 되돌아와요 (가방이 가득 차면 그 자리에 떨어져요)
+function bedAhead() {
+  const p = G.player, { tx, ty } = facingTile();
+  if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return null;
+  const d = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
+  if (d > C.INTERACT_RANGE + 0.5 || objAt(tx, ty, p.z) !== 'Z') return null;
+  return { tx, ty, deep: !!deepAt(tx, ty, p.z) };
+}
+function recoverBed() {
+  const b = bedAhead();
+  if (!b) return false;
+  const key = b.tx + ',' + b.ty;
+  if (b.deep) delete G.deep[key]; else { G.tiles[b.ty][b.tx] = '.'; delete G.objZ[key]; }
+  addItem('bed', 1);
+  G.swingT = C.SWING_TIME;
+  toast('침대를 회수했어요');
+  G.target = findTarget();
+  renderBag();
+  return true;
+}
 function doDig() {
+  if (recoverBed()) return;
   const p = G.player, s = digShape();
   const [bx, by] = s.b;
   if (bx < 0.8 || by < 0.8 || bx > MAP_W - 0.8 || by > MAP_H - 0.8) { toast('더는 팔 수 없어요'); return; }
@@ -7936,7 +7957,7 @@ function updateHUD() {
   setCtlLabel(jumpBtn, waterUnder(p) === 'deep' ? '헤엄' : p.inShaft ? '오르기' : '');
   // 파기 버튼: 똑바로 위·아래로 팔 때는 화살표가 붙어요
   const dd = digDir();
-  setCtlLabel(digBtn, dd === 'up' ? '↑' : dd === 'down' ? '↓' : '');
+  setCtlLabel(digBtn, bedAhead() ? '회수' : dd === 'up' ? '↑' : dd === 'down' ? '↓' : '');
   // 잘 때 화면이 까매졌다가 밝아져요
   $('sleepFade').style.opacity = G.sleepT > 0 ? (1 - G.sleepT / C.SLEEP_FADE).toFixed(2) : 0;
   $('frost').style.opacity = (p.freeze / C.FREEZE_TIME).toFixed(2);              // 얼수록 화면 가장자리가 하얘져요
@@ -8021,6 +8042,7 @@ function beginPlay() {
   keyAction = touchAction = keyDig = touchDig = false;
   endJoystick(); endCamDrag();
   showScreen(null);
+  if (!G.gaveBed) { G.gaveBed = true; addItem('bed', 1); toast('침대를 하나 받았어요 (바닥에 놓고, 바라보며 파기 버튼으로 회수해요)'); }   // 실험용으로 한 번 줘요
   if (!G.gaveBucket) { G.gaveBucket = true; addItem('bucket', 1); toast('양동이를 하나 받았어요 (물·용암을 푸고 바닥에 뿌려 봐요)'); }   // 실험용으로 한 번 줘요
   refreshQuick();
 }
