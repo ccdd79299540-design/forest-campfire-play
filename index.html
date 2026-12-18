@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:39</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:50</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -1044,13 +1044,12 @@ const CONFIG = {
   STACK_MAX: 64,                 // 한 칸에 쌓을 수 있는 개수 (도구·옷은 한 칸에 1개)
   QUICK_SLOTS: 10,               // 화면 아래 빠른 슬롯 칸 수 (가방의 1번 ~ 10번 칸을 그대로 보여 줘요)
   SWING_TIME: 0.42,               // 행동·파기를 할 때 팔을 휘두르는 시간 (초)
-  ANIM: {                        // 사람 움직임 (걷기·휘두르기)
-    walkRate: 8.5, runRate: 12.5,    // 걸을 때 걸음 속도 (라디안/초, 클수록 발이 빨라요)
-    walkSwing: 0.52, runSwing: 0.85, // 다리가 앞뒤로 벌어지는 크기 (라디안)
-    knee: 0.85, blend: 9,            // 무릎 굽힘, 걷기·멈춤이 이어지는 빠르기
-    walkLean: 0.06, runLean: 0.22, twist: 0.14, bob: 0.035,   // 몸 숙임, 어깨 엇갈림, 위아래 출렁(칸)
-    windEnd: 0.45, hitEnd: 0.62,     // 휘두르기: 처음 45% 천천히 들기 → 17% 빠르게 내리치기 → 나머지 제자리로
-    raise: 2.55, hitAngle: 0.85,     // 팔을 드는 각도, 내리쳤을 때 팔 각도 (라디안)
+  ANIM: {                        // 사람 움직임 (걷기·휘두르기). 휘두르기 자세는 render.js SWING_KEYS
+    walkStride: 0.78, runStride: 1.05,   // 한 걸음(발이 땅에 닿아 다음 발이 닿을 때까지)이 나아가는 거리(칸): 발이 땅에서 미끄러지지 않게 걸음 속도를 정해요
+    walkSwing: 0.62, runSwing: 0.85,     // 다리가 앞뒤로 벌어지는 크기 (라디안)
+    knee: 1.15, stance: 0.18, blend: 9,  // 다리가 앞으로 나갈 때 무릎 굽힘 / 디딜 때 살짝 굽힘 / 걷기·멈춤이 이어지는 빠르기
+    arm: 0.5, armTool: 0.5,              // 팔이 흔들리는 크기 (다리 대비)
+    walkLean: 0.08, runLean: 0.22, twist: 0.16, sway: 0.04, bob: 0.04,   // 몸 숙임, 어깨 엇갈림, 좌우 기울기, 위아래 출렁(칸)
   },
   HOLD_TILT: 1.03,               // 손에 든 도구의 각도 (라디안): 팔을 내린 손에서 앞쪽 위로 비스듬히 서요 (클수록 앞으로 눕고 아래로 처져요)
   TOOL_SCALE: 0.78,              // 손에 든 도구 모형의 크기
@@ -7193,52 +7192,75 @@ function updateModel(key, make, x, z, dx, dz, moving, t, hitT, y) {
   g.visible = !(hitT > 0 && Math.floor(hitT * 20) % 2);   // 맞으면 깜빡
   return g;
 }
-// 사람 움직임: 걸음걸이는 "걸음 위상(ph)"을 따라 다리·팔·몸통·머리가 함께 움직이고, 시작과 멈춤은 부드럽게 이어져요.
-//  도구를 휘두를 때는 몸 전체를 써요: 천천히 뒤로 들어 올림 → 빠르게 내리침 → 천천히 제자리 (숫자는 CONFIG.ANIM)
-const ease = u => u * u * (3 - 2 * u);
+// 사람 움직임
+//  걷기: 실제 걸음을 따라 해요 — 다리는 앞으로 나갈 때 무릎이 크게 굽고(발이 땅에 끌리지 않게), 디딜 때는 거의 펴져요. 팔은 반대 다리와 엇갈려
+//   흔들리고 팔꿈치는 앞으로 갈 때 더 굽어요. 몸은 한 걸음마다 두 번 출렁이는데, 다리가 가장 벌어졌을 때(양발이 땅에 닿을 때) 가장 낮아요.
+//   걸음 속도는 실제로 움직인 거리에 맞춰서(`CONFIG.ANIM.stride`) 발이 땅에서 미끄러지지 않아요.
+//  휘두르기: 웅크렸다가(준비) → 도구를 머리 위 뒤로 들어 올리고 → 빠르게 내리치고 → 잠깐 멈췄다가 → 제자리 (몸 비틀기와 한 발 내딛기도 함께)
+const ease = u => u * u * (3 - 2 * u), lerp = (a, b, u) => a + (b - a) * u;
+// 휘두르기 키 자세: [시각(0~1), 어깨, 팔꿈치, 도구 각도, 몸 숙임, 몸 비틀기, 웅크림]  (도구 각도 0 = 똑바로 서 있음, 양수 = 앞으로 눕힘)
+const SWING_KEYS = [
+  [0.00, -0.35, -0.50, -0.05, 0.00, 0.00, 0.00],
+  [0.12, -0.80, -0.95, -0.50, -0.06, 0.16, 0.20],   // 준비: 살짝 웅크리며 뒤로
+  [0.50, -1.95, -1.15, -0.55, -0.16, 0.45, 0.00],   // 머리 위 뒤로 든 자세 (도끼 머리가 머리 뒤쪽 위에 와요)
+  [0.63, -1.15, -0.35, 1.75, 0.42, -0.30, 0.38],    // 내리친 자세 (빠르게): 도끼가 앞 아래를 향해요
+  [0.72, -1.12, -0.38, 1.7, 0.4, -0.28, 0.34],    // 맞은 뒤 잠깐 멈춤
+  [1.00, -0.35, -0.50, -0.05, 0.00, 0.00, 0.00],
+];
+function swingPose(k) {
+  let a = SWING_KEYS[0], b = SWING_KEYS[1];
+  for (let n = 1; n < SWING_KEYS.length; n++) { if (k <= SWING_KEYS[n][0]) { a = SWING_KEYS[n - 1]; b = SWING_KEYS[n]; break; } }
+  let u = (k - a[0]) / (b[0] - a[0] || 1); u = clamp(u, 0, 1);
+  u = b === SWING_KEYS[3] ? u * u * (1.6 - 0.6 * u) : ease(u);   // 내리칠 때는 점점 빨라져요
+  return a.slice(1).map((v, n) => lerp(v, b[n + 1], u));
+}
 function posePlayer(pp, p, t, dt, holding) {
   const A = C.ANIM, run = p.sprint && p.moving;
-  pp.ph = (pp.ph || 0) + dt * (run ? A.runRate : A.walkRate) * (p.moving ? 1 : 0);
+  // 걸음 위상: 움직인 거리에 맞춰 나아가요 (멈춰 있으면 그대로)
+  const moved = pp.lx === undefined ? 0 : Math.hypot(p.x - pp.lx, p.y - pp.ly); pp.lx = p.x; pp.ly = p.y;
+  const stride = run ? A.runStride : A.walkStride;
+  if (p.moving && p.vz === 0 && moved < 1) pp.ph = (pp.ph || 0) + moved * Math.PI / stride;
   pp.wb = (pp.wb || 0) + ((p.moving && p.vz === 0 ? 1 : 0) - (pp.wb || 0)) * Math.min(1, dt * A.blend);   // 걷기 섞임 (0 = 서 있기)
-  const wb = pp.wb, ph = pp.ph, amp = (run ? A.runSwing : A.walkSwing) * wb;
+  const wb = pp.wb, ph = pp.ph || 0, amp = (run ? A.runSwing : A.walkSwing) * wb;
   const breath = Math.sin(t * 1.7) * (1 - wb);
-  let sw = 0, strike = 0, wind = 0;
-  if (G.swingT > 0) {
-    const k = 1 - G.swingT / C.SWING_TIME;
-    if (k < A.windEnd) { wind = ease(k / A.windEnd); sw = -wind; }
-    else if (k < A.hitEnd) { const u = (k - A.windEnd) / (A.hitEnd - A.windEnd); strike = u * u; sw = -(1 - strike) + 0; wind = 1 - strike; }
-    else { const u = (k - A.hitEnd) / (1 - A.hitEnd); strike = 1 - ease(u); wind = 0; }
-  }
-  const sing = Math.sin(ph), cos = Math.cos(ph);
+  const sw = G.swingT > 0 ? swingPose(1 - G.swingT / C.SWING_TIME) : null;
+  const crouch = sw ? sw[5] : 0;
+  const hips = [];
   pp.legs.forEach((l, i) => {
-    const sgn = i ? -1 : 1, ps = sgn * sing, pc = sgn * cos;
-    l.rotation.x = ps * amp + (strike + wind) * (i ? 0.28 : -0.2);                 // 앞뒤로 번갈아 내딛어요 (휘두를 때는 한 발 앞으로 디뎌요)
-    l.userData.knee.rotation.x = 0.04 + wb * Math.max(0, -pc) * A.knee + (strike + wind) * 0.22;   // 다리를 앞으로 내딛는 동안 무릎이 굽어요
+    const phi = ph + (i ? Math.PI : 0), f = Math.sin(phi);            // f > 0: 다리가 앞쪽에 있어요
+    hips.push(f);
+    const swingPhase = Math.max(0, Math.cos(phi + 0.25));            // 다리가 앞으로 나가는 동안 1에 가까워요
+    l.rotation.x = -f * amp + (sw ? (i ? 0.3 : -0.25) * crouch * 2 : 0);   // 앞으로 나가면 음수 (휘두를 때는 한 발 앞으로 디뎌요)
+    l.userData.knee.rotation.x = 0.06 + wb * (A.stance * (1 - swingPhase) + A.knee * Math.pow(swingPhase, 1.4)) + crouch * (i ? 0.9 : 0.7);
     l.rotation.z = 0;
   });
-  const tool = pp.heldId != null;
+  const tool = pp.heldId != null && pp.tool;
+  const f0 = hips[0];                                                  // 도구 든 쪽 다리 (이쪽 팔은 반대로 흔들려요)
   pp.arms.forEach((a, i) => {
-    const sgn = i ? -1 : 1, el = a.userData.elbow, ps = sgn * sing;
-    a.rotation.x = -ps * amp * (i === 0 && tool ? 0.55 : 0.9) + breath * 0.02;      // 다리와 반대로 흔들어요 (도구 든 팔은 덜)
-    el.rotation.x = -0.22 - wb * (0.25 + Math.max(0, ps) * 0.5) - breath * 0.03;
-    if (i === 0 && tool && G.swingT <= 0 && !(G.fish && pp.heldId === 'fishingRod')) { a.rotation.x = -0.55 - ps * amp * 0.25; el.rotation.x = -0.55; }   // 도구를 든 팔은 앞으로 반쯤 굽혀 들어요
+    const el = a.userData.elbow, f = hips[i];                          // 같은 쪽 다리가 앞이면 팔은 뒤로
+    const swingAmt = (i === 0 && tool ? A.armTool : A.arm) * amp;
+    a.rotation.x = f * swingAmt * 1.0 + (-0.08) + breath * 0.025;
+    el.rotation.x = -(0.2 + wb * (0.2 + 0.45 * Math.max(0, -f))) - breath * 0.03;   // 팔이 앞으로 갈 때 팔꿈치가 더 굽어요
+    a.rotation.z = 0;
+    if (i === 0 && tool && !sw) { a.rotation.x = -0.35 + f0 * amp * 0.28; el.rotation.x = -0.5 - wb * 0.1; }   // 도구는 옆구리 쪽에 편하게 들어요
   });
-  if (G.swingT > 0) {
-    const arm = pp.arms[0], el = arm.userData.elbow, k = 1 - G.swingT / C.SWING_TIME;
-    const hi = A.raise;
-    let a0;
-    if (k < A.windEnd) a0 = -0.55 + (-hi + 0.55) * wind;
-    else if (k < A.hitEnd) a0 = -hi + (hi - A.hitAngle) * strike;
-    else a0 = -A.hitAngle * strike - 0.55 * (1 - strike);
-    arm.rotation.x = a0; el.rotation.x = -0.35 - (k < A.hitEnd ? wind : 0) * 0.9 + strike * 0.5;
-    if (pp.heldId != null) { const l = pp.arms[1]; l.rotation.x = a0 * 0.7 - 0.3; l.userData.elbow.rotation.x = -0.8; l.rotation.z = 0.18; }   // 왼손도 도구를 같이 잡아요
+  let toolPitch = -0.05;
+  if (sw) {
+    const arm = pp.arms[0], el = arm.userData.elbow, la = pp.arms[1];
+    arm.rotation.x = sw[0]; el.rotation.x = sw[1]; toolPitch = sw[2];
+    arm.rotation.z = 0;
+    if (tool) { la.rotation.x = sw[0] * 0.72 - 0.3; la.userData.elbow.rotation.x = sw[1] * 0.9 - 0.2; la.rotation.z = 0.2; la.userData.elbow.rotation.z = 0; }   // 왼손도 자루를 같이 잡아요
   } else pp.arms[1].rotation.z = 0;
+  if (pp.tool) pp.tool.rotation.x = (sw ? toolPitch : toolPitch + 0) - pp.arms[0].rotation.x - pp.arms[0].userData.elbow.rotation.x + (sw ? 0 : 0);
   const tors = pp.torso;
-  tors.rotation.x = wb * (run ? A.runLean : A.walkLean) - wind * 0.22 + strike * 0.4 + breath * 0.015;   // 걸을 때 살짝 숙이고, 들 때는 뒤로, 내리칠 때는 앞으로
-  tors.rotation.y = -sing * A.twist * wb + wind * 0.45 - strike * 0.35;                                    // 걸을 때 어깨가 엇갈리고, 휘두를 때 몸을 비틀어요
-  pp.head.rotation.x = -tors.rotation.x * 0.6;
-  pp.head.rotation.y = -tors.rotation.y * 0.5;
-  return Math.abs(sing) * A.bob * wb - strike * 0.05 - wind * 0.02;   // 한 걸음마다 몸이 위아래로 출렁 (내리칠 때는 무릎을 굽혀 낮아져요)
+  const lean = sw ? sw[3] : 0, twist = sw ? sw[4] : 0;
+  tors.rotation.x = wb * (run ? A.runLean : A.walkLean) + lean + breath * 0.015;
+  tors.rotation.y = -f0 * A.twist * wb + twist;                            // 걸을 때 어깨가 골반과 반대로 돌아요
+  tors.rotation.z = Math.sin(ph) * A.sway * wb;                            // 체중 이동으로 몸이 좌우로 살짝 기울어요
+  pp.head.rotation.x = -tors.rotation.x * 0.7;                             // 머리는 앞을 봐요 (몸이 숙이면 고개를 들어요)
+  pp.head.rotation.y = -tors.rotation.y * 0.6;
+  pp.head.rotation.z = -tors.rotation.z * 0.8;
+  return Math.abs(Math.cos(ph)) * A.bob * wb - crouch * 0.07;             // 다리가 가장 벌어질 때 가장 낮고, 다리가 지나갈 때 가장 높아요
 }
 function placeCharacters(t) {
   for (const g of R3.models.values()) g.userData.seen = false;
@@ -7265,7 +7287,7 @@ function placeCharacters(t) {
   }
   // 몸 전체 자세 (걷기·서 있기·휘두르기·낚시)
   const bob = posePlayer(pp, p, t, walkDt, !!hid);
-  if (G.fish && hid === 'fishingRod' && G.swingT <= 0) { pp.arms[0].rotation.x = -0.5; pp.arms[0].userData.elbow.rotation.x = -0.7; }
+  if (G.fish && hid === 'fishingRod' && G.swingT <= 0) { pp.arms[0].rotation.x = -0.5; pp.arms[0].userData.elbow.rotation.x = -0.7; if (pp.tool) pp.tool.rotation.x = C.HOLD_TILT; }
   const sink = standingOn(p) === 'n' && p.vz === 0 ? C.POWDER_SINK : 0;   // 가루눈에 푹 파묻혀요
   pm.position.y = p.z - sink + bob;   // 점프 높이 + 걸을 때 출렁
   pm.visible = !(p.hurtT > 0 && Math.floor(p.hurtT * 20) % 2);   // 다치면 깜빡
