@@ -500,6 +500,10 @@ const CONFIG = {
   GRASS_RADIUS: 16,          // 플레이어 둘레 이만큼(칸)에만 흔들리는 풀을 심어요
   FLOWER_CHANCE: 0.06,       // 풀 포기 하나에 들꽃이 필 확률
 
+  // 단위: 게임 속 계산은 모두 '칸'으로 해요. 화면에 보이는 거리는 미터(m)로 바꿔서 보여 줘요 (state.js fmtM)
+  //  캐릭터 키(약 1.1칸)를 1.75m로 쳐요 → 1칸 ≈ 1.59m
+  METERS_PER_TILE: 1.75 / 1.1,
+
   // 큰 맵 (컴퓨터가 정해진 씨앗으로 만들어서 새 게임을 해도 늘 같아요)
   WORLD_SIZE: 160,           // 맵 한 변의 칸 수
   WORLD_SEED: 7,             // 맵을 만드는 씨앗 (바꾸면 전혀 다른 맵이 돼요)
@@ -2288,6 +2292,8 @@ buildSprites();
 // =====================================================================
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// 칸 → 미터 글자 (CONFIG.METERS_PER_TILE). 10m보다 짧으면 소수 한 자리(3.2m), 길면 정수(49m)
+const fmtM = tiles => { const m = tiles * CONFIG.METERS_PER_TILE; return (m < 10 ? Math.round(m * 10) / 10 : Math.round(m)) + 'm'; };
 // 한국어 조사: 받침이 있으면 a, 없으면 b를 붙여요 (예: josa('토끼', '이', '가') → '토끼가')
 function josa(word, a, b) {
   const c = word.charCodeAt(word.length - 1) - 0xAC00;
@@ -4277,7 +4283,7 @@ function findTarget() {
     const spot = castSpot(), held = heldKind() === 'rod';
     if (held && spot) cands.push({ kind: 'cast', spot, d: R - 0.05, ok: true, label: '낚시' });
     else if (spot) cands.push({ kind: 'cast', spot, d: R + 0.5, ok: false, label: '낚시', msg: '낚싯대를 손에 들어야 낚시할 수 있어요 (장비 버튼)' });
-    else if (held) cands.push({ kind: 'cast', tx: face.tx, ty: face.ty, d: R + 1, ok: false, label: '낚시', msg: `가까운 물(${C.FISH.reach}칸 안)을 바라봐야 낚시할 수 있어요` });
+    else if (held) cands.push({ kind: 'cast', tx: face.tx, ty: face.ty, d: R + 1, ok: false, label: '낚시', msg: `가까운 물(${fmtM(C.FISH.reach)} 안)을 바라봐야 낚시할 수 있어요` });
   }
   for (const dr of G.drops) {
     const d = Math.hypot(dr.x - p.x, dr.y - p.y);
@@ -7136,7 +7142,7 @@ function renderBag() {
   let detail = `<p class="empty">칸을 누르면 먹기·놓기·버리기를 할 수 있어요 (${used}/${C.BAG_SLOTS}칸 사용 중)</p>`;
   if (sel) {
     const it = ITEMS[sel.id], use = it.tool ? (bagSel === G.hand ? '내려놓기' : '손에 들기') : useLabel(sel.id);
-    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요' : ' (손에 들어야 써요. 광물 캐기·사냥은 가방에 있기만 해도 돼요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : it.pile ? (C.RECIPES.some(r => r.need[sel.id]) ? '제작 재료 · ' : '') + `쓰면 발밑에 깔아서 ${C.PILE.rise}칸 올라서요` : '제작 재료';
+    const info = it.tool ? `${C.TOOL_TIERS[it.tier].name} 등급 도구 · 내구도 ${sel.dur}/${maxDur(sel.id)}` + (bagSel === G.hand ? ' · 손에 들고 있어요' : ' (손에 들어야 써요. 광물 캐기·사냥은 가방에 있기만 해도 돼요)') : it.wear ? '입는 중 (덜 지쳐서 허기가 천천히 줄어요)' : it.food ? (C[it.food].sick ? '음식 (먹으면 배탈이 날 수 있어요)' : '음식') : it.place ? '놓을 수 있어요' : it.pile ? (C.RECIPES.some(r => r.need[sel.id]) ? '제작 재료 · ' : '') + `쓰면 발밑에 깔아서 ${fmtM(C.PILE.rise)} 올라서요` : '제작 재료';
     detail = `<div class="detail">${iconHTML(sel.id)}<div class="info">${it.name} ×${sel.n}<div class="need">${info}</div></div>` +
       (use ? `<button id="useSel">${use}</button>` : '') + `<button id="throwSel" class="sub">버리기</button></div>`;
   }
@@ -7156,7 +7162,7 @@ function renderBag() {
   // 만들기 목록: 손으로 / 작업대 근처 / 화로 근처로 나눠서 보여 줘요
   $('bagRecipes').innerHTML = ['hand', 'bench', 'furnace'].map(at => {
     const here = at === 'hand' || nearTile(STATION_TILE[at], C.STATION_RADIUS);
-    const head = `<h3>${STATION_NAME[at]}${here ? '' : ` <span class="no">(${ITEMS[at === 'bench' ? 'workbench' : 'furnace'].name}에서 ${C.STATION_RADIUS}칸 안에 있어야 해요)</span>`}</h3>`;
+    const head = `<h3>${STATION_NAME[at]}${here ? '' : ` <span class="no">(${ITEMS[at === 'bench' ? 'workbench' : 'furnace'].name}에서 ${fmtM(C.STATION_RADIUS)} 안에 있어야 해요)</span>`}</h3>`;
     return head + C.RECIPES.filter(r => r.at === at).map(r => {
       const owned = ITEMS[r.id].wear && count(r.id) > 0;
       const need = Object.entries(r.need).map(([k, n]) =>
@@ -7468,7 +7474,7 @@ function drawBigMap(force) {
   if (G.ping) drawPin(g, G.ping.x * k, G.ping.y * k, 8 * dpr);
   drawMe(g, p.x * k, p.y * k, 7 * dpr, 12 * k);
   const here = C.BIOMES[biomeAt(Math.floor(p.x), Math.floor(p.y))].name;
-  $('mapInfo').textContent = `지금 ${here}${G.under ? ' 땅속' : ''}에 있어요` + (G.ping ? ` · 핑까지 ${Math.round(Math.hypot(G.ping.x - p.x, G.ping.y - p.y))}칸` : '');
+  $('mapInfo').textContent = `지금 ${here}${G.under ? ' 땅속' : ''}에 있어요` + (G.ping ? ` · 핑까지 ${fmtM(Math.hypot(G.ping.x - p.x, G.ping.y - p.y))}` : '');
   $('clearPingBtn').disabled = !G.ping;
 }
 bigMap.addEventListener('pointerdown', e => {
@@ -7494,7 +7500,7 @@ function updatePing() {
   const off = v.z > 1 || Math.abs(x) > 0.88 || y < -0.8 || y > 0.75;
   x = clamp(x, -0.88, 0.88); y = off ? clamp(y, -0.3, 0.72) : y;   // 화면 밖이면 화면 끝 (아래쪽 버튼에 가리지 않게 가운데보다 조금 아래까지만)
   el.style.left = ((x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((0.5 - y * 0.5) * innerHeight) + 'px';
-  const t = Math.round(Math.hypot(P.x - p.x, P.y - p.y)) + '칸';
+  const t = fmtM(Math.hypot(P.x - p.x, P.y - p.y));
   if ($('pingDist').textContent !== t) $('pingDist').textContent = t;
   el.classList.add('on');
 }
@@ -7519,7 +7525,7 @@ function updateHUD() {
   const xp = xpInfo(p.xp);
   $('xpFill').style.width = (xp.progress * 100) + '%';
   $('xpLevel').textContent = xp.level;
-  $('timer').textContent = (G.under ? `땅속 ${Math.max(1, Math.round(depthBelowSurface(G.player)))}칸 · ` : '') + formatClock(G.time);
+  $('timer').textContent = (G.under ? `땅속 ${fmtM(Math.max(1, depthBelowSurface(G.player)))} · ` : '') + formatClock(G.time);
   refreshQuick();
   drawMiniMap(); updatePing();   // 작은 지도와 세상 속 핑
   // 장비 버튼: 곡괭이·도끼 그림 + 손에 든 도구 그림 (빈손이면 장비 그림만)
