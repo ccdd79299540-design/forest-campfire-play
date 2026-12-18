@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:01</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 23:06</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -481,7 +481,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 // =====================================================================
 const CONFIG = {
   // 화면 (진짜 3D 픽셀아트: 3D 세상을 작은 그림으로 그린 뒤 크게 늘려서 도트처럼 보여요)
-  VIEW_PIXELS: 500,          // 3D 그림의 짧은 쪽 점 수 (작을수록 도트가 굵어요, 클수록 또렷하지만 휴대폰이 힘들어요)
+  VIEW_PIXELS: 430,          // 3D 그림의 짧은 쪽 점 수 (작을수록 도트가 굵어요, 클수록 또렷하지만 휴대폰이 힘들어요)
   DECAL: {                 // 바닥 데칼 (땅 겉에 깔리는 얼룩·금·낙엽)
     cell: 1 / 16,          // 무늬 점 크기(칸)
     patchFreq: 0.32, patchAt: 0.6, patchMix: 0.75, dirt: [0.34, 0.2, 0.1],   // 흙 얼룩
