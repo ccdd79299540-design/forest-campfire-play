@@ -416,6 +416,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
 const CONFIG = {
   // 화면 (진짜 3D 픽셀아트: 3D 세상을 작은 그림으로 그린 뒤 크게 늘려서 도트처럼 보여요)
   VIEW_PIXELS: 420,          // 3D 그림의 짧은 쪽 점 수 (작을수록 도트가 굵어요, 클수록 또렷하지만 휴대폰이 힘들어요)
+  GROUND_JITTER: 0.7,        // 1인칭에서 눈 가까운 땅 그림을 읽는 자리를 흩는 정도 (땅 그림 점 수, 클수록 낙엽 네모 가장자리가 잘게 흩어져요, 0 = 끔)
   GROUND_TEXEL: 32,          // 땅 그림에서 한 칸을 몇 점으로 그릴지 (클수록 땅이 곱고 자세해요)
   CAMERA_YAW: 45,            // 카메라가 맵을 바라보는 방향 (도, 45 = 대각선)
   CAMERA_PITCH: 62,          // 카메라가 내려다보는 각도 (도, 90이면 바로 위)
@@ -459,6 +460,7 @@ const CONFIG = {
     arm: [0.17, -0.21, -0.42], // 화면에 보이는 오른손 자리 (눈 기준 오른쪽, 위, 앞; 칸)
     toolScale: 0.62,         // 화면에 보이는 손에 든 도구 크기 (3인칭 모형 크기에 곱해요)
     bob: 0.014,              // 걸을 때 손이 출렁이는 정도 (칸)
+    nearGrass: { from: 2, to: 9, min: 0.42 },   // 눈앞 풀·꽃 키: 눈에서 from칸 안은 원래 키의 min배, to칸부터 원래 키 (3인칭에서 보이는 '작게 깔린 풀' 크기에 가깝게)
     bobSpeed: 6,             //  출렁이는 빠르기 (1초에 도는 각도, 라디안)
     bobEase: 8,              //  걷기 시작·멈출 때 출렁임이 커지고 줄어드는 빠르기
     breath: 0.003,           // 가만히 있을 때 숨 쉬듯 손이 오르내리는 정도 (칸)
@@ -4661,6 +4663,9 @@ const DOT_GLSL = `uniform vec3 uDot;
 //  uFade.z - uFade.w 에서 uFade.z 사이면 화면 점마다 4×4 무늬로 섞어요. 진짜 물건은 그 점을 버리고(1 → 0), 먼 모양은 남겨요(0 → 1)
 //  같은 점 무늬를 반대로 쓰니까 두 가지가 겹치거나 구멍이 나지 않고 서서히 바뀌어요
 const FADE = { value: new THREE.Vector4(0, 0, 1e5, 1) };
+// 눈앞 풀·꽃 키 줄이기 (1인칭·뒤에서): 눈에서 가까운 풀은 낮게 눕혀서 화면을 덮는 커다란 판이 안 되게 해요
+//  x = 이 거리(칸) 안은 가장 낮고, y = 이 거리부터 원래 키, z = 가장 낮을 때 키 배율
+const NEARK = { value: new THREE.Vector3(2, 9, 0.42) };
 // 잎 사이로 비치는 햇빛 (1인칭·뒤에서): 잎은 얇아서 아래에서 올려다보거나 해를 등지고 보면 햇빛이 비쳐 밝게 빛나요
 //  (큰 게임들이 나무를 그릴 때 쓰는 '잎 투과광'. 3인칭은 위에서 내려다봐서 그대로 둬요)
 const LEAF = { uLeafSun: { value: new THREE.Color(0, 0, 0) }, uLeafDir: { value: new THREE.Vector3(0, 1, 0) } };
@@ -4671,7 +4676,16 @@ const FADE_GLSL = `uniform vec4 uFade;
 function stylize(mat, o) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = TIME; sh.uniforms.uSeePlayer = SEE_PLAYER; sh.uniforms.uDot = DOT; sh.uniforms.uFade = FADE; Object.assign(sh.uniforms, LEAF); useXray(sh);
-    sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    if (o.near) sh.uniforms.uNearK = NEARK;
+    sh.vertexShader = 'uniform float uTime;\n' + (o.near ? 'uniform vec3 uNearK;\nuniform vec3 uDot;\n' : '') + 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      ${o.near ? `{ // 눈앞 풀: 모형의 뿌리(원점)가 눈에서 가까울수록 모형을 뿌리 쪽으로 줄여요 (1인칭·뒤에서만)
+        #ifdef USE_INSTANCING
+          vec3 org = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #else
+          vec3 org = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #endif
+        float nk = mix(uNearK.z, 1.0, smoothstep(uNearK.x, uNearK.y, length(org.xz - cameraPosition.xz)));
+        transformed *= mix(1.0, nk, uDot.z); }` : ''}
       vec4 wp0 = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
         wp0 = instanceMatrix * wp0;
@@ -4999,7 +5013,15 @@ function makeTerrainMat(tex) {
         .replace('irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );', 'irradiance += mix( uCaveAmb, getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ), vSky );'))
       .replace('#include <map_fragment>', `
         xrayCut(vWP, gl_FrontFacing);
-        vec4 texelColor = texture2D(map, vMapUv);
+        // 1인칭: 눈 가까이에서는 땅 그림 한 점이 화면 여러 점으로 커져서 낙엽·꽃 자국이 큰 네모로 보여요.
+        //  그림을 읽는 자리를 화면 점마다 조금씩 흩어서 네모 가장자리가 3인칭처럼 잔 점으로 흩어지게 해요
+        vec2 texJit = vec2(0.0);
+        if (uDot.z > 0.5) {
+          float dsj = dotScale(vWP), jk = clamp((0.9 - dsj) / 0.5, 0.0, 1.0) * ${C.GROUND_JITTER.toFixed(2)} / ${(C.GROUND_TEXEL * 16).toFixed(1)};
+          vec2 fc = floor(gl_FragCoord.xy);
+          texJit = (vec2(dotHash(vec3(fc, 1.0)), dotHash(vec3(fc, 2.0))) - 0.5) * 2.0 * jk;
+        }
+        vec4 texelColor = texture2D(map, vMapUv + texJit);
         // 도트 크기로 끊은 무작위 값으로 그림과 색 사이를 섞어요 (경계가 점점이 흩어져요)
         vec3 cell = floor(vWP * 16.0 / dotScale(vWP));
         float dth = uDot.z > 0.5 ? dotHash(cell) : fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -5712,7 +5734,7 @@ function initScene() {
   R3.branch = makeMany(new THREE.BoxGeometry(0.07, 1, 0.07), stylize(lambert('#4a3020'), { cell: 0.04, amount: 0, fade: 1, bark: true }), n * 3, false);
   R3.vine = makeMany(new THREE.BoxGeometry(0.045, 1, 0.045), stylize(lambert('#2e5a22'), { cell: 0.05, amount: 0.3, wind: 0.02, seeThrough: true, fade: 1 }), n * 3, false);   // 밀림 덩굴
   // 풀 포기: 가는 잎 4장 (뿌리 쪽은 어둡고 끝은 밝아요). 바람에 흔들려요
-  R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.2, sway: 0.25, seeThrough: true }), 16000, true);
+  R3.grass = makeMany(makeTuftGeometry(), stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.2, sway: 0.25, seeThrough: true, near: true }), 16000, true);
   R3.grass.castShadow = false;
   // 들꽃: 풀 포기의 가장 긴 잎 끝에 붙은 작은 꽃 (풀과 똑같이 흔들려요)
   // 꽃: 납작한 꽃잎 두 장을 열십자로 겹치고 가운데에 어두운 꽃술 (가까이서 봐도 네모 덩어리가 아니라 꽃 모양)
@@ -5721,7 +5743,7 @@ function initScene() {
     [petal, partAt(0, 0, 0, 0.12, 0.018, 0.04), white], [petal, partAt(0, 0, 0, 0.04, 0.018, 0.12), white],
     [petal, partAt(0, 0.016, 0, 0.038, 0.022, 0.038), () => [0.55, 0.42, 0.22]],
   ]).translate(0.12, 0.47, 0);
-  R3.flower = makeMany(flowerGeo, stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.1, sway: 0.25 }), 3000, true);
+  R3.flower = makeMany(flowerGeo, stylize(lambert('#ffffff', { vertexColors: true }), { cell: 0.05, amount: 0.1, sway: 0.25, near: true }), 3000, true);
   R3.flower.castShadow = false;
   R3.stump = makeMany(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 8), lambert('#8a5a32'), n, false);
   R3.stick = makeMany(new THREE.BoxGeometry(0.55, 0.05, 0.06), lambert('#9a6a3a'), n, false);
@@ -6998,6 +7020,7 @@ function draw(now) {
   sun.position.set(sx + sd.x, cy + sd.y, sy + sd.z);
   sun.target.position.set(sx, cy, sy);
   R3.glow.position.set(p.x, p.z + 1.3, p.y);
+  NEARK.value.set(C.FP.nearGrass.from, C.FP.nearGrass.to, C.FP.nearGrass.min);
   LEAF.uLeafDir.value.set(sd.x, sd.y, sd.z).normalize();
   LEAF.uLeafSun.value.copy(sun.color).multiplyScalar(sun.intensity / C.SKY.day.sunI * (1 - (R3.sky.weather || 0) * 0.6));
   SEE_PLAYER.value.set(p.x, p.z, p.y, fp || (close && G.under) ? 0 : 1);   // 잎 비침(앞 나뭇잎이 플레이어를 가리지 않게)은 3인칭과 땅 위 뒤에서 시점만 (1인칭에서 발밑 풀·머리 위 잎이 점점이 비치지 않게 꺼요)
