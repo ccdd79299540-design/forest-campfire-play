@@ -410,7 +410,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <p class="diffInfo" id="diffInfo"></p>
     <button class="btn" id="continueBtn" style="display:none">이어하기</button>
     <button class="btn" id="newBtn">시작</button>
-    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 22:22</p>
+    <p class="buildTag" style="font-size:11px;opacity:.5;margin:6px 0 0">버전 12/18 22:28</p>
       </div>
       <div>
     <p><b>조작</b> 휴대폰은 <b>가로로 돌려서</b> 하면 가장 좋아요. 화면 왼쪽을 끌어 이동하고, 오른쪽 버튼으로 행동·점프·달리기를 해요. 파기 버튼으로 땅을 파요: 걸으면서 파면 앞으로, 가만히 서서 파면 발 앞을 아래로 파 내려가요. 1인칭이나 뒤에서 보기로 올려다보고 파면 위로 파 올라가요. 흙·돌을 빠른 슬롯에서 누르면 발밑에 깔고 올라서요. 화면 오른쪽 빈 곳을 끌면 시점이 돌아요. 오른쪽 위 시점 버튼으로 1인칭(주인공 눈)이나 캐릭터 뒤에서 보기로 바꿀 수 있어요(키보드: WASD 이동, Shift 달리기, 스페이스 점프, E 행동, G 파기, Q·R 시점 돌리기, V 시점 바꾸기, I 가방, 1~9·0 빠른 슬롯, T 도구 바꾸기, M 배경 음악 켜기/끄기).</p>
@@ -611,7 +611,7 @@ const CONFIG = {
   MOTES: 60,                 // 낮에 햇빛 속을 떠다니는 먼지 / 밤에 반짝이는 반딧불 수
   EMBERS: 36,                // 모닥불·횃불에서 올라가는 불티 수
   MIST_COUNT: 14,            // 땅 위를 천천히 흘러가는 옅은 안개 조각 수
-  MIST_OPACITY: 0.06,        // 안개 조각 진하기 (새벽·저녁·비 올 때는 더 진해져요)
+  MIST_OPACITY: 0.02,        // 안개 조각 진하기 (새벽·저녁·비 올 때는 더 진해져요)
   LIGHT_RAYS: 0.1,           // 햇빛 줄기 밝기 (0 = 끔)
   // 배경 음악: 파일 없이 브라우저가 그 자리에서 연주해요 (js/music.js)
   //  음 높이는 피아노 건반 번호(60 = 가운데 도, 1 = 반음)로 적어요
@@ -642,10 +642,10 @@ const CONFIG = {
     outline: 0.2,            // 물건 테두리를 어둡게 하는 정도 (0 = 끔)
     saturation: 0.86,        // 채도 (1 = 그대로, 작을수록 차분한 자연색)
     contrast: 1.0,           // 대비 (1 = 그대로)
-    shadowTint: '#5e5270',   // 어두운 곳에 섞는 색 (차가운 남색 그늘)
+    shadowTint: '#5a5068',   // 어두운 곳에 섞는 색 (차가운 남색 그늘)
     shadowMix: 0.4,          // 그늘 색을 섞는 정도
     lightTint: '#ffd08a',    // 밝은 곳에 섞는 색 (따뜻한 햇빛)
-    lightMix: 0.26,          // 햇빛 색을 섞는 정도
+    lightMix: 0.4,          // 햇빛 색을 섞는 정도
     // 미니어처 흐림: 플레이어 둘레만 또렷하고, 카메라 가까운 것(앞 나무)과 먼 곳은 흐려져요
     focusSharp: 3.5,         // 플레이어 거리에서 앞뒤로 이만큼(칸)은 또렷해요
     focusRange: 7,           // 또렷한 곳에서 이만큼(칸) 멀어지면 가장 흐려요
@@ -662,10 +662,10 @@ const CONFIG = {
   DAWN_START: 1110,          // 새벽 시작 (1200이 되면 다음 날 아침)
   START_TIME: 40,            // 새 게임은 아침 이 시각에 시작해요
   // 하늘빛: 해(sun)·하늘빛(sky, ground)·안개(fog) 색과 세기. 시간과 날씨에 따라 이 사이를 부드럽게 오가요
-  SUN_LOW: 2.6, SUN_SWING: 3.8,   // 해 높이(수평 9칸 기준): 아침·저녁 3.4+0 ~ 한낮 3.4+3.8. 낮게 걸려서 그림자가 길어요 (예전: 8 + 8)
+  SUN_LOW: 1.9, SUN_SWING: 3.8,   // 해 높이(수평 9칸 기준): 아침·저녁 3.4+0 ~ 한낮 3.4+3.8. 낮게 걸려서 그림자가 길어요 (예전: 8 + 8)
   SKY: {
     //  zenith = 머리 위 하늘 색 (하늘 아래쪽 지평선은 안개 색 fog와 같아서 먼 땅이 하늘에 자연스럽게 녹아요)
-    day:   { sun: '#ffc882', sunI: 2.9,  sky: '#c8c8dc', ground: '#6a5a5a', skyI: 2.3,   fog: '#c8bcd8', zenith: '#7ea4d4' },
+    day:   { sun: '#ffbd66', sunI: 3.0,  sky: '#d8cc9c', ground: '#6a5a3a', skyI: 1.8,   fog: '#d8c890', zenith: '#8aa8c8' },
     dusk:  { sun: '#ff8a50', sunI: 1.6,  sky: '#ffb890', ground: '#4a3050', skyI: 0.9,  fog: '#d8988a', zenith: '#5a5c9e' },
     night: { sun: '#7a90d0', sunI: 0.85, sky: '#5a6aa0', ground: '#26264a', skyI: 1.0,  fog: '#1a1e34', zenith: '#070a18' },
     rain:  { sun: '#c8ccd8', sunI: 0.9,  sky: '#b8c0d0', ground: '#3a3a48', skyI: 0.9,  fog: '#8a8e9c', zenith: '#6c7282' },
@@ -4858,8 +4858,8 @@ const TREE_COLORS = {                 // [아래쪽(어두움), 가운데, 꼭�
 };
 // 풀 포기 색 (땅 종류별): 초록과 마른 풀(누런 색)을 섞어요
 const GRASS_COLORS = {
-  grass:  ['#5a5a2e', '#6a6434', '#7a6c3a', '#8c7a44', '#a08a50', '#b09a5c'],   // 마른 카키·황토 풀 (Steam 사진 색)
-  plains: ['#626232', '#746a38', '#86743e', '#988248', '#ac9454'],
+  grass:  ['#505a2a', '#5e6430', '#6c6a36', '#7e7440', '#908448', '#a29056'],   // 마른 카키·황토 풀 (Steam 사진 색)
+  plains: ['#4e5a2a', '#5a6430', '#686a34', '#7a7440', '#8e8248', '#a08e54'],   // 올리브 초록에서 황토까지 (Steam 사진 풀색)
   swamp:  ['#3a5226', '#465e2a', '#5a6a30'],
   sand:   ['#a89a58', '#bca868'],
   jungle: ['#22521f', '#2c6226', '#36722c', '#448034', '#5a8e3a'],   // 밀림 풀 (늘 푸른 초록)
