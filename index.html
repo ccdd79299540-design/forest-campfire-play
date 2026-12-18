@@ -65,6 +65,10 @@ button { font-family: inherit; cursor: pointer; }
   width: 52px; height: 30px; border-radius: 10px; pointer-events: auto;
   background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 13px; font-weight: bold;
 }
+#zoomBtns { display: flex; gap: 4px; pointer-events: auto; }
+#zoomBtns button { width: 24px; height: 30px; border-radius: 10px; background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 18px; font-weight: bold; padding: 0; }
+#zoomBtns button:disabled { opacity: .35; }
+#hud:not(.tp) #zoomBtns { display: none; }   /* 확대·축소는 3인칭에서만 */
 #cross {
   position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
   background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.45); display: none; pointer-events: none;
@@ -194,7 +198,7 @@ button { font-family: inherit; cursor: pointer; }
 #hud.layout #joyBase, #hud.layout #actionBtn, #hud.layout #jumpBtn, #hud.layout #digBtn,
 #hud.layout #runBtn, #hud.layout #bagBtn, #hud.layout #equipBtn { pointer-events: auto; outline: 2px dashed rgba(255,255,255,.8); outline-offset: 3px; cursor: move; touch-action: none; }
 #hud.layout .sel { outline: 3px solid #ffcf7a !important; }
-#hud.layout #quick, #hud.layout #viewBtn, #hud.layout #musicBtn, #hud.layout #miniMap { opacity: .35; }
+#hud.layout #zoomBtns, #hud.layout #quick, #hud.layout #viewBtn, #hud.layout #musicBtn, #hud.layout #miniMap { opacity: .35; }
 #layoutBar {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); z-index: 30;
   width: min(340px, calc(100% - 20px)); display: none; flex-direction: column; gap: 8px;
@@ -347,6 +351,7 @@ h2 { font-size: 16px; margin: 16px 0 8px; text-align: left; color: #cfe3b8; }
     <div id="topBtns">
       <div id="timer">00:00</div>
       <button id="musicBtn" aria-label="배경 음악 켜기/끄기">♪</button>
+      <div id="zoomBtns"><button id="zoomOut" aria-label="3인칭 축소 (멀리 보기)">−</button><button id="zoomIn" aria-label="3인칭 확대 (가까이 보기)">+</button></div>
       <button id="viewBtn" aria-label="시점 바꾸기 (3인칭/뒤에서/1인칭)">3인칭</button>
     </div>
     <canvas id="miniMap" aria-label="지도 (누르면 전체 지도)"></canvas>
@@ -481,6 +486,7 @@ const CONFIG = {
   CAMERA_YAW: 45,            // 카메라가 맵을 바라보는 방향 (도, 45 = 대각선)
   CAMERA_PITCH: 62,          // 카메라가 내려다보는 각도 (도, 90이면 바로 위)
   CAMERA_DIST: 21,           // 카메라와 플레이어 사이 거리 (칸)
+  ZOOM: { min: 0.5, max: 2, step: 1.26 },   // 3인칭 확대·축소: 카메라 거리(CAMERA_DIST)에 곱하는 값. 버튼을 한 번 누르면 step배(1.26 = 세 번이면 딱 2배, 확대는 나누기), 0.5배(2배 확대)~2배(2배 축소)
   CAMERA_FOV: 30,            // 카메라 화각 (도, 작을수록 멀리서 좁게 봐요)
   CAMERA_DRAG_SPEED: 0.35,   // 화면 오른쪽을 끌 때 1픽셀마다 카메라가 도는 각도 (도)
   CAMERA_KEY_SPEED: 100,     // Q·R 키를 누르고 있을 때 1초에 도는 각도 (도)
@@ -2422,7 +2428,7 @@ resize();
 // =====================================================================
 // 카메라 방향: 화면 오른쪽을 끌어서 돌려요 (yaw = 둘레 방향, pitch = 내려다보는 각도, 단위: 도)
 //  fp = 1인칭인지, look = 1인칭에서 위아래로 보는 각도 (0 = 정면, 음수 = 아래). 바라보는 옆 방향은 3인칭과 같은 yaw를 써요
-const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart, back: false };
+const cam = { yaw: C.CAMERA_YAW, pitch: C.CAMERA_PITCH, fp: false, look: C.FP.lookStart, back: false, zoom: 1 };   // zoom: 3인칭 거리 배수 (작을수록 가까워요)
 // '뒤에서' 시점 (CONFIG.BACK): camBack = 지금 뒤에서 보는지 (매 프레임 정해요). 고른 것은 cam.back에 기억해요
 let camBack = false;
 // '뒤에서' 시점으로 바뀔 때 조이스틱을 누르고 있었으면, 손을 뗄 때까지 예전 카메라 방향(yaw)으로 움직여요
@@ -2506,7 +2512,7 @@ function saveGame() {
     player: { x: p.x, y: p.y, z: Math.round(p.z * 100) / 100, fx: p.fx, fy: p.fy, hp: p.hp, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp, life: p.life, sickT: p.sickT },
     animals: G.animals.map(a => Object.assign({ type: a.type, x: a.x, y: a.y, hp: a.hp }, a.baby > 0 && { baby: Math.round(a.baby) }, a.breedCd > 0 && { breedCd: Math.round(a.breedCd) })),
     difficulty: G.difficulty, drops: G.drops, spawn: G.spawn, lastDeath: G.lastDeath,
-    cam: { yaw: cam.yaw, pitch: cam.pitch, fp: cam.fp, look: Math.round(cam.look), back: cam.back },
+    cam: { yaw: cam.yaw, pitch: cam.pitch, fp: cam.fp, look: Math.round(cam.look), back: cam.back, zoom: cam.zoom },
     dayTime: G.dayTime, day: G.day, weather: G.weather,
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {}
@@ -2537,7 +2543,7 @@ function loadSave() {
     g.time = data.time || 0;
     if (data.dayTime !== undefined) { g.dayTime = data.dayTime; g.day = data.day || 1; }   // 예전 저장은 1일째 아침부터
     if (data.weather) g.weather = data.weather;
-    if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; cam.back = !!data.cam.back; }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
+    if (data.cam) { cam.yaw = data.cam.yaw; cam.pitch = data.cam.pitch; cam.fp = !!data.cam.fp; cam.look = data.cam.look ?? C.FP.lookStart; cam.back = !!data.cam.back; cam.zoom = clamp(data.cam.zoom ?? 1, C.ZOOM.min, C.ZOOM.max); }   // 예전 저장에는 없어서 기본 방향(3인칭) 그대로
     g.objZ = data.objZ || {};
     g.deep = data.deep || {};
     g.crops = data.crops || {};
@@ -6816,8 +6822,8 @@ function updateSky(dt) {
     R3.hemi.intensity *= 1 + (C.FP.light.sky - 1) * w; R3.sun.intensity *= 1 + (C.FP.light.sun - 1) * w;
   }
   // 안개 거리는 카메라에서 재요: 3인칭은 땅속 안개 거리에 카메라 거리를 더하고, 1인칭은 눈이 곧 카메라예요
-  const close = aimView(), cd = cam.fp ? 0 : close ? C.BACK.dist : C.CAMERA_DIST;
-  let fn = close ? C.FP.fogNear : C.FOG_NEAR, ff = close ? C.FP.fogFar : C.FOG_FAR;
+  const close = aimView(), cd = cam.fp ? 0 : close ? C.BACK.dist : C.CAMERA_DIST * cam.zoom;
+  let fn = close ? C.FP.fogNear : C.FOG_NEAR * cam.zoom, ff = close ? C.FP.fogFar : C.FOG_FAR * cam.zoom;   // 3인칭 확대·축소에 맞춰 안개도 같이 가까워지고 멀어져요
   if (!close && R3.lowK > 0) {   // 3인칭 올려다보기: 낮은 카메라는 캐릭터 너머 가까이부터 안개 (그리지 않는 먼 곳이 안 보이게)
     fn += (R3.lowD + C.LOW_CAM.fogNear - fn) * R3.lowK; ff += (R3.lowD + C.LOW_CAM.fogFar - ff) * R3.lowK;
   }
@@ -6887,7 +6893,7 @@ function topCamera(p, yaw, cy, dt) {
   R3.pitchEff = R3.pitchEff == null ? cam.pitch : R3.pitchEff + (cam.pitch - R3.pitchEff) * Math.min(1, dt * 10);
   const pe = R3.pitchEff, k = clamp((C.CAMERA_PITCH_MIN - pe) / C.CAMERA_PITCH_MIN, 0, 1), low = k * k * (3 - 2 * k);
   const tz = cy + 0.4 + (L.pivot - 0.4) * low;   // 바라보는 높이: 낮을수록 캐릭터 가슴쯤
-  const want = C.CAMERA_DIST + (L.dist - C.CAMERA_DIST) * low;
+  const dist0 = C.CAMERA_DIST * cam.zoom, want = dist0 + (L.dist - dist0) * low;   // 확대·축소(cam.zoom)는 멀리서 내려다볼 때의 거리에 곱해요
   // 카메라가 도는 각도는 땅에 닿는 각도(floor)까지만: 더 낮추면 고개만 들어요
   const floor = -Math.asin(clamp((tz - cy - L.gap) / want, 0, 1)) * 180 / Math.PI;
   const op = Math.max(pe, floor) * Math.PI / 180, cp = Math.cos(op), ux = Math.sin(yaw) * cp, uy = Math.cos(yaw) * cp, uz = Math.sin(op);
@@ -6903,6 +6909,7 @@ function topCamera(p, yaw, cy, dt) {
     d = Math.min(R3.topD, want);
   } else R3.topD = null;
   R3.lowD = d; R3.lowK = low;
+  if (R3.zoomDot !== cam.zoom) { R3.zoomDot = cam.zoom; DOT.value.y = dist0 * 2 * Math.tan(R3.fovTop * Math.PI / 360) / RH; }   // 도트 무늬 크기는 화면 점 크기에 맞춰요 (확대해도 축소해도 같은 점 크기)
   camera.position.set(p.x + ux * d, tz + uz * d, p.y + uy * d);
   // 바라보는 방향: 위아래 각도는 늘 -pitch (땅에 닿기 전에는 캐릭터 쪽, 닿은 뒤에는 그보다 위로)
   const e = -pe * Math.PI / 180, ce = Math.cos(e);
@@ -7080,7 +7087,7 @@ function draw(now) {
     R3.fovTop = vfov('top'); R3.fovLow = vfov('low'); R3.low = null;   // 3인칭 올려다보기는 이 둘 사이에서 바뀌어요
     // 도트 무늬 크기 맞추기 (DOT 설명 참고): 화면 한 점의 세상 크기 = 거리 × 2·tan(세로 화각/2) ÷ 세로 점 수
     const foot = v => 2 * Math.tan(v * Math.PI / 360) / RH;
-    DOT.value.set(foot(camera.fov), C.CAMERA_DIST * foot(vfov('top')), close ? 1 : 0);
+    DOT.value.set(foot(camera.fov), C.CAMERA_DIST * cam.zoom * foot(vfov('top')), close ? 1 : 0);
     // 땅 그림: 1인칭은 먼 땅의 그림 점이 화면 점보다 작아져서 반짝이는 잡티가 되지 않게, 줄인 그림(밉맵)을 써요
     for (const m of R3.colMats.values()) setGroundFilter(m.map);
     camera.near = close ? C.FP.near : 0.5;   // 1인칭·뒤에서 시점은 눈앞 가까운 것까지 그려요
@@ -7733,6 +7740,8 @@ function updateHUD() {
   const vl = cam.fp ? '1인칭' : camBack ? '뒤에서' : '3인칭';
   if (viewBtn.textContent !== vl) viewBtn.textContent = vl;
   $('hud').classList.toggle('fp', cam.fp);
+  $('hud').classList.toggle('tp', !cam.fp && !camBack);   // 3인칭일 때만 확대·축소 버튼이 보여요
+  zoomIn.disabled = cam.zoom <= C.ZOOM.min + 0.01; zoomOut.disabled = cam.zoom >= C.ZOOM.max - 0.01;
   const t = G.target;
   setCtlLabel(actionBtn, t ? t.label : '');   // 손 그림 아래에 할 수 있는 일(줍기·베기…)이 나와요
   actionBtn.classList.toggle('dim', !t || !t.ok);
@@ -7740,7 +7749,15 @@ function updateHUD() {
 
 // 시점 바꾸기: 3인칭(위에서 내려다보기) → 뒤에서(캐릭터 등 뒤) → 1인칭(주인공 눈으로 보기) → 3인칭
 //  바라보는 옆 방향(yaw)은 그대로 이어져요 ('뒤에서'로 바꿀 때만 캐릭터 등 뒤로 돌아가요, main.js)
-const viewBtn = $('viewBtn');
+const viewBtn = $('viewBtn'), zoomIn = $('zoomIn'), zoomOut = $('zoomOut');
+// 3인칭 확대(+)·축소(−): 카메라 거리를 step배씩 바꿔요 (0.5배 ~ 2배). 위에서 내려다보는 모습은 그대로예요
+function zoomView(dir) {
+  if (mode !== 'play' || cam.fp || camBack) return;
+  const Z = C.ZOOM, z = clamp(Math.round(cam.zoom * (dir > 0 ? 1 / Z.step : Z.step) * 100) / 100, Z.min, Z.max);
+  if (z === cam.zoom) { toast(dir > 0 ? '더 확대할 수 없어요' : '더 축소할 수 없어요'); return; }
+  cam.zoom = z;
+  toast(`3인칭 ${z < 0.99 ? '확대' : z > 1.01 ? '축소' : '기본'} (${(1 / z).toFixed(1)}배)`);
+}
 function toggleView() {
   if (mode !== 'play') return;
   if (cam.fp) { cam.fp = false; cam.back = false; toast('3인칭 시점'); }
@@ -7887,6 +7904,8 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && (k === 'i' || k === 'b' || k === 'tab')) openBag();
   if (!e.repeat && k >= '0' && k <= '9') useQuickSlot((Number(k) + 9) % 10);   // 1~9, 0 = 빠른 슬롯 1~10번
   if (!e.repeat && k === 't') cycleHand();                                     // 손에 들 도구 바꾸기
+  if (k === '=' || k === '+') zoomView(1);                                      // 3인칭 확대
+  if (k === '-' || k === '_') zoomView(-1);                                     // 3인칭 축소
   if (!e.repeat && k === 'v') toggleView();                                    // 1인칭 ↔ 3인칭
   if (!e.repeat && k === 'n') openMap();                                       // 전체 지도
 });
@@ -7992,6 +8011,8 @@ $('xBagBtn').addEventListener('click', closeBag);
 $('xChestBtn').addEventListener('click', closeChest);
 $('equipBtn').addEventListener('click', toggleEquip);
 viewBtn.addEventListener('click', toggleView);
+zoomIn.addEventListener('click', () => zoomView(1));
+zoomOut.addEventListener('click', () => zoomView(-1));
 $('closeBagBtn').addEventListener('click', closeBag);
 $('closeChestBtn').addEventListener('click', closeChest);
 $('newBtn').addEventListener('click', startNew);
